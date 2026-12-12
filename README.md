@@ -21,7 +21,7 @@ Options > Mod options > Less Rebuff (Configurable) shows each event above, and e
 - **Strength**: how strong the penalty is, from 10% to 200% of the game's own, in steps of 10%.
 - **Duration**: how long the penalty lasts, from 10% to 200% of the game's own, in steps of 10%.
 
-Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit, or the event's default, if that is higher. A limit of 0 keeps colonists from getting the penalty, but not the ones they have, which wear off as usual. The row's mood strength and duration still apply to those; only an opinion strength, which each penalty keeps from when the colonist got it, does nothing then, and is dimmed. Where one thought gives both of an event's penalties, both limits apply to it, so 0 in either turns both off. The other limit is then dimmed, and each limit's tooltip says why. A thought's other limit, which the page doesn't set (for an opinion thought, how many of it a colonist can have from anyone; for a mood thought, about the same person), counts too, so if another mod sets it to 0, the page shows the penalty as off in the same way. For the first two events, the opinion penalties also hold back repeated romance attempts. A colonist tries on their own to romance someone only while each has an opinion of at least 5 of the other, and with Biotech, you can order an attempt only while the other's opinion of the colonist is above 5, which only the second event's opinion penalty holds back. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often.
+Each limit goes from 0, which turns the penalty off, to 10, or to the game's own limit, or the event's default, if that is higher. A limit of 0 keeps colonists from getting the penalty, but not the ones they have, which wear off as usual. The row's mood strength and duration still apply to those; only an opinion strength, which each penalty keeps from when the colonist got it, does nothing then, and is dimmed. Where one thought gives both of an event's penalties, both limits apply to it, so 0 in either turns both off. The other limit is then dimmed, and each limit's tooltip says why. A thought's other limit, which the page doesn't set (for an opinion thought, how many of it a colonist can have from anyone; for a mood thought, about the same person), counts too, so if another mod sets it to 0, the page shows the penalty as off in the same way. For the first two events, the opinion penalties also hold back repeated romance attempts. A colonist tries on their own to romance someone only while each has an opinion of at least 5 of the other, and with Biotech, you can order an attempt only while the other's opinion of the colonist is above 5, which only the second event's opinion penalty holds back. With those opinion limits at 0, only the colonists' other opinions do. The "Someone failed to romance me" mood penalty comes only when the colonist's opinion of that person, counting this attempt's opinion penalty, is 0 or lower, so with that opinion penalty off, it comes less often. Where another mod has removed the game's own mood limit, the page shows "no limit". A colonist can then have the penalty from any number of people, but still only one about each person, and another from that person renews it, so it lasts its full time again.
 
 A value is white where it differs from the game's own, and gray where it is the same. Its tooltip gives the game's own value, and for a strength or duration, the penalty or days it gives, such as "-2.5 mood, where the game has -5". A strength's is from the thought's first stage, the only one the game's own romance thoughts have. The tooltip says so where another mod's thought has more, and where an opinion penalty isn't a whole number, it says that the game rounds it. Each event name's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. If the rows don't all fit, they scroll. Three presets set every limit, and Vanilla also every strength and duration:
 
@@ -48,7 +48,7 @@ Changes apply at once, in a game in progress too, and reach the penalties coloni
 
 The events are defs, in `1.7/Defs/RomanceEventDefs.xml`, each naming the game's thoughts it sets. The game loads them at startup, and again when you change language in the options, which replaces every def without restarting. The mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony. Each time the game has loaded the thoughts, and again whenever the settings change, the mod changes these fields of them:
 
-- A mood thought's `stackLimit` caps how many of it a colonist can have at once.
+- A mood thought's `stackLimit` caps how many of it a colonist can have at once. Another mod can make it negative, which the page shows as "no limit". That removes the cap, but the game still merges a new memory of an ordinary mood thought (`Thought_Memory`, the class of each of the game's six) into the one the colonist has about the same person, or with the same label, and renews that one instead. It does so once there are as many in that group as the limit, so with a negative limit always. A colonist then keeps one about each person, or only one in all when the thought's label doesn't name the person. A social memory (`Thought_MemorySocial`) never merges.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone, because lowering it would make a colonist forget one person's penalty when another gave the same one. The game counts the per-person limit for each of the thought's stages on its own, unless they stack (`stagesStack`); the game's own romance opinion thoughts have one stage each.
 - Strength scales each stage's `baseMoodEffect` of a mood thought, and `baseOpinionOffset` of an opinion thought. The game reads a mood penalty's effect from its stage each time, but a colonist's opinion penalty copies its stage's offset when they gain it, and keeps it in the save. The game counts opinion in whole numbers. It adds up a colonist's penalties from one thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion. Each stage is scaled from the value it had when Less Rebuff first saw it, so a stage another mod adds later, before the others or after, is scaled from its own value, and the others keep theirs.
 - Duration scales the thought's `durationDays`, which the game reads each time, so a penalty older than a new, shorter duration goes at the colonist's next check of their memories, within a few seconds. A colonist's penalty that another mod gave a duration of its own keeps that. A thought that gives two of the page's penalties, as the mood and opinion thought of one event, or of two, has one duration. The first of them on the page sets it, and the other shows "shared".
@@ -83,9 +83,17 @@ Your events come after Less Rebuff's own, in the order the game loads them, and 
 
 ### Changing or removing an event
 
-Patch Less Rebuff's defs. This patch gives an event another thought, as a mod that replaces one of the game's would:
+Patch Less Rebuff's defs. A mod that replaces one of the game's romance thoughts gives the event its new thought with the second of these patches. Less Rebuff only sets the thought an event names, and doesn't change which thoughts colonists get, so the first patch has the game give the new one. The game gives five of its six romance mood thoughts through the opinion thought's `thoughtToMake`, as `BrokeUpWithMe` gives `BrokeUpWithMeMood`. The sixth, `FailedRomanceAttemptOnMeLowOpinionMood`, comes from the game's code, so replacing it takes code of your own.
 
 ```xml
+<!-- The game gives your thought in place of its own. -->
+<Operation Class="PatchOperationReplace">
+  <xpath>Defs/ThoughtDef[defName="BrokeUpWithMe"]/thoughtToMake</xpath>
+  <value>
+    <thoughtToMake>MyMod_BrokeUpMood</thoughtToMake>
+  </value>
+</Operation>
+<!-- Less Rebuff sets it. -->
 <Operation Class="PatchOperationConditional">
   <xpath>Defs/LessRebuff.RomanceEventDef[defName="BrokeUp"]/moodThought</xpath>
   <match Class="PatchOperationReplace">
@@ -97,7 +105,7 @@ Patch Less Rebuff's defs. This patch gives an event another thought, as a mod th
 </Operation>
 ```
 
-`PatchOperationConditional` makes the patch do nothing, with no error, when Less Rebuff isn't loaded. The players' settings stay with the event's `defName`, so they apply to the new thought. Removing the whole def with `PatchOperationRemove` removes the event.
+Without the first patch, colonists still get the game's thought, which keeps the game's values, while the page sets yours. `PatchOperationConditional` makes the second do nothing, with no error, when Less Rebuff isn't loaded. The players' settings stay with the event's `defName`, so they apply to the new thought. Removing the whole def with `PatchOperationRemove` removes the event.
 
 ### What Less Rebuff checks
 
@@ -114,7 +122,7 @@ The players' settings are kept by `defName` also for events that aren't in the g
 
 ### Reloading
 
-A change of language in the options reloads every def, events included. Dev mode's hot reload only updates the defs already loaded, so it picks up a change to an event, but adding or removing one takes a restart or a change of language.
+A change of language in the options reloads every def, events included. Dev mode's hot reload only updates the defs already loaded, so it picks up a change to an event, but adding or removing one takes a restart or a change of language. A hot reload gives a thought from the XML its values again, but not one your mod makes in code, so Less Rebuff gives every thought it changed the game's own values back as the reload starts, and its settings again once it ends. Such a thought keeps its own values, and the settings never apply to the ones they gave it.
 
 ### From C\#
 
@@ -122,7 +130,7 @@ A change of language in the options reloads every def, events included. Dev mode
 
 ## Building
 
-The mod's DLL, `Less Rebuff/1.7/Assemblies/LessRebuff.dll`, is built from `Source/LessRebuff` with the .NET 10 SDK, against RimWorld 1.7's own `Assembly-CSharp.dll` and `UnityStubs.dll`:
+The mod's DLL, `Less Rebuff/1.7/Assemblies/LessRebuff.dll`, is built from `Source/LessRebuff` with the .NET 10 SDK or a later one, against RimWorld 1.7's own `Assembly-CSharp.dll` and `UnityStubs.dll`:
 
 ```bash
 dotnet build Source/LessRebuff -c Release
@@ -144,11 +152,13 @@ This also copies the mod into the `Mods` folder of that install (as `Mods/LessRe
 dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
 ```
 
-The copy mirrors the `Less Rebuff` folder, so a file in the copy that isn't in that folder is deleted. Keep only the mod's files there. The deploy needs `-c Release`, and with any other build it stops with an error. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
+The copy mirrors the `Less Rebuff` folder, so a file in the copy that isn't in that folder is deleted. Keep only the mod's files there. The deploy needs `-c Release`, and with any other build it stops with an error. `-p:RimWorldModsDir="/path/to/Mods"` names another `Mods` folder, and `-p:RimWorldModFolderName=Name` another folder in it. Because of the mirror, the deploy stops before it copies or deletes anything unless that folder is the mod's own. The name must be a single folder name, so the folder is directly in `Mods`, and the folder must be missing, empty or a copy of this mod, whose `About/About.xml` has the same `packageId`. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
 
 ## Tests
 
 `Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, changes of language, dev mode's hot reload, and another mod's events, through turning that mod off and on again, and a change of language with it loaded. See [Tests/InGame/README.md](Tests/InGame/README.md).
+
+`Tests/Deploy/run.sh` tests the deploy option above in a few seconds, with only the .NET SDK. It checks that a deploy copies exactly the mod's files and leaves the rest of `Mods` alone, and that it stops, having changed nothing, when the folder it would mirror into isn't the mod's own. Each case deploys a copy of the project file and the mod folder into a throwaway `Mods` folder, so it touches neither this repository nor the game.
 
 ## Checking the docs
 

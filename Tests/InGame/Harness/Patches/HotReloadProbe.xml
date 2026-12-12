@@ -3,7 +3,8 @@
   <!-- For the harness's checks of each load: in every load, the game resolves its ThingCategoryDefs before any other
        def, Less Rebuff's own included, so this extension's resolver runs before Less Rebuff hears of the load from its
        def, as another mod's can. It looks at Less Rebuff's events once the load is done, and in the addon scenario's
-       hot reload, once the harness has armed it, applies settings. -->
+       hot reload, once the harness has armed it, applies settings. Its class is in the harness's DLL, so the patch is
+       here: the test add-on must load without the harness, as another mod would. -->
   <Operation Class="PatchOperationAddModExtension">
     <xpath>Defs/ThingCategoryDef[defName="Root"]</xpath>
     <value>

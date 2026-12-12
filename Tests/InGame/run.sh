@@ -198,6 +198,7 @@ rsync -a --exclude .DS_Store "$ROOT/Less Rebuff/" "$MOD_COPY/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/AddOn/" "$ADDON_COPY/"
 mkdir -p "$HARNESS_COPY/Assemblies"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/About/" "$HARNESS_COPY/About/"
+rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Patches/" "$HARNESS_COPY/Patches/"
 cp "$ROOT/Tests/InGame/Harness/bin/LRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
 
 # A throwaway save-data folder: the game's own settings, mod list and saves aren't touched, and main starts with no

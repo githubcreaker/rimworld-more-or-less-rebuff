@@ -6,10 +6,12 @@
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
+  <!-- The game drops a dependency that has neither a downloadUrl nor a steamWorkshopUrl, with a warning. -->
   <modDependencies>
     <li>
       <packageId>githubcreaker.LessRebuffConfigurable</packageId>
       <displayName>Less Rebuff (Configurable)</displayName>
+      <downloadUrl>https://github.com/githubcreaker/Less-Rebuff</downloadUrl>
     </li>
   </modDependencies>
   <loadAfter>

@@ -92,6 +92,9 @@
     It mirrors the "Less Rebuff" folder into Mods/LessRebuff-Configurable and deletes files there that aren't in that
     folder, so an upload holds exactly that folder's files, except .DS_Store: keep nothing else in it.
     The Mods folder is the one in RimWorld's install folder (see RimWorldInstallDir); or pass -p:RimWorldModsDir="/path/to/Mods".
+    Pass -p:RimWorldModFolderName=Name for another folder in Mods. Because the mirror deletes files, the deploy stops
+    before it copies or deletes anything unless that folder is the mod's own (see below). Tests/Deploy/run.sh checks
+    this.
     After the first upload, RimWorld writes About/PublishedFileId.txt into that copy; the next deploy copies it back here,
     to be committed, so that later uploads update the same Workshop item.
   -->
@@ -103,17 +106,59 @@
   </PropertyGroup>
 
   <Target Name="DeployToRimWorld" AfterTargets="Build" Condition="'$(DeployToRimWorld)' == 'true'">
+    <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
+    <Error Condition="'$(Configuration)' != 'Release'" Text="Deploy a Release build, whose DLL is the one in the mod folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true" />
+
+    <!--
+      Full paths, with a relative RimWorldModsDir read from this project's folder, so that the checks below compare like
+      with like.
+    -->
     <PropertyGroup>
-      <_LrModRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../Less Rebuff/'))</_LrModRoot>
-      <_LrModsDir Condition="'$(RimWorldModsDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldModsDir)'))</_LrModsDir>
-      <_LrModDir>$(_LrModsDir)$(RimWorldModFolderName)/</_LrModDir>
+      <_LrModRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../../Less Rebuff'))</_LrModRoot>
+      <_LrModsDir Condition="'$(RimWorldModsDir)' != ''">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(RimWorldModsDir)'))</_LrModsDir>
+    </PropertyGroup>
+    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the game's install folder (-p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the Mods folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
+
+    <!--
+      The mirror below deletes everything else in the copy's folder, so before anything is copied or deleted, that
+      folder must be the mod's own. Its name is a single folder name, so the folder is directly in Mods. It is apart
+      from the mod folder here, neither inside it nor holding it. And it is missing, empty (but for .DS_Store) or a copy
+      of this mod, whose About/About.xml has this mod's packageId. Otherwise an empty name, "." or ".." would mirror the
+      mod over all of Mods or the folder above it, and another mod's folder name would delete that mod's files.
+      In the name's pattern, \x28 and \x29 stand for ( and ), which a condition can't hold inside a quoted string.
+    -->
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(RimWorldModFolderName)', '^[A-Za-z0-9]$|^[A-Za-z0-9][A-Za-z0-9 ._\x28\x29-]*[A-Za-z0-9\x29]$'))" Text="RimWorldModFolderName '$(RimWorldModFolderName)' isn't a single folder name. The deploy mirrors the mod into that folder in Mods and deletes anything else in it, so it takes only letters, digits, spaces and . _ - ( ), starting with a letter or digit and ending with one or ')', as in the default, LessRebuff-Configurable." />
+    <PropertyGroup>
+      <_LrModDir>$([MSBuild]::NormalizeDirectory('$(_LrModsDir)', '$(RimWorldModFolderName)'))</_LrModDir>
+      <_LrModDirParent>$([MSBuild]::NormalizeDirectory('$(_LrModDir)', '..'))</_LrModDirParent>
+      <!-- Lowercase, as macOS and Windows folder names are case-insensitive by default. -->
+      <_LrModDirLower>$(_LrModDir.ToLowerInvariant())</_LrModDirLower>
+      <_LrModRootLower>$(_LrModRoot.ToLowerInvariant())</_LrModRootLower>
+    </PropertyGroup>
+    <Error Condition="'$(_LrModDir)' == '$(_LrModsDir)' Or '$(_LrModDirParent)' != '$(_LrModsDir)'" Text="The deploy folder '$(_LrModDir)' isn't a folder directly in RimWorld's Mods folder, '$(_LrModsDir)'. Pass a single folder name with -p:RimWorldModFolderName." />
+    <Error Condition="$(_LrModDirLower.StartsWith('$(_LrModRootLower)')) Or $(_LrModRootLower.StartsWith('$(_LrModDirLower)'))" Text="The deploy folder '$(_LrModDir)' overlaps the mod folder it copies from, '$(_LrModRoot)', so the deploy would copy the mod onto itself or delete files around it. Pass RimWorld's Mods folder with -p:RimWorldModsDir." />
+
+    <XmlPeek XmlInputPath="$(_LrModRoot)About/About.xml" Query="/ModMetaData/packageId/text()">
+      <Output TaskParameter="Result" PropertyName="_LrPackageId" />
+    </XmlPeek>
+    <Error Condition="'$(_LrPackageId)' == ''" Text="No packageId was found in '$(_LrModRoot)About/About.xml', and the deploy needs it to tell a copy of this mod from another folder." />
+    <ItemGroup>
+      <_LrAlreadyThere Include="$(_LrModDir)**" Exclude="$(_LrModDir)**/.DS_Store" />
+    </ItemGroup>
+    <!--
+      A copy whose About.xml can't be read counts as another folder. XmlPeek's error becomes a warning, and the next one
+      stops the deploy.
+    -->
+    <XmlPeek Condition="Exists('$(_LrModDir)About/About.xml')" XmlInputPath="$(_LrModDir)About/About.xml" Query="/ModMetaData/packageId/text()" ContinueOnError="true">
+      <Output TaskParameter="Result" PropertyName="_LrPackageIdThere" />
+    </XmlPeek>
+    <Error Condition="'@(_LrAlreadyThere)' != '' And '$(_LrPackageIdThere)' != '$(_LrPackageId)'" Text="'$(_LrModDir)' holds files but isn't a copy of this mod, as its About/About.xml doesn't have packageId $(_LrPackageId). The deploy would delete them. Pass another folder name with -p:RimWorldModFolderName, or, if it's an old copy of this mod, delete it first." />
+
+    <PropertyGroup>
       <_LrIdHere>$(_LrModRoot)About/PublishedFileId.txt</_LrIdHere>
       <_LrIdThere>$(_LrModDir)About/PublishedFileId.txt</_LrIdThere>
       <_LrCopyIdBack Condition="Exists('$(_LrIdThere)') And !Exists('$(_LrIdHere)')">true</_LrCopyIdBack>
     </PropertyGroup>
-    <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
-    <Error Condition="'$(Configuration)' != 'Release'" Text="Deploy a Release build, whose DLL is the one in the mod folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true" />
-    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the game's install folder (-p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the Mods folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
 
     <!-- The Workshop ID that RimWorld wrote after the first upload. -->
     <Copy Condition="'$(_LrCopyIdBack)' == 'true'" SourceFiles="$(_LrIdThere)" DestinationFolder="$(_LrModRoot)About" />
