@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using System.Xml;
 using LessRebuff;
 using RimWorld;
 using UnityEngine;
@@ -99,10 +100,12 @@ namespace LRTest
         private string addOnShot;
         private bool mainScrolled = true, addOnScrolled, shortScrolled;
         private int sharedTipShown = -1;
-        // addon: the Rebuffed event before the hot reload, which the mod replaces once it has found the thoughts again.
+        // addon: the Rebuffed event before the last hot reload, which the mod replaces once it has found the thoughts
+        // again, and how many hot reloads the harness has started.
         private RomanceThought beforeHotReload;
         private bool hotReloaded;
         private float hotReloadDeadline;
+        private int hotReloads;
         private Pawn a, b, c, d;
 
         private static readonly string[] Scenarios = { "main", "reload", "language", "addon", "addon-off", "addon-on", "addon-language" };
@@ -380,7 +383,15 @@ namespace LRTest
                         {
                             return;
                         }
-                        HotReloadChecks();
+                        if (hotReloads == 1)
+                        {
+                            HotReloadChecks();
+                        }
+                        // Each hot reload is followed by these checks, which start the next until there are three.
+                        if (CodeMadeChecks())
+                        {
+                            return;
+                        }
                         step = 9;
                         return;
                     case 10:
@@ -1016,6 +1027,12 @@ namespace LRTest
             Log.Message(P + "mod root=" + mod.RootDir + " folders=" + string.Join(" | ", mod.foldersToLoadDescendingOrder)
                 + " assemblies=" + string.Join(", ", mod.assemblies.loadedAssemblies.Select(x => x.GetName().Name + " " + x.ManifestModule.ModuleVersionId)));
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "LessRebuff"), "the game loaded LessRebuff.dll");
+            // The game drops a dependency with no download link, with only a warning. run.sh names every mod it loads,
+            // and the harness's `loadAfter` still puts it after Less Rebuff, so nothing else would show it.
+            List<ModDependency> dependencies = ModLister.GetModWithIdentifier("lrtest.harness")?.Dependencies ?? new List<ModDependency>();
+            Check(dependencies.Any(d => string.Equals(d.packageId, "githubcreaker.LessRebuffConfigurable", StringComparison.OrdinalIgnoreCase)),
+                "the game keeps the harness's dependency on Less Rebuff, from its About.xml",
+                "dependencies: " + (dependencies.Count == 0 ? "none" : string.Join(", ", dependencies.Select(d => d.packageId))));
             string[] warnings = Log.Messages.Where(m => m.text != null && m.text.Contains("[Less Rebuff]")).Select(m => m.text).ToArray();
             if (AddOnLoaded)
             {
@@ -1257,6 +1274,7 @@ namespace LRTest
             StageChangeChecks();
             ExplicitChoiceChecks();
             LimitStepChecks();
+            NoLimitChecks();
             EventTipChecks();
             NullArgumentChecks();
         }
@@ -1914,6 +1932,62 @@ namespace LRTest
                 "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as \"" + SettingsWindow.LimitText(0) + "\"");
         }
 
+        // A negative mood limit, which another mod can give the game's thought and the page shows as "no limit",
+        // removes the game's cap on how many of it a colonist has. But the game still merges a new memory of an
+        // ordinary mood thought, as each of the game's six is, into the one about the same person, and renews that one
+        // instead. The limit's tooltip says so, or that the colonist keeps only one in all where the label doesn't name
+        // the person, and says neither for an opinion limit or a social mood thought, which never merges. Everything is
+        // put back.
+        private void NoLimitChecks()
+        {
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            ThoughtDef mood = t.MoodDef;
+            int own = mood.stackLimit, vanillaMood = t.VanillaMoodLimit, vanillaOpinion = t.VanillaOpinionLimit;
+            string label = mood.stages[0].label;
+            Type thoughtClass = mood.thoughtClass;
+            string Tip(bool opinion) => SettingsWindow.CellTip(t, Settings, opinion, SettingsWindow.Limit) ?? "";
+            try
+            {
+                mood.stackLimit = -1;
+                ClearAll();
+                Gain(mood, b, c, d);
+                List<Thought_Memory> first = Memories(a, mood);
+                foreach (Thought_Memory memory in first)
+                {
+                    memory.age = 1000;
+                }
+                Gain(mood, b, c, d);
+                List<Thought_Memory> left = Memories(a, mood);
+                Check(first.Count == 3 && left.Count == 3 && left.Select(m => m.otherPawn).Distinct().Count() == 3 && left.All(m => m.age == 0),
+                    "with the game's own mood limit at -1, as another mod can set it, rebuffs by three people, twice each, leave one about each person, which the second renewed",
+                    Describe(left) + "; ages " + string.Join(", ", left.Select(m => m.age)));
+
+                t.VanillaMoodLimit = -1;
+                t.VanillaOpinionLimit = -1;
+                string perPerson = Tip(false), opinionTip = Tip(true);
+                mood.stages[0].label = "rebuffed";
+                string one = Tip(false);
+                mood.stages[0].label = label;
+                mood.thoughtClass = typeof(Thought_MemorySocial);
+                string social = Tip(false);
+                string perPersonText = "LessRebuff_NoLimitPerPerson_Desc".Translate(), oneText = "LessRebuff_NoLimitOne_Desc".Translate();
+                bool Says(string tip, string text) => tip.Contains(text, StringComparison.Ordinal);
+                Check(Says(perPerson, perPersonText) && !Says(perPerson, oneText) && Says(one, oneText) && !Says(one, perPersonText)
+                    && !Says(opinionTip, perPersonText) && !Says(opinionTip, oneText) && !Says(social, perPersonText) && !Says(social, oneText),
+                    "the tooltip of a mood limit that is \"no limit\" in the game says that colonists still keep one about each person, or one in all where the label doesn't name the person, and an opinion limit's or a social mood thought's doesn't",
+                    "mood: " + perPerson + " | without the person in the label: " + one + " | opinion: " + opinionTip + " | social: " + social);
+            }
+            finally
+            {
+                mood.stackLimit = own;
+                mood.stages[0].label = label;
+                mood.thoughtClass = thoughtClass;
+                t.VanillaMoodLimit = vanillaMood;
+                t.VanillaOpinionLimit = vanillaOpinion;
+                ClearAll();
+            }
+        }
+
         // Every limit the buttons can reach from start.
         private static HashSet<int> Reachable(int start, int vanilla, int fallback)
         {
@@ -2260,18 +2334,107 @@ namespace LRTest
         // loaded. Armed here, HotReloadProbe applies settings from a def's resolver during it, once the game has given the
         // thoughts their values from the XML again and before Less Rebuff hears of the load from its own def, as another
         // mod's resolver can. Those settings must wait, as during any load, and then be applied once, to the game's own
-        // values. A headless game never runs the hot reload: it waits until its loading screen is drawn.
+        // values. A headless game never runs the hot reload: it waits until its loading screen is drawn. Before it, the
+        // harness makes a thought and an event in code, as another mod can (see CodeMadeChecks).
         private void StartHotReload()
         {
-            beforeHotReload = RomanceThoughts.All[Rebuffed];
+            RomanceThought rebuffed = RomanceThoughts.All[Rebuffed];
             LessRebuffSettings settings = new LessRebuffSettings();
-            settings.SetMoodStrength(beforeHotReload, HotReloadProbe.MoodStrength);
-            settings.SetMoodDuration(beforeHotReload, HotReloadProbe.MoodDuration);
+            settings.SetMoodStrength(rebuffed, HotReloadProbe.MoodStrength);
+            settings.SetMoodDuration(rebuffed, HotReloadProbe.MoodDuration);
             HotReloadProbe.Armed = settings;
-            hotReloadDeadline = Time.realtimeSinceStartup + 60f;
+            MakeCodeMadeEvent();
             Log.Message(P + "reloading every def, as dev mode's hot reload does, with a def resolver that applies settings during it");
+            HotReload();
+        }
+
+        // Starts dev mode's hot reload; step 30 waits for it, and for the mod's work after it.
+        private void HotReload()
+        {
+            beforeHotReload = RomanceThoughts.All[Rebuffed];
+            hotReloads++;
+            hotReloadDeadline = Time.realtimeSinceStartup + 60f;
             PlayDataLoader.HotReloadDefs();
         }
+
+        // addon: a mood thought that another mod's code makes, rather than its XML, and an event that names it, which
+        // the harness adds to the game's defs before the first hot reload. With the thought's own limit, days and
+        // effect.
+        private const string CodeMadeEvent = "LRTest_CodeMade", CodeMadeThought = "LRTest_CodeMadeThought";
+        private const int CodeMadeLimit = 5;
+        private const float CodeMadeDays = 10f, CodeMadeEffect = -6f;
+        // The settings CodeMadeChecks gives that event: a mood limit, and a mood strength and duration in percent.
+        private const int CodeMadeSetLimit = 2, CodeMadePercent = 50;
+
+        private static void MakeCodeMadeEvent()
+        {
+            ThoughtDef thought = new ThoughtDef
+            {
+                defName = CodeMadeThought,
+                label = "code-made test thought",
+                thoughtClass = typeof(Thought_Memory),
+                durationDays = CodeMadeDays,
+                stackLimit = CodeMadeLimit,
+                stages = new List<ThoughtStage> { new ThoughtStage { label = "code-made test thought", baseMoodEffect = CodeMadeEffect } }
+            };
+            thought.ResolveDefNameHash();
+            DefDatabase<ThoughtDef>.Add(thought);
+            RomanceEventDef romance = new RomanceEventDef { defName = CodeMadeEvent, label = "code-made test event" };
+            // The game fills the event's fields from XML, so they are private.
+            typeof(RomanceEventDef).GetField("moodThought", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(romance, CodeMadeThought);
+            romance.ResolveDefNameHash();
+            DefDatabase<RomanceEventDef>.Add(romance);
+        }
+
+        // addon, after each hot reload: the event that names a thought another mod's code made (see MakeCodeMadeEvent).
+        // A hot reload gives the thoughts from the XML their values again, but not that one, so Less Rebuff must give
+        // it the game's own back first, or it would record the values it gave as the game's own, and apply the settings
+        // to them again. The first reload, which follows the event's making, records its values; each of the next two
+        // must keep them, and settings applied after each reload give a share of the thought's own values, not of the
+        // last ones. After the third, the Vanilla preset gives the thought's own back. Returns whether it started
+        // another hot reload.
+        private bool CodeMadeChecks()
+        {
+            RomanceThought t = RomanceThoughts.Named(CodeMadeEvent);
+            ThoughtDef thought = DefDatabase<ThoughtDef>.GetNamed(CodeMadeThought);
+            string when = hotReloads == 1 ? "after the hot reload that followed its making" : "after hot reload " + hotReloads + ", which doesn't give it values from the XML";
+            Check(t != null && t.MoodDef == thought && Holds(thought, CodeMadeLimit, CodeMadeDays, CodeMadeEffect)
+                && t.VanillaMoodLimit == CodeMadeLimit && Mathf.Approximately(t.VanillaMoodDays, CodeMadeDays) && t.VanillaMoodEffects.SequenceEqual(new[] { CodeMadeEffect }),
+                when + ", the mod recorded the own values of a thought another mod's code made, 5, 10 days and -6, and the player's settings, which follow the game for its event, give it those",
+                CodeMadeDetail(t, thought));
+            if (t == null)
+            {
+                return false;
+            }
+            LessRebuffSettings settings = new LessRebuffSettings();
+            settings.SetMoodLimit(t, CodeMadeSetLimit);
+            settings.SetMoodStrength(t, CodeMadePercent);
+            settings.SetMoodDuration(t, CodeMadePercent);
+            RomanceThoughts.Apply(settings);
+            Check(Holds(thought, CodeMadeSetLimit, CodeMadeDays * CodeMadePercent / 100f, CodeMadeEffect * CodeMadePercent / 100f),
+                when + ", a mood limit of 2 and a strength and duration of 50% give that thought 2, 5 days and -3, a share of its own values",
+                CodeMadeDetail(t, thought));
+            if (hotReloads < 3)
+            {
+                Log.Message(P + "reloading every def again, with the thought another mod's code made at those settings");
+                HotReload();
+                return true;
+            }
+            settings.ApplyPreset(LessRebuffSettings.Preset.Vanilla);
+            RomanceThoughts.Apply(settings);
+            Check(Holds(thought, CodeMadeLimit, CodeMadeDays, CodeMadeEffect),
+                "after three hot reloads, the Vanilla preset gives the thought another mod's code made its own values back",
+                CodeMadeDetail(t, thought));
+            RomanceThoughts.Apply(Settings);
+            return false;
+        }
+
+        private static bool Holds(ThoughtDef thought, int limit, float days, float effect) => thought.stackLimit == limit
+            && Mathf.Approximately(thought.durationDays, days) && Mathf.Approximately(thought.stages[0].baseMoodEffect, effect);
+
+        private static string CodeMadeDetail(RomanceThought t, ThoughtDef thought) => (t == null ? "no event" : "recorded "
+            + t.VanillaMoodLimit + ", " + t.VanillaMoodDays + " days and [" + string.Join(", ", t.VanillaMoodEffects) + "]")
+            + "; has " + thought.stackLimit + ", " + thought.durationDays + " days and " + thought.stages[0].baseMoodEffect;
 
         private void HotReloadChecks()
         {
@@ -2425,7 +2588,8 @@ namespace LRTest
         // their defaults, and get limits of their own, which are saved. Without it (addon-off), they are gone from the
         // page, but their settings stay in the file through a preset and a change to another limit. With it again
         // (addon-on), they have those limits back, and the game uses them. With the add-on, its patch also gives the
-        // mod's ProposalRejected event another thought, and its mistakes are left alone.
+        // mod's ProposalRejected event another thought, which the game gives colonists in place of its own, and its
+        // mistakes are left alone.
         private void AddOnChecks()
         {
             LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
@@ -2463,6 +2627,10 @@ namespace LRTest
             List<ModContentPack> mods = LoadedModManager.RunningModsListForReading;
             int addOn = mods.FindIndex(m => m.PackageId == "lrtest.addon"), lessRebuff = mods.FindIndex(m => m.PackageId == "githubcreaker.lessrebuffconfigurable");
             Check(addOn >= 0 && addOn < lessRebuff, "the test add-on is loaded, before Less Rebuff", "add-on at " + addOn + ", Less Rebuff at " + lessRebuff);
+            if (addOn >= 0)
+            {
+                AddOnTypesCheck(mods[addOn]);
+            }
             string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
             string[] addOnKeys = { "LRTest_Jilted", "LRTest_Snubbed", "LRTest_Copycat", "LRTest_Spurned" };
             Check(keys.SequenceEqual(BuiltIns.Concat(addOnKeys)),
@@ -2485,6 +2653,7 @@ namespace LRTest
                 "with the add-on's patch, ProposalRejected's setting applies to the add-on's thought, and the game's own keeps its limit",
                 "ProposalRejected sets " + proposal.moodDefName + ", " + proposalMood.stackLimit + " (setting " + Settings.MoodLimit(ProposalRejected) + "); the game's own "
                     + gameProposalMood.stackLimit);
+            ProposalInGame(proposal, proposalMood, gameProposalMood);
             Check(naked.stackLimit == 1, "a thought that isn't a memory keeps its limit, though an event names it", "Naked: " + naked.stackLimit);
             ThoughtDef snubbedMood = DefDatabase<ThoughtDef>.GetNamed("LRTest_SnubbedMood");
             ClearAll();
@@ -2585,6 +2754,72 @@ namespace LRTest
             string file = File.ReadAllText(path);
             Check(AddOnSaved(file) && !file.Contains("LRTest_Snubbed") && !file.Contains("LRTest_Copycat") && !file.Contains("LRTest_Spurned"),
                 "the add-on event's limits, strength and duration are saved under its defName, and the other add-on events' defaults aren't written", file);
+        }
+
+        // The add-on's patch also has the game give its thought in place of its own. For a rejected proposal, the game
+        // gives the opinion thought RejectedMyProposal, whose thoughtToMake gives the mood thought. Less Rebuff only
+        // sets the thought an event names, so without that, the colonist would get the game's thought, at the game's
+        // values. Proposals that three people reject, as the game gives them, leave 2 of the add-on's mood penalties at
+        // a limit of 2, and none of the game's own.
+        private void ProposalInGame(RomanceThought proposal, ThoughtDef addOnMood, ThoughtDef gameMood)
+        {
+            ThoughtDef rejected = DefDatabase<ThoughtDef>.GetNamed("RejectedMyProposal");
+            Dictionary<string, int>[] saved = SaveStored();
+            try
+            {
+                Settings.SetMoodLimit(proposal, 2);
+                RomanceThoughts.Apply(Settings);
+                ClearAll();
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(gameMood);
+                Gain(rejected, b, c, d);
+                int addOnKept = Memories(a, addOnMood).Count, gameKept = Memories(a, gameMood).Count;
+                Check(rejected.thoughtToMake == addOnMood && addOnKept == 2 && gameKept == 0,
+                    "with the add-on's patch, which also has the game give its thought for a rejected proposal, a colonist whose proposals three people rejected keeps 2 of its mood penalties at a mood limit of 2, and none of the game's own",
+                    "RejectedMyProposal gives " + (rejected.thoughtToMake?.defName ?? "no mood thought") + "; kept " + addOnKept + " of the add-on's and " + gameKept
+                        + " of the game's own, with " + Memories(a, rejected).Count + " opinion penalties");
+            }
+            finally
+            {
+                RestoreStored(saved);
+                RomanceThoughts.Apply(Settings);
+                ClearAll();
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(gameMood);
+            }
+        }
+
+        // The test add-on must load without the harness, as another mod would, so its XML names no type from the
+        // harness's DLL. The defs' types, their `thoughtClass` and every `Class` in its defs and patches, including the
+        // values its patches add to other defs, must be the game's or Less Rebuff's. A patch that gave a def the
+        // harness's HotReloadProbe once made the game fail to load the root category without the harness, with
+        // thousands of errors.
+        private void AddOnTypesCheck(ModContentPack addOn)
+        {
+            Assembly harness = typeof(HotReloadProbe).Assembly;
+            List<string> named = new List<string>();
+            foreach (LoadableXmlAsset asset in DirectXmlLoader.XmlAssetsInModFolder(addOn, "Defs/").Concat(DirectXmlLoader.XmlAssetsInModFolder(addOn, "Patches/")))
+            {
+                XmlElement root = asset.xmlDoc.DocumentElement;
+                if (root.Name == "Defs")
+                {
+                    named.AddRange(root.ChildNodes.OfType<XmlElement>().Select(def => def.Name));
+                }
+                foreach (XmlElement element in root.GetElementsByTagName("*").OfType<XmlElement>())
+                {
+                    if (element.HasAttribute("Class"))
+                    {
+                        named.Add(element.GetAttribute("Class"));
+                    }
+                    if (element.Name.EndsWith("Class", StringComparison.Ordinal) && !element.ChildNodes.OfType<XmlElement>().Any())
+                    {
+                        named.Add(element.InnerText.Trim());
+                    }
+                }
+            }
+            string[] types = named.Distinct().ToArray();
+            string[] wrong = types.Where(name => GenTypes.GetTypeInAnyAssembly(name) is not Type type || type.Assembly == harness).ToArray();
+            Check(types.Length > 0 && wrong.Length == 0,
+                "the test add-on's defs and patches name only the game's types and Less Rebuff's, none from the harness, so the add-on loads without it, as another mod would",
+                "names " + string.Join(", ", types) + (wrong.Length > 0 ? "; from the harness, or from no loaded mod: " + string.Join(", ", wrong) : ""));
         }
 
         private void JiltedInGame(string when, ThoughtDef mood, ThoughtDef opinion)
@@ -2870,11 +3105,12 @@ namespace LRTest
     }
 
     /// <summary>
-    /// For the add-on scenarios: a def extension that the test add-on gives the root ThingCategoryDef, whose resolver the
-    /// game runs before any other def's in a load, Less Rebuff's own included. In every load, it looks at Less Rebuff's
-    /// events once the load is done, before Less Rebuff's own work after it (see <see cref="LoadEnds"/>). For -lrtest=addon,
-    /// armed by LRTestComponent.StartHotReload, it also applies the settings it is given in the hot reload that follows,
-    /// and records what it saw: LRTestComponent.HotReloadChecks checks them.
+    /// For the add-on scenarios: a def extension that the harness's own patch gives the root ThingCategoryDef, whose
+    /// resolver the game runs before any other def's in a load, Less Rebuff's own included. The patch is the harness's,
+    /// not the test add-on's, which must load without the harness. In every load with -lrtest, it looks at Less
+    /// Rebuff's events once the load is done, before Less Rebuff's own work after it (see <see cref="LoadEnds"/>). For
+    /// -lrtest=addon, armed by LRTestComponent.StartHotReload, it also applies the settings it is given in the hot
+    /// reload that follows, and records what it saw: LRTestComponent.HotReloadChecks checks them.
     /// </summary>
     public class HotReloadProbe : DefModExtension
     {
@@ -2902,6 +3138,11 @@ namespace LRTest
         public override void ResolveReferences(Def parentDef)
         {
             base.ResolveReferences(parentDef);
+            // Like the rest of the harness, nothing without -lrtest.
+            if (!GenCommandLine.TryGetCommandLineArg("lrtest", out _))
+            {
+                return;
+            }
             // Once the load is done, with the game loaded, and before Less Rebuff's own work after it, which comes from a
             // callback that its def's resolver, after this one, queues behind this.
             LongEventHandler.ExecuteWhenFinished(() => LoadEnds.Add(EventsCurrent()));

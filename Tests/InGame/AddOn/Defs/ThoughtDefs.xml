@@ -71,8 +71,8 @@
     </stages>
   </ThoughtDef>
 
-  <!-- Takes the place of the game's RejectedMyProposalMood in Less Rebuff's ProposalRejected event (see the patch), with
-       the same limit, 5. -->
+  <!-- Takes the place of the game's RejectedMyProposalMood, with the same limit, 5: the game gives it for a rejected
+       proposal, and Less Rebuff's ProposalRejected event sets it (see the patch). -->
   <ThoughtDef>
     <defName>LRTest_RejectedMood</defName>
     <durationDays>25</durationDays>

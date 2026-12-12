@@ -415,6 +415,21 @@ namespace LessRebuff
 
         // Whether the game counts the per-person limit for each stage of the thought on its own: it does unless the stages
         // stack, and it shows only where the thought has more than one.
+        /// <summary>
+        /// Whether the game merges a new memory of the thought into one the colonist has, as it does for an ordinary
+        /// memory (<see cref="Thought_Memory"/>), but not a social one. Once the memories in its group, about the same
+        /// person or with the same label, are as many as the thought's limit, or with a negative limit always, it
+        /// renews the oldest instead of adding another.
+        /// </summary>
+        private static bool RenewsInGroup(ThoughtDef def) => def.ThoughtClass
+            .GetMethod(nameof(Thought_Memory.TryMergeWithExistingMemory), new[] { typeof(bool).MakeByRefType() })?.DeclaringType == typeof(Thought_Memory);
+
+        /// <summary>
+        /// Whether each of the thought's stages has a label that names the person it is about, so that the memories
+        /// about different people have different labels, and fall in different groups.
+        /// </summary>
+        private static bool NamesPerson(ThoughtDef def) => def.stages != null && def.stages.TrueForAll(stage => stage == null || Placeholder.IsMatch(stage.label ?? ""));
+
         private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
 
         /// <summary>
@@ -483,15 +498,17 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the same
-        /// thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps none; and
-        /// for an opinion limit whose thought's stages don't stack, that it counts each stage on its own. For a strength,
-        /// the penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's
-        /// own romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole,
-        /// that the game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where
-        /// another penalty sets it. While the penalty is off, a strength's and a duration's say what they still apply to,
-        /// also a strength's whose thought's first stage is null, which has no effect to give. Null where the event's
-        /// thought is missing, or where that first stage is null and the penalty isn't off.
+        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the
+        /// same thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps
+        /// none; for an opinion limit whose thought's stages don't stack, that it counts each stage on its own; and for
+        /// a mood limit that is "no limit" in the game, whose thought is an ordinary memory, that the game still keeps
+        /// one about each person, or one in all where the thought's label doesn't name the person, and renews it. For a
+        /// strength, the penalty's effect with the settings and in the game, from the thought's first stage, the only
+        /// one the game's own romance thoughts have, saying so where the thought has more, and for an opinion penalty
+        /// that isn't whole, that the game rounds it; for a duration, how many days it lasts, likewise, or why the page
+        /// has none where another penalty sets it. While the penalty is off, a strength's and a duration's say what
+        /// they still apply to, also a strength's whose thought's first stage is null, which has no effect to give.
+        /// Null where the event's thought is missing, or where that first stage is null and the penalty isn't off.
         /// </summary>
         internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
         {
@@ -517,6 +534,10 @@ namespace LessRebuff
                     if (opinion && CountsStagesApart(def))
                     {
                         tip += "\n\n" + "LessRebuff_LimitPerStage_Desc".Translate();
+                    }
+                    if (!opinion && t.VanillaMoodLimit < 0 && RenewsInGroup(def))
+                    {
+                        tip += "\n\n" + (NamesPerson(def) ? "LessRebuff_NoLimitPerPerson_Desc" : "LessRebuff_NoLimitOne_Desc").Translate();
                     }
                     return tip;
                 case Strength:

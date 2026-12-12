@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Patch>
-  <!-- Gives Less Rebuff's ProposalRejected event another mood thought, as a mod that replaces one of the game's romance
-       thoughts would. Conditional: without Less Rebuff, or with a version that has no such event, it does nothing and
-       logs no error. -->
+  <!-- Replaces the game's RejectedMyProposalMood with the add-on's own mood thought, as a mod that replaces one of the
+       game's romance thoughts would. That takes two patches. -->
+
+  <!-- First, the game must give the new thought. For a rejected proposal it gives the opinion thought
+       RejectedMyProposal, whose thoughtToMake then gives the mood thought, so that now names the add-on's. -->
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThoughtDef[defName="RejectedMyProposal"]/thoughtToMake</xpath>
+    <value>
+      <thoughtToMake>LRTest_RejectedMood</thoughtToMake>
+    </value>
+  </Operation>
+
+  <!-- Then Less Rebuff's ProposalRejected event names it, so that the event's settings apply to it. Less Rebuff only
+       sets the thought an event names, and gives it to no one. Conditional: without Less Rebuff, or with a version that
+       has no such event, it does nothing and logs no error. -->
   <Operation Class="PatchOperationConditional">
     <xpath>Defs/LessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
     <match Class="PatchOperationReplace">

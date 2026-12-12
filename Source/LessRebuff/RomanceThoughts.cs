@@ -57,7 +57,8 @@ namespace LessRebuff
         /// <summary>
         /// The mood thought's <see cref="ThoughtDef.stackLimit"/> before this mod changed it, as the last load left it:
         /// the game's value with other mods' patches, and, at startup, any change their startup code made, which doesn't
-        /// run again on a later load.
+        /// run again on a later load. A thought that a hot reload doesn't give values from the XML, as one that another
+        /// mod's code made, keeps the value recorded before it.
         /// </summary>
         public int VanillaMoodLimit { get; internal set; }
 
@@ -393,9 +394,10 @@ namespace LessRebuff
         /// throughout a hot reload, which gives the thoughts their values from the XML again before it resolves any def, so
         /// waiting for <see cref="QueueOnDefsLoaded"/> would be too late: settings applied in between, as from another
         /// mod's def, would be recorded as the game's own values, and applied to them again.
-        /// A load that replaces every def, at startup or after a change of language, also drops the events made from the
-        /// last load's, which a call before the mod's own work after the load would otherwise still get (see
-        /// <see cref="FindDefs"/>). A hot reload keeps the defs, and the events.
+        /// A load that replaces every def, at startup or after a change of language, also drops the events made from
+        /// the last load's, which a call before the mod's own work after the load would otherwise still get (see
+        /// <see cref="FindDefs"/>). A hot reload keeps the defs, and the events, whose thoughts get the game's own
+        /// values back here, before the game copies the values from the XML into them (see <see cref="Restore"/>).
         /// </summary>
         internal static void OnDefRead()
         {
@@ -403,6 +405,42 @@ namespace LessRebuff
             if (!PlayDataLoader.Loaded)
             {
                 Forget();
+                return;
+            }
+            // A hot reload copies the values from the XML into each thought the XML has. It leaves alone a thought that
+            // another mod's code made, or that the XML no longer has, which would keep this mod's values, and the mod
+            // would record those as the game's own once the load is done and apply the settings to them again. So
+            // every thought gets the game's own values back first. The game reads this def before it copies any values.
+            Restore();
+        }
+
+        /// <summary>
+        /// Gives every event's thoughts back the game's own limits, effects and durations, as recorded: what
+        /// <see cref="Apply"/> sets, and only that. A stage not recorded yet, as one another mod added since, keeps its
+        /// own.
+        /// </summary>
+        private static void Restore()
+        {
+            foreach (RomanceThought t in all)
+            {
+                if (t.MoodDef != null)
+                {
+                    t.MoodDef.stackLimit = t.VanillaMoodLimit;
+                    Scale(t, t.MoodDef, LessRebuffSettings.DefaultPercent, false);
+                    if (t.SetsMoodDuration)
+                    {
+                        t.MoodDef.durationDays = t.VanillaMoodDays;
+                    }
+                }
+                if (t.OpinionDef != null)
+                {
+                    t.OpinionDef.stackLimitForSameOtherPawn = t.VanillaOpinionLimit;
+                    Scale(t, t.OpinionDef, LessRebuffSettings.DefaultPercent, true);
+                    if (t.SetsOpinionDuration)
+                    {
+                        t.OpinionDef.durationDays = t.VanillaOpinionDays;
+                    }
+                }
             }
         }
 

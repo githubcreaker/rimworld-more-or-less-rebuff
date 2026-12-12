@@ -51,6 +51,10 @@
   <LessRebuff_ThoughtOffPerPerson_Desc>The thought also has its own limit on how many of it a colonist can have about the same person, set by the game or another mod, not here. It is 0, so colonists keep none of this penalty.</LessRebuff_ThoughtOffPerPerson_Desc>
   <!-- Added to an opinion limit's tooltip when the thought has more than one stage and its stages don't stack. -->
   <LessRebuff_LimitPerStage_Desc>This thought has stages that don't stack, and the game counts this limit for each stage on its own, so a colonist can have this many of each stage about the same person.</LessRebuff_LimitPerStage_Desc>
+  <!-- Added to a mood limit's tooltip when the game's own limit is LessRebuff_NoLimit, set by another mod, and the thought is an ordinary memory, of which the game keeps one about each person, renewing it when the same person gives another. -->
+  <LessRebuff_NoLimitPerPerson_Desc>With no limit, a colonist can have this penalty from any number of people, but only one about each person. Another from the same person renews that one, so it lasts its full time again.</LessRebuff_NoLimitPerPerson_Desc>
+  <!-- The same, for a thought whose label doesn't name the other person, of which the game then keeps only one in all. -->
+  <LessRebuff_NoLimitOne_Desc>With no limit, a colonist still has only one of this penalty, because its label doesn't name the other person. Another renews that one, so it lasts its full time again.</LessRebuff_NoLimitOne_Desc>
   <!-- Added to a strength's or duration's tooltip while the penalty is off: its limit, that of another penalty from the same thought, or the thought's own other limit, is 0. -->
   <LessRebuff_OffExisting>The penalty is off, so this applies only to the penalties colonists already have.</LessRebuff_OffExisting>
   <LessRebuff_OffNothing>The penalty is off, so this does nothing. The penalties colonists already have keep the strength they started with.</LessRebuff_OffNothing>
