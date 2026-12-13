@@ -21,21 +21,34 @@ MODS="$RIMWORLD_DIR/Mods"
 MOD_COPY="$MODS/LRTest_LessRebuff"
 HARNESS_COPY="$MODS/LRTest_Harness"
 ADDON_COPY="$MODS/LRTest_AddOn"
+REMOVER_COPY="$MODS/LRTest_Remover"
 BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
-# reload and language check the settings file that main leaves, so main runs first. The add-on scenarios follow from
-# it too, each from the one before: with the test add-on, without it, with it again, then with it and a change of
-# language.
-SCENARIOS=(main reload language addon addon-off addon-on addon-language)
+# The settings file each scenario left, which those that build on it start from.
+SNAPSHOTS="$WORK/settings-left"
+# reload, language and german check the settings file that main leaves, so main runs first. The add-on scenarios
+# follow from it too, each from the one before: with the test add-on, without it, with it again, then with it and a
+# change of language. The add-on is loaded before Less Rebuff in those, and the addon-last ones run them again with it
+# loaded after, as a mod loaded either way must work. remove runs with the test remover, whose patch takes one of the
+# mod's own events out, and restore without it again. save saves a colony, which load loads after a restart.
+SCENARIOS=(main reload language german addon addon-off addon-on addon-language addon-last addon-last-off addon-last-on addon-last-language
+  remove restore save load)
 
-# The scenario whose settings file a scenario starts from, as above; none for main.
+# The scenario whose settings file a scenario starts with, as above, and for load whose colony; none for main and save,
+# which start with no settings file.
 builds_on() {
   case "$1" in
-    reload | language | addon) echo main ;;
+    reload | language | german | addon | addon-last) echo main ;;
     addon-off) echo addon ;;
     addon-on) echo addon-off ;;
     addon-language) echo addon-on ;;
+    addon-last-off) echo addon-last ;;
+    addon-last-on) echo addon-last-off ;;
+    addon-last-language) echo addon-last-on ;;
+    remove) echo main ;;
+    restore) echo remove ;;
+    load) echo save ;;
   esac
 }
 
@@ -106,7 +119,7 @@ case "$pgrep_status" in
   1) ;;
   *) die "couldn't check whether RimWorld is running (pgrep exited with $pgrep_status)." ;;
 esac
-for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY"; do
+for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY" "$REMOVER_COPY"; do
   [ ! -e "$f" ] || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
 done
 [ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
@@ -140,7 +153,7 @@ logs_saved=0
 # shellcheck disable=SC2329
 cleanup() {
   local status=$? restored=1 parked_back=1 f
-  rm -rf "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY"
+  rm -rf "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY" "$REMOVER_COPY"
   if [ -d "$PARKED" ]; then
     for f in "$PARKED"/*; do
       [ -e "$f" ] || continue
@@ -176,7 +189,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$BACKUP" "$RESULTS"
-rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png"
+rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png" "$RESULTS/settings-window-addon.png" "$RESULTS/settings-window-german.png"
 for f in Player.log Player-prev.log; do
   if [ -e "$LOG_DIR/$f" ]; then
     cp -p "$LOG_DIR/$f" "$BACKUP/$f"
@@ -193,17 +206,22 @@ if [ ${#to_park[@]} -gt 0 ]; then
   done
 fi
 
-# -mod= loads only mods in the Mods folder (and every installed DLC), so all three go there. The test add-on is XML only.
+# -mod= loads only mods in the Mods folder (and every installed DLC), so all four go there. The test add-on and the test
+# remover are XML only.
 rsync -a --exclude .DS_Store "$ROOT/Less Rebuff/" "$MOD_COPY/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/AddOn/" "$ADDON_COPY/"
+rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Remover/" "$REMOVER_COPY/"
 mkdir -p "$HARNESS_COPY/Assemblies"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/About/" "$HARNESS_COPY/About/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Patches/" "$HARNESS_COPY/Patches/"
+rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Languages/" "$HARNESS_COPY/Languages/"
 cp "$ROOT/Tests/InGame/Harness/bin/LRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
 
 # A throwaway save-data folder: the game's own settings, mod list and saves aren't touched, and main starts with no
-# settings file for the mod.
-rm -rf "$WORK/savedata"
+# settings file for the mod. The game names that file after the mod's folder and its Mod class.
+rm -rf "$WORK/savedata" "$SNAPSHOTS"
+mkdir -p "$SNAPSHOTS"
+SETTINGS_FILE="$WORK/savedata/Config/Mod_$(basename "$MOD_COPY")_LessRebuffMod.xml"
 
 # Before each launch: a 1280 x 800 window rather than the game's default of full screen, muted, and still running when
 # it isn't the front window (without it, a game that loses focus stops loading). No log window on the tests' warnings.
@@ -247,40 +265,64 @@ for scenario in "${SCENARIOS[@]}"; do
   echo
   echo "== $scenario"
   write_prefs
-  # -quicktest starts a game as soon as the game has loaded. language and addon-language start without it, at the main
-  # menu, where the harness changes the language before it starts the game.
-  start_arg=(-quicktest)
-  case "$scenario" in
-    language | addon-language) start_arg=() ;;
-  esac
-  # The test add-on, where a scenario has it, comes first in the list: the game loads the mods in that order, and
-  # Less Rebuff must list its own events first whatever the order.
+  # The settings file that the scenario this one builds on left, or none.
+  parent=$(builds_on "$scenario")
+  rm -f "$SETTINGS_FILE"
+  if [ -n "$parent" ] && [ -f "$SNAPSHOTS/$parent.xml" ]; then
+    cp "$SNAPSHOTS/$parent.xml" "$SETTINGS_FILE"
+  fi
+  # The test add-on, where a scenario has it, comes first in the list, or last for the addon-last ones: the game loads
+  # the mods in that order, and Less Rebuff must list its own events first whatever the order. The addon-last ones run
+  # the harness's scenario of the same name without "-last", and tell it the order. They save no screenshot: theirs
+  # would show the same page as addon's.
   mods="githubcreaker.LessRebuffConfigurable,lrtest.harness"
   case "$scenario" in
     addon | addon-on | addon-language) mods="lrtest.addon,$mods" ;;
+    addon-last | addon-last-on | addon-last-language) mods="$mods,lrtest.addon" ;;
+    remove) mods="$mods,lrtest.remover" ;;
+  esac
+  harness_scenario=${scenario/addon-last/addon}
+  # -quicktest starts a game as soon as the game has loaded. language, german and addon-language start without it, at
+  # the main menu, where the harness changes the language before it starts the game, and so does load, where it loads
+  # the colony that save saved.
+  start_arg=(-quicktest)
+  case "$harness_scenario" in
+    language | german | addon-language | load) start_arg=() ;;
+  esac
+  order_arg=()
+  shots_arg=(-lrtestshots="$RESULTS")
+  case "$scenario" in
+    addon-last*)
+      order_arg=(-lrtestaddon=last)
+      shots_arg=()
+      ;;
   esac
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
   # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
   "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
-    -mod="$mods" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
+    -mod="$mods" -lrtest="$harness_scenario" -lrtestrun="$run_id" ${order_arg[@]+"${order_arg[@]}"} ${shots_arg[@]+"${shots_arg[@]}"} \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
   set -e
   cp "$LOG_DIR/Player.log" "$log_copy" 2>/dev/null || : >"$log_copy"
+  if [ -f "$SETTINGS_FILE" ]; then
+    cp "$SETTINGS_FILE" "$SNAPSHOTS/$scenario.xml"
+  fi
 
   LC_ALL=C grep -a -E '\[LRTEST\] (PASS|FAIL|SKIP) ' "$log_copy" | sed -E 's/^.*\[LRTEST\] //' || true
   # Error records, each starting with a line like "2026-12-11 02:15:14.231 ERROR [Verse] ...". The engine sometimes
   # logs a NullReferenceException from Prefs.UIScale in its first GUI frame, before the game logs its command line and
-  # loads any mod: errors before that line are reported but don't fail the run.
+  # loads any mod: errors before that line are reported but don't fail the run. In a log without that line, nothing
+  # tells which came before the game started, so they all count.
   read -r errors early_errors < <(LC_ALL=C awk '
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ +INFO \[Verse\] Command line arguments:/ { started = 1 }
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ +(ERROR|FATAL|CRITICAL) \[/ { if (started) after++; else before++ }
-    END { print after + 0, before + 0 }' "$log_copy")
+    END { if (!started) { after += before; before = 0 } print after + 0, before + 0 }' "$log_copy")
   result=$(LC_ALL=C grep -a -o -E '\[LRTEST\] RESULT .*' "$log_copy" | tail -n 1 || true)
 
   problems=()
-  if ! LC_ALL=C grep -a -q -F "[LRTEST] start scenario=$scenario run=$run_id" "$log_copy"; then
+  if ! LC_ALL=C grep -a -q -F "[LRTEST] start scenario=$harness_scenario run=$run_id" "$log_copy"; then
     problems+=("the log isn't from this launch")
   fi
   if [ "$game_status" = 124 ] || [ "$game_status" = 137 ]; then
@@ -306,7 +348,6 @@ for scenario in "${SCENARIOS[@]}"; do
   fi
 
   # A scenario that fails after the one it builds on failed may fail only for that: say so, and which one.
-  parent=$(builds_on "$scenario")
   if [ ${#problems[@]} -gt 0 ] && [ -n "$parent" ]; then
     case "$outcomes" in
       *" $parent=FAILED "*) problems+=("it builds on $parent, which failed") ;;
@@ -335,10 +376,11 @@ printf '%s\n' ${summary[@]+"${summary[@]}"}
 echo
 echo "Logs: $RESULTS"
 # With a window, main saves two for a person to look at: as it is, and with texts too long for their space. addon saves
-# a third, with the add-on's events.
+# a third, with the add-on's events, and german a fourth.
 if [ -f "$RESULTS/settings-window.png" ]; then
   echo "Screenshots of the settings window: $RESULTS/settings-window.png"
   echo "  and with texts too long for their space: $RESULTS/settings-window-long-texts.png"
   echo "  and with the test add-on's events: $RESULTS/settings-window-addon.png"
+  echo "  and in German: $RESULTS/settings-window-german.png"
 fi
 exit "$failed"

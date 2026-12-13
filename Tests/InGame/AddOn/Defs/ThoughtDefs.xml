@@ -71,6 +71,33 @@
     </stages>
   </ThoughtDef>
 
+  <!-- As LRTest_Spurned, but its stages stack: the game groups a colonist's memories of either stage about the same
+       person together, so it counts the per-person limit, and the stacked mood effect, across both stages. The
+       LRTest_Stacked event names it as both its mood and its opinion thought. -->
+  <ThoughtDef>
+    <defName>LRTest_Stacked</defName>
+    <thoughtClass>Thought_MemorySocial</thoughtClass>
+    <durationDays>8</durationDays>
+    <stackLimit>4</stackLimit>
+    <stackLimitForSameOtherPawn>3</stackLimitForSameOtherPawn>
+    <stackedEffectMultiplier>0.75</stackedEffectMultiplier>
+    <stagesStack>true</stagesStack>
+    <stages>
+      <li>
+        <label>stacked by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-4</baseMoodEffect>
+        <baseOpinionOffset>-10</baseOpinionOffset>
+      </li>
+      <li>
+        <label>stacked again by {0}</label>
+        <description>A test thought from Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-10</baseMoodEffect>
+        <baseOpinionOffset>-24</baseOpinionOffset>
+      </li>
+    </stages>
+  </ThoughtDef>
+
   <!-- Takes the place of the game's RejectedMyProposalMood, with the same limit, 5: the game gives it for a rejected
        proposal, and Less Rebuff's ProposalRejected event sets it (see the patch). -->
   <ThoughtDef>

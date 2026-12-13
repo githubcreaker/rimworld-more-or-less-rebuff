@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For -lrtest=german: a German name and description for Less Rebuff's first event, which the page takes from its
+     def. -->
+<LanguageData>
+  <Rebuffed.label>beim Werben abgewiesen (Test)</Rebuffed.label>
+  <Rebuffed.description>Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.</Rebuffed.description>
+</LanguageData>

@@ -36,6 +36,8 @@ namespace LRTest
 
         // Less Rebuff's own events, which come first in RomanceThoughts.All, with their names in English.
         private static readonly string[] BuiltIns = { "Rebuffed", "HadToRebuff", "BrokeUp", "CheatedOn", "Divorced", "ProposalRejected" };
+
+        internal static int BuiltInCount => BuiltIns.Length;
         private static readonly string[] BuiltInLabels =
         {
             "Failed to romance someone", "Someone failed to romance me", "Someone broke up with me", "Someone cheated on me",
@@ -44,6 +46,9 @@ namespace LRTest
         // The game's own limits in RimWorld 1.7, indexed like BuiltIns.
         private static readonly int[] VanillaMood = { 5, 5, 2, 2, 2, 5 };
         private static readonly int[] VanillaOpinion = { 5, 5, 1, 1, 1, 1 };
+        // The limits main leaves in the settings file, which reload checks the game has at startup, indexed like
+        // BuiltIns.
+        private static readonly int[] MainMoodLimits = { 5, 1, 3, 1, 0, 1 }, MainOpinionLimits = { 2, 5, 0, 1, 1, 1 };
         // The game's own values in RimWorld 1.7, indexed like BuiltIns: each thought's mood effect or opinion offset, in its
         // one stage, and how many days it lasts.
         internal static readonly float[] VanillaMoodEffect = { -5f, -3f, -15f, -20f, -20f, -18f };
@@ -66,6 +71,8 @@ namespace LRTest
         private readonly string scenario;
         private readonly bool active;
         private readonly bool headless;
+        // Whether run.sh loaded the test add-on after Less Rebuff (-lrtestaddon=last), not before it.
+        private readonly bool addOnLast;
         private int step, frames;
         private int checks, failures, errorsBefore;
         private Dialog_ModSettings dialog;
@@ -97,6 +104,11 @@ namespace LRTest
         private float addOnHeight = -1f, shortHeight = -1f;
         private bool addOnFitted, shortFitted;
         private List<Rect> addOnButtons, shortButtons;
+        // german, with a window: the page drawn in German, and the screenshot of the settings window.
+        private float germanHeight = -1f;
+        private bool germanFitted;
+        private List<Rect> germanButtons;
+        private string germanShot;
         private string addOnShot;
         private bool mainScrolled = true, addOnScrolled, shortScrolled;
         private int sharedTipShown = -1;
@@ -108,7 +120,22 @@ namespace LRTest
         private int hotReloads;
         private Pawn a, b, c, d;
 
-        private static readonly string[] Scenarios = { "main", "reload", "language", "addon", "addon-off", "addon-on", "addon-language" };
+        private static readonly string[] Scenarios = { "main", "reload", "language", "german", "addon", "addon-off", "addon-on", "addon-language", "remove", "restore", "save", "load" };
+
+        // german: the name and description that the harness's German translation gives Less Rebuff's first event, and
+        // the two texts it translates (Languages/German in the harness).
+        private const string GermanLabel = "Beim Werben abgewiesen (Test)", GermanDescription = "Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.";
+        private const string GermanNoLimit = "keine Grenze (Test)", GermanOff = "aus (Test)";
+
+        // save: the colony it saves, which load loads after a restart.
+        internal const string SaveName = "LRTest_Colony";
+        // save: the Rebuffed event's limits; its strengths as the colonist gains its penalties, and as the colony is
+        // saved, which load starts with; and the age each penalty is given before saving, in ticks: the mood ones about
+        // b, c and d, then the two opinion ones about b.
+        private const int SaveMoodLimit = 3, SaveOpinionLimit = 2, GainStrength = 50, SavedMoodStrength = 200, SavedOpinionStrength = 150;
+        private static readonly int[] SavedMoodAges = { 1000, 2000, 3000 }, SavedOpinionAges = { 4000, 5000 };
+        // load: how many ticks the game may run between loading the colony and the checks.
+        private const int LoadTicksAllowed = 2500;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
 
@@ -119,6 +146,7 @@ namespace LRTest
         {
             active = GenCommandLine.TryGetCommandLineArg("lrtest", out scenario) && Scenarios.Contains(scenario);
             headless = GenCommandLine.CommandLineArgPassed("headless");
+            addOnLast = GenCommandLine.TryGetCommandLineArg("lrtestaddon", out string order) && order == "last";
         }
 
         public override void GameComponentUpdate()
@@ -137,11 +165,30 @@ namespace LRTest
                             return;
                         }
                         GenCommandLine.TryGetCommandLineArg("lrtestrun", out string run);
-                        Log.Message(P + "start scenario=" + scenario + " run=" + run + (headless ? " headless" : ""));
+                        Log.Message(P + "start scenario=" + scenario + " run=" + run + (headless ? " headless" : "") + (AddOnLoaded ? addOnLast ? " add-on last" : " add-on first" : ""));
                         // Errors from here on are the tests'. run.sh also counts those the game logged as it started.
                         errorsBefore = ErrorCount();
                         StartupChecks();
+                        if (scenario == "load")
+                        {
+                            FindPawns();
+                            LoadChecks();
+                            step = 9;
+                            return;
+                        }
                         MakePawns();
+                        if (scenario == "remove")
+                        {
+                            RemovedEventChecks();
+                            step = 9;
+                            return;
+                        }
+                        if (scenario == "save")
+                        {
+                            SaveChecks();
+                            step = 9;
+                            return;
+                        }
                         if (scenario == "main")
                         {
                             MainChecks();
@@ -169,6 +216,7 @@ namespace LRTest
                             {
                                 SharedThoughtChecks();
                                 StageLimitChecks();
+                                StackedStageChecks();
                                 OwnLimitChecks();
                                 DurationInEffectChecks();
                                 StrengthTipChecks();
@@ -188,7 +236,23 @@ namespace LRTest
                             {
                                 LanguageChecks();
                             }
+                            if (scenario == "german")
+                            {
+                                GermanChecks();
+                            }
                             ReloadChecks();
+                            if (scenario == "german")
+                            {
+                                if (headless)
+                                {
+                                    Log.Message(P + "SKIP the settings page checks in German: a headless game draws no UI");
+                                }
+                                else
+                                {
+                                    step = 40;
+                                    return;
+                                }
+                            }
                             if (scenario == "reload")
                             {
                                 StartupApplyChecks();
@@ -355,6 +419,37 @@ namespace LRTest
                         AddOnPageChecks();
                         step = 9;
                         return;
+                    case 40:
+                        // german, with a window: the settings window in German, for a person to look at.
+                        dialog = new Dialog_ModSettings(LoadedModManager.GetMod<LessRebuffMod>());
+                        Find.WindowStack.Add(dialog);
+                        frames = 0;
+                        step = 41;
+                        return;
+                    case 41:
+                        if (++frames == 20 && GenCommandLine.TryGetCommandLineArg("lrtestshots", out string germanShots))
+                        {
+                            germanShot = Path.Combine(germanShots, "settings-window-german.png");
+                            ScreenCapture.CaptureScreenshot(germanShot);
+                            Log.Message(P + "screenshot of the settings window in German: " + germanShot);
+                        }
+                        if (frames < 30)
+                        {
+                            return;
+                        }
+                        Check(Find.WindowStack.IsOpen(dialog), "in German, the settings window opened and stayed open for 30 frames");
+                        dialog.Close(doCloseSound: false);
+                        drawPending = true;
+                        step = 42;
+                        return;
+                    case 42:
+                        if (drawPending)
+                        {
+                            return;
+                        }
+                        GermanPageChecks();
+                        step = 9;
+                        return;
                     case 9:
                         if (scenario == "addon" && !hotReloaded)
                         {
@@ -419,6 +514,14 @@ namespace LRTest
                 if (scenario == "addon")
                 {
                     AddOnPageDraws();
+                    drawPending = false;
+                    return;
+                }
+                if (scenario == "german")
+                {
+                    germanHeight = SettingsWindow.Draw(SettingsRect, Settings);
+                    germanFitted = SettingsWindow.LastDrawFitted;
+                    germanButtons = SettingsWindow.LastButtons.ToList();
                     drawPending = false;
                     return;
                 }
@@ -1079,6 +1182,13 @@ namespace LRTest
             Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array, even behind a read-only type",
                 "writable: " + string.Join(", ", writable));
 
+            // remove: the test remover's patch took out one of the mod's own events, so the checks below, which name
+            // events by their index, can't run. RemovedEventChecks checks the rest once there are colonists.
+            if (scenario == "remove")
+            {
+                return;
+            }
+
             // The mod's own events come first, from its defs, with any other mod's after them. The checks below name
             // events by their index there, and list the game's own limits for each of the six.
             string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
@@ -1095,7 +1205,8 @@ namespace LRTest
             Check(RomanceThoughts.All.All(t => RomanceThoughts.Named(t.key) == t) && RomanceThoughts.Named("LRTest_NoSuchEvent") == null,
                 "RomanceThoughts.Named finds each event by its key, and gives null for a key no event has");
             string[] labels = RomanceThoughts.All.Take(BuiltIns.Length).Select(t => t.Label).ToArray();
-            Check(labels.SequenceEqual(BuiltInLabels) && RomanceThoughts.All.Take(BuiltIns.Length).All(t => !t.Description.NullOrEmpty()),
+            string[] expectedLabels = scenario == "german" ? BuiltInLabels.Select((label, i) => i == Rebuffed ? GermanLabel : label).ToArray() : BuiltInLabels;
+            Check(labels.SequenceEqual(expectedLabels) && RomanceThoughts.All.Take(BuiltIns.Length).All(t => !t.Description.NullOrEmpty()),
                 "Less Rebuff's own events take their names and descriptions from their defs", "names: " + string.Join(", ", labels));
 
             // Each index the tests name is that of the event with the same key, so a reordered list can't make a check
@@ -1149,13 +1260,16 @@ namespace LRTest
                 "Intro", "Current", "Custom", "ColumnEvent", "ColumnLimit", "ColumnLimit_Desc", "ColumnStrength", "ColumnStrength_Desc",
                 "ColumnDuration", "ColumnDuration_Desc", "RowMood", "RowOpinion", "NoLimit", "Off", "Percent", "NotInGame", "LimitTip", "MoodStrengthTip",
                 "OpinionStrengthTip", "DurationTip", "DurationShared", "DurationShared_Desc", "LimitSharedMood_Desc", "LimitSharedOpinion_Desc", "ThoughtOffAnyone_Desc",
-                "ThoughtOffPerPerson_Desc", "LimitPerStage_Desc", "FirstStage_Desc", "OpinionRounded_Desc", "OffExisting", "OffNothing", "MoodTip", "OpinionTip", "Footnote",
+                "ThoughtOffPerPerson_Desc", "LimitPerStage_Desc", "NoLimitPerPerson_Desc", "NoLimitOne_Desc", "NoLimitByLabel_Desc", "NoLimitPerStage_Desc", "FirstStage_Desc", "OpinionRounded_Desc", "OffExisting", "OffNothing", "MoodTip", "OpinionTip", "Footnote",
                 "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc"
             }.Select(k => "LessRebuff_" + k).ToArray();
-            string[] missing = textKeys.Where(k => !k.CanTranslate()).ToArray();
+            // In English, the mod's language: another, as for german, may have only some of them, and the game falls
+            // back.
+            LoadedLanguage english = LanguageDatabase.defaultLanguage;
+            string[] missing = textKeys.Where(k => !english.HaveTextForKey(k)).ToArray();
             Check(missing.Length == 0, "all " + textKeys.Length + " translation keys exist", string.Join(", ", missing));
             // The keys of the page before strength and duration, which nothing uses now.
-            string[] stale = new[] { "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc", "Vanilla" }.Select(k => "LessRebuff_" + k).Where(k => k.CanTranslate()).ToArray();
+            string[] stale = new[] { "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc", "Vanilla" }.Select(k => "LessRebuff_" + k).Where(k => english.HaveTextForKey(k)).ToArray();
             Check(stale.Length == 0, "the page's old translation keys are gone", string.Join(", ", stale));
         }
 
@@ -1934,9 +2048,13 @@ namespace LRTest
 
         // A negative mood limit, which another mod can give the game's thought and the page shows as "no limit",
         // removes the game's cap on how many of it a colonist has. But the game still merges a new memory of an
-        // ordinary mood thought, as each of the game's six is, into the one about the same person, and renews that one
-        // instead. The limit's tooltip says so, or that the colonist keeps only one in all where the label doesn't name
-        // the person, and says neither for an opinion limit or a social mood thought, which never merges. Everything is
+        // ordinary mood thought, as each of the game's six is, into the one about the same person, or with the same
+        // label, as one about someone else with the same name has, and renews that one instead. The limit's tooltip says so, or that the colonist keeps only one in all where the label doesn't name
+        // the person, and says neither for an opinion limit or a social mood thought, which never merges. With two
+        // stages, as another mod's thought can have, the game keeps one of each stage where they don't stack, and
+        // merges memories from different people only where their labels match; the tooltip says as many, or where its
+        // labels make that no simple count, the rule, by which the oldest of those that match is renewed. As the
+        // tooltip's texts are found by their translation, the English ones are checked for what they say. Everything is
         // put back.
         private void NoLimitChecks()
         {
@@ -1945,6 +2063,9 @@ namespace LRTest
             int own = mood.stackLimit, vanillaMood = t.VanillaMoodLimit, vanillaOpinion = t.VanillaOpinionLimit;
             string label = mood.stages[0].label;
             Type thoughtClass = mood.thoughtClass;
+            List<ThoughtStage> stages = mood.stages;
+            bool stagesStack = mood.stagesStack;
+            Name dName = d.Name;
             string Tip(bool opinion) => SettingsWindow.CellTip(t, Settings, opinion, SettingsWindow.Limit) ?? "";
             try
             {
@@ -1962,6 +2083,29 @@ namespace LRTest
                     "with the game's own mood limit at -1, as another mod can set it, rebuffs by three people, twice each, leave one about each person, which the second renewed",
                     Describe(left) + "; ages " + string.Join(", ", left.Select(m => m.age)));
 
+                // A rebuff by someone who goes by the name of another the colonist has one about renews that one, whose
+                // label matches, and leaves the rest alone.
+                try
+                {
+                    NameTriple name = (NameTriple)dName;
+                    d.Name = new NameTriple(name.First, b.LabelShort, name.Last);
+                    ClearAll();
+                    Gain(mood, b, c);
+                    foreach (Thought_Memory memory in Memories(a, mood))
+                    {
+                        memory.age = 600;
+                    }
+                    Gain(mood, d);
+                }
+                finally
+                {
+                    d.Name = dName;
+                }
+                List<Thought_Memory> shared = Memories(a, mood);
+                Check(shared.Count == 2 && shared.Any(m => m.otherPawn == b && m.age == 0) && shared.Any(m => m.otherPawn == c && m.age == 600),
+                    "with no limit, a rebuff by someone who goes by the name of another the colonist has one about renews that one, whose label matches, and leaves the other alone",
+                    Describe(shared) + "; ages " + string.Join(", ", shared.Select(m => m.age)));
+
                 t.VanillaMoodLimit = -1;
                 t.VanillaOpinionLimit = -1;
                 string perPerson = Tip(false), opinionTip = Tip(true);
@@ -1976,14 +2120,134 @@ namespace LRTest
                     && !Says(opinionTip, perPersonText) && !Says(opinionTip, oneText) && !Says(social, perPersonText) && !Says(social, oneText),
                     "the tooltip of a mood limit that is \"no limit\" in the game says that colonists still keep one about each person, or one in all where the label doesn't name the person, and an opinion limit's or a social mood thought's doesn't",
                     "mood: " + perPerson + " | without the person in the label: " + one + " | opinion: " + opinionTip + " | social: " + social);
+
+                // Each setup gains the penalty from b, c and d, at each of the two stages, twice: how many the game keeps,
+                // and which of the three texts the tooltip has, and whether it adds the one for each stage. In some, d
+                // goes by c's name meanwhile, so their memories group where their labels match. A setup with another
+                // placeholder, which the game would resolve by its own grammar, checks the tooltip alone.
+                mood.thoughtClass = thoughtClass;
+                ThoughtStage model = stages[0];
+                ThoughtStage Stage(string text) => new ThoughtStage { label = text, description = model.description, baseMoodEffect = model.baseMoodEffect };
+                const string PerPerson = "LessRebuff_NoLimitPerPerson_Desc", One = "LessRebuff_NoLimitOne_Desc", ByLabel = "LessRebuff_NoLimitByLabel_Desc";
+                string[] texts = { PerPerson, One, ByLabel };
+                string perStageText = "LessRebuff_NoLimitPerStage_Desc".Translate();
+                (string what, string firstLabel, string secondLabel, bool stack, bool sameName, int kept, string text, bool perStage)[] setups =
+                {
+                    ("labels that name the person, stages that don't stack", "rebuffed by {0}", "rebuffed hard by {0}", false, false, 6, PerPerson, true),
+                    ("labels that name the person, stages that don't stack, two people with the same name", "rebuffed by {0}", "rebuffed hard by {0}", false, true, 4, PerPerson, true),
+                    ("labels that name the person, stages that stack", "rebuffed by {0}", "rebuffed hard by {0}", true, false, 3, PerPerson, false),
+                    ("one label that names the person, stages that stack", "rebuffed by {0}", "rebuffed by {0}", true, false, 3, PerPerson, false),
+                    ("one label that names the person, stages that stack, two people with the same name", "rebuffed by {0}", "rebuffed by {0}", true, true, 2, PerPerson, false),
+                    ("labels of their own that don't name the person, stages that don't stack", "rebuffed", "rebuffed hard", false, false, 2, One, true),
+                    ("labels of their own that don't name the person, stages that stack", "rebuffed", "rebuffed hard", true, false, 2, ByLabel, false),
+                    ("one label that doesn't name the person, stages that stack", "rebuffed", "rebuffed", true, false, 1, One, false),
+                    ("a label that names the person and one that doesn't, stages that don't stack", "rebuffed by {0}", "rebuffed hard", false, false, 4, ByLabel, true),
+                    ("a label that names the person and one that doesn't, stages that stack", "rebuffed by {0}", "rebuffed hard", true, false, 3, ByLabel, false),
+                    ("labels with another placeholder, stages that stack", "rebuffed by {0_labelShort}", "rebuffed hard by {0_labelShort}", true, false, -1, ByLabel, false)
+                };
+                List<string> wrong = new List<string>();
+                foreach ((string what, string firstLabel, string secondLabel, bool stack, bool sameName, int kept, string text, bool perStage) in setups)
+                {
+                    mood.stages = new List<ThoughtStage> { Stage(firstLabel), Stage(secondLabel) };
+                    mood.stagesStack = stack;
+                    ClearAll();
+                    try
+                    {
+                        if (sameName)
+                        {
+                            NameTriple name = (NameTriple)dName;
+                            d.Name = new NameTriple(name.First, PawnNick(2), name.Last);
+                        }
+                        for (int round = 0; kept >= 0 && round < 2; round++)
+                        {
+                            foreach (Pawn other in new[] { b, c, d })
+                            {
+                                for (int stage = 0; stage < 2; stage++)
+                                {
+                                    a.needs.mood.thoughts.memories.TryGainMemory(ThoughtMaker.MakeThought(mood, stage), other);
+                                }
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        d.Name = dName;
+                    }
+                    List<Thought_Memory> keptMemories = Memories(a, mood);
+                    string tip = Tip(false);
+                    bool rightText = texts.All(key => Says(tip, key.Translate()) == (key == text));
+                    if ((kept >= 0 && keptMemories.Count != kept) || !rightText || Says(tip, perStageText) != perStage)
+                    {
+                        wrong.Add(what + ": kept " + keptMemories.Count + ", expected " + kept + " (" + string.Join(", ", keptMemories.Select(m => m.LabelCap + " stage " + m.CurStageIndex))
+                            + "); tooltip " + tip.Replace("\n\n", " | "));
+                    }
+                }
+                Check(wrong.Count == 0,
+                    "with no limit and two stages, from three people, the game keeps as many of a mood thought as the tooltip says: at most one about each person where every label names the person, with one about two people of the same name where their labels match, one in all where none does and those that group share a label, either for each stage where the stages don't stack, and otherwise the rule, which holds",
+                    string.Join("; ", wrong));
+
+                // Where a new memory matches one the colonist has by person and another by label, the game renews the
+                // older of the two, whichever that is, as the rule in the tooltip says.
+                mood.stages = new List<ThoughtStage> { Stage("rebuffed"), Stage("rebuffed hard") };
+                mood.stagesStack = true;
+                ClearAll();
+                void GainAt(int stage, Pawn other) => a.needs.mood.thoughts.memories.TryGainMemory(ThoughtMaker.MakeThought(mood, stage), other);
+                GainAt(0, b);
+                GainAt(1, c);
+                Thought_Memory byPerson = Memories(a, mood, b).FirstOrDefault(), byLabel = Memories(a, mood, c).FirstOrDefault();
+                bool olderByPerson = false, olderByLabel = false;
+                if (byPerson != null && byLabel != null)
+                {
+                    byPerson.age = 550;
+                    byLabel.age = 220;
+                    GainAt(1, b);
+                    olderByPerson = byPerson.age == 0 && byLabel.age == 220;
+                    byPerson.age = 15;
+                    GainAt(1, b);
+                    olderByLabel = byPerson.age == 15 && byLabel.age == 0;
+                }
+                List<Thought_Memory> matched = Memories(a, mood);
+                Check(olderByPerson && olderByLabel && matched.Count == 2,
+                    "with no limit, a rebuff that matches one memory by person and another by label renews the older of the two, whichever that is",
+                    Describe(matched) + "; ages " + string.Join(", ", matched.Select(m => m.age)) + (olderByPerson ? "" : "; not the older one by person") + (olderByLabel ? "" : "; not the older one by label"));
+
+                // The English texts, which the checks above find in the tooltip by their translation, so that any text
+                // would pass them: each must say what the game does, as those checks show, and none that a colonist can
+                // have the penalty from any number of people, which two people with the same name, or labels that don't
+                // name the person, make untrue.
+                Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.defaultLanguage.keyedReplacements;
+                (string key, string[] says)[] claims =
+                {
+                    (PerPerson, new[] { "at most one", "about each person", "same person", "same label", "same name" }),
+                    (One, new[] { "only one", "doesn't name the other person", "renews" }),
+                    (ByLabel, new[] { "only if they have none about the same person or with the same label", "renews the oldest" }),
+                    ("LessRebuff_NoLimitPerStage_Desc", new[] { "don't stack", "each stage on its own" })
+                };
+                List<string> untrue = new List<string>();
+                foreach ((string key, string[] says) in claims)
+                {
+                    string english = keyed.TryGetValue(key, out LoadedLanguage.KeyedReplacement replacement) ? replacement.value : "";
+                    string[] unsaid = says.Where(phrase => !english.Contains(phrase, StringComparison.Ordinal)).ToArray();
+                    bool anyNumber = english.Contains("any number of people", StringComparison.Ordinal);
+                    if (unsaid.Length > 0 || anyNumber)
+                    {
+                        untrue.Add(key + (unsaid.Length > 0 ? " doesn't say \"" + string.Join("\", \"", unsaid) + "\"" : "") + (anyNumber ? " says \"any number of people\"" : "") + ": " + english);
+                    }
+                }
+                Check(untrue.Count == 0,
+                    "the English \"no limit\" texts say what the game does: at most one about each person, also for the same name or label, one in all where the label doesn't name the person, the rule that renews the oldest, and each stage on its own, never any number of people",
+                    string.Join("; ", untrue));
             }
             finally
             {
                 mood.stackLimit = own;
+                mood.stages = stages;
+                mood.stagesStack = stagesStack;
                 mood.stages[0].label = label;
                 mood.thoughtClass = thoughtClass;
                 t.VanillaMoodLimit = vanillaMood;
                 t.VanillaOpinionLimit = vanillaOpinion;
+                d.Name = dName;
                 ClearAll();
             }
         }
@@ -2140,6 +2404,7 @@ namespace LRTest
         private void LanguageChecks()
         {
             Check(LRLanguageSwitch.Switched, "the game was started after both changes of language");
+            Check(LRLanguageSwitch.NoGameAtMenu, "the second change of language came at the main menu, with no game running");
             Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((_, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
                 "the changes of language made the game load new thoughts");
             Check(LRLanguageSwitch.ReadyAtMenu, "at the main menu, once startup was done, the mod held the thoughts the game had loaded, with the settings' limits, strengths and durations",
@@ -2153,11 +2418,132 @@ namespace LRTest
                 string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.VanillaMoodLimit + "/" + t.VanillaOpinionLimit)));
         }
 
+        // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
+        // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
+        // settings' values (ReloadChecks follows). The harness's German translation of the mod (Languages/German) gives its
+        // first event a German name and description, which the page takes from its def, and two of its texts; the rest are
+        // English, as the game falls back to them, which in dev mode it marks with accents. The "no limit" tooltip still finds
+        // the person in a German label.
+        private void GermanChecks()
+        {
+            Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
+            Check(LRLanguageSwitch.NoGameAtMenu, "the change of language came at the main menu, with no game running");
+            Check(LRLanguageSwitch.ReadyAtMenu, "at the main menu, before the change, the mod held the thoughts the game had loaded, with the settings' limits, strengths and durations",
+                LRLanguageSwitch.MenuDetail);
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            Check(language.LegacyFolderName == "German" && Prefs.LangFolderName == language.folderName && language != LanguageDatabase.defaultLanguage,
+                "the game runs in German, as a player who chose it would", "language " + language.folderName + ", preferences " + Prefs.LangFolderName);
+
+            string[] before = LRLanguageSwitch.LabelsBefore ?? Array.Empty<string>();
+            string[] now = RomanceThoughts.All.Take(BuiltIns.Length).Select(t => t.MoodDef?.stages[0]?.label).ToArray();
+            Check(before.Length == BuiltIns.Length && now.Select((label, i) => label != null && label != before[i] && label.Contains("{0}", StringComparison.Ordinal)).All(x => x)
+                && RomanceThoughts.All.Take(BuiltIns.Length).All(t => t.MoodDef == DefDatabase<ThoughtDef>.GetNamedSilentFail(t.moodDefName)),
+                "the mod holds the game's six romance mood thoughts as the game loaded them in German, each label translated and still naming the person",
+                "before: " + string.Join(" | ", before) + "; now: " + string.Join(" | ", now));
+
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            Check(t.Label == GermanLabel && t.Description == GermanDescription, "the first event's name and description come from its def's German translation",
+                t.Label + " | " + t.Description);
+            string english = LanguageDatabase.defaultLanguage.keyedReplacements["LessRebuff_RowMood"].value;
+            string fallback = (string)typeof(Translator).GetMethod("PseudoTranslated", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { english });
+            string rowMood = "LessRebuff_RowMood".Translate();
+            Check(SettingsWindow.LimitText(-1) == GermanNoLimit && SettingsWindow.LimitText(0) == GermanOff && rowMood == fallback && rowMood != english,
+                "the page shows the two texts the translation has in German, and the English one for a text it doesn't have, marked as the game marks it in dev mode",
+                "no limit: " + SettingsWindow.LimitText(-1) + ", off: " + SettingsWindow.LimitText(0) + ", mood row: " + rowMood);
+
+            int vanillaMood = t.VanillaMoodLimit;
+            try
+            {
+                t.VanillaMoodLimit = -1;
+                string tip = SettingsWindow.CellTip(t, Settings, false, SettingsWindow.Limit) ?? "";
+                string perPerson = "LessRebuff_NoLimitPerPerson_Desc".Translate();
+                Check(tip.Contains(perPerson, StringComparison.Ordinal),
+                    "with a game limit of \"no limit\", the tooltip still finds the person in the thought's German label, and says colonists keep one about each person", tip);
+            }
+            finally
+            {
+                t.VanillaMoodLimit = vanillaMood;
+            }
+        }
+
+        // german, with a window: the page draws in German, with the translated texts, fits the settings window with
+        // every text in it, and has every button. The screenshot was saved.
+        private void GermanPageChecks()
+        {
+            int buttons = LessRebuffSettings.AllPresets.Count + ButtonsPerEvent * RomanceThoughts.All.Count;
+            Check(germanHeight > 0f && germanHeight <= SettingsRect.height && germanFitted && germanButtons != null && germanButtons.Count == buttons && germanButtons.All(r => r != default),
+                "in German, the page draws in the settings window's space, with every text in it and every button",
+                "used " + germanHeight + " of " + SettingsRect.height + ", fitted " + germanFitted + ", " + (germanButtons?.Count(r => r != default) ?? 0) + " of " + buttons + " buttons");
+            if (germanShot != null)
+            {
+                Check(File.Exists(germanShot), "the screenshot of the settings window in German was saved", germanShot);
+            }
+        }
+
+        // remove: the test remover (Tests/InGame/Remover) has a patch that takes Less Rebuff's `Divorced` event out, as
+        // another mod could. The settings list the other five, in their order, with the values from main's settings
+        // file, while the thoughts of `Divorced` keep the game's own, as nothing names them, even though the file has
+        // settings for that event. The mod keeps those in the file when it saves, so that restore finds them again once
+        // the patch is gone.
+        private void RemovedEventChecks()
+        {
+            string[] expected = BuiltIns.Where(key => key != "Divorced").ToArray();
+            string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
+            Check(keys.SequenceEqual(expected) && RomanceThoughts.Named("Divorced") == null,
+                "with the remover's patch, the settings list Less Rebuff's other five events, in their order, and no Divorced", "events: " + string.Join(", ", keys));
+            // Each by its key, as the indexes the other checks use are one off after Divorced.
+            List<string> wrong = new List<string>();
+            foreach (RomanceThought t in RomanceThoughts.All)
+            {
+                int k = Array.IndexOf(BuiltIns, t.key);
+                if (k < 0)
+                {
+                    wrong.Add(t.key + " isn't one of the mod's own");
+                    continue;
+                }
+                int[] percents = SavedPercents[k];
+                void Compare(string what, float value, float expected)
+                {
+                    if (!Mathf.Approximately(value, expected))
+                    {
+                        wrong.Add(t.key + "'s " + what + " " + value + ", not " + expected);
+                    }
+                }
+                Compare("mood limit", t.MoodDef.stackLimit, MainMoodLimits[k]);
+                Compare("opinion limit", t.OpinionDef.stackLimitForSameOtherPawn, MainOpinionLimits[k]);
+                Compare("mood effect", t.MoodDef.stages[0].baseMoodEffect, VanillaMoodEffect[k] * percents[MoodStrengthPart] / 100f);
+                Compare("mood days", t.MoodDef.durationDays, VanillaMoodDays[k] * percents[MoodDurationPart] / 100f);
+                Compare("opinion offset", t.OpinionDef.stages[0].baseOpinionOffset, VanillaOpinionOffset[k] * percents[OpinionStrengthPart] / 100f);
+                Compare("opinion days", t.OpinionDef.durationDays, VanillaOpinionDays[k] * percents[OpinionDurationPart] / 100f);
+            }
+            Check(wrong.Count == 0, "they have the limits, strengths and durations in main's settings file", string.Join(", ", wrong));
+
+            ThoughtDef mood = DefDatabase<ThoughtDef>.GetNamed("DivorcedMeMood"), opinion = DefDatabase<ThoughtDef>.GetNamed("DivorcedMe");
+            Check(mood.stackLimit == VanillaMood[Divorced] && opinion.stackLimitForSameOtherPawn == VanillaOpinion[Divorced]
+                && Mathf.Approximately(mood.stages[0].baseMoodEffect, VanillaMoodEffect[Divorced]) && Mathf.Approximately(opinion.stages[0].baseOpinionOffset, VanillaOpinionOffset[Divorced])
+                && Mathf.Approximately(mood.durationDays, VanillaMoodDays[Divorced]) && Mathf.Approximately(opinion.durationDays, VanillaOpinionDays[Divorced]),
+                "Divorced's thoughts keep the game's own limits, effects and durations, though the settings file has values for it",
+                "mood limit " + mood.stackLimit + ", " + mood.stages[0].baseMoodEffect + " for " + mood.durationDays + " days; opinion limit " + opinion.stackLimitForSameOtherPawn
+                    + ", " + opinion.stages[0].baseOpinionOffset + " for " + opinion.durationDays + " days");
+            ClearAll();
+            Gain(mood, b, c, d);
+            Check(Memories(a, mood).Count == VanillaMood[Divorced], "so three divorces leave as many mood penalties as the game's limit, not the 0 main saved",
+                Describe(Memories(a, mood)));
+            ClearAll();
+
+            string[] Lines(string xml) => xml.Split('\n').Select(line => line.Trim()).Where(line => line.Contains("_Divorced>", StringComparison.Ordinal)).ToArray();
+            string[] before = Lines(File.ReadAllText(SettingsPath()));
+            LoadedModManager.GetMod<LessRebuffMod>().WriteSettings();
+            string[] after = Lines(File.ReadAllText(SettingsPath()));
+            Check(before.Length > 0 && after.SequenceEqual(before), "saving the settings keeps Divorced's in the file, for when the event is back",
+                "before: " + string.Join(" ", before) + "; after: " + string.Join(" ", after));
+        }
+
         // After main: the game applied the saved settings at startup.
         private void ReloadChecks()
         {
             Check(File.Exists(SettingsPath()), "the settings file from the main scenario is there");
-            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
+            CheckLimits("saved settings applied at startup", MainMoodLimits, MainOpinionLimits);
             CheckValues("saved settings applied at startup", SavedPercents);
             Check(Settings.CurrentPreset() == null, "the saved settings match no preset");
             ClearAll();
@@ -2288,6 +2674,93 @@ namespace LRTest
                 Check(opinionTip.Contains(perStage) && !moodTip.Contains(perStage) && !jiltedTip.Contains(perStage),
                     "the opinion limit's tooltip says the game counts it for each stage where the thought's stages don't stack, and neither the mood limit's nor that of a thought with one stage does",
                     "opinion: " + opinionTip + " | mood: " + moodTip + " | LRTest_Jilted's opinion: " + jiltedTip);
+            }
+            finally
+            {
+                ClearAll();
+                RestoreStored(saved);
+                RomanceThoughts.Apply(Settings);
+            }
+        }
+
+        // addon: `LRTest_Stacked`'s thought has two stages that stack, unlike `LRTest_Spurned`'s, so the game puts a
+        // colonist's memories of either stage about the same person in one group. It counts the per-person limit across
+        // both stages, and stacks their mood effects, which each mood strength scales, as the opinion strength does
+        // each opinion penalty a colonist gains. The opinion limit's tooltip doesn't say it counts each stage on its
+        // own.
+        private void StackedStageChecks()
+        {
+            RomanceThought stacked = RomanceThoughts.Named("LRTest_Stacked");
+            ThoughtDef def = stacked.OpinionDef;
+            Check(def != null && def == stacked.MoodDef && def.stagesStack && def.stages.Count == 2 && stacked.VanillaMoodEffects.SequenceEqual(new[] { -4f, -10f })
+                && stacked.VanillaOpinionOffsets.SequenceEqual(new[] { -10f, -24f }),
+                "LRTest_Stacked's thought has two stages that stack, and the mod recorded both stages' effects",
+                def == null ? "no thought" : "stack " + def.stagesStack + ", mood [" + string.Join(", ", stacked.VanillaMoodEffects) + "], opinion [" + string.Join(", ", stacked.VanillaOpinionOffsets) + "]");
+            if (def == null)
+            {
+                return;
+            }
+            // Each memory a tick older than the one gained after it, so the oldest is always the first.
+            void GainInOrder(params (int stage, Pawn about)[] gains)
+            {
+                ClearAll();
+                foreach ((int stage, Pawn about) in gains)
+                {
+                    foreach (Thought_Memory m in Memories(a, def))
+                    {
+                        m.age++;
+                    }
+                    GainStage(def, stage, about);
+                }
+            }
+            string Stages(List<Thought_Memory> memories) =>
+                memories.Count + " left: " + string.Join(", ", memories.Select(m => "stage " + m.CurStageIndex + " about " + (m.otherPawn?.LabelShort ?? "nobody")));
+            Dictionary<string, int>[] saved = SaveStored();
+            try
+            {
+                Settings.SetMoodLimit(stacked, 10);
+                Settings.SetOpinionLimit(stacked, 1);
+                RomanceThoughts.Apply(Settings);
+                GainInOrder((0, b), (1, b), (0, c));
+                List<Thought_Memory> kept = Memories(a, def);
+                Check(kept.Count == 2 && kept.Count(m => m.otherPawn == b) == 1 && kept.Any(m => m.otherPawn == b && m.CurStageIndex == 1) && kept.Any(m => m.otherPawn == c),
+                    "with LRTest_Stacked's opinion limit at 1, a colonist keeps one memory about each person across both stages, the newest, as the game groups stages that stack",
+                    Stages(kept));
+
+                Settings.SetMoodLimit(stacked, 2);
+                Settings.SetOpinionLimit(stacked, 10);
+                RomanceThoughts.Apply(Settings);
+                GainInOrder((0, b), (1, c), (0, d));
+                kept = Memories(a, def);
+                Check(kept.Count == 2 && kept.All(m => m.otherPawn != b), "its mood limit counts the whole thought too: at 2, the oldest of three goes", Stages(kept));
+
+                // The game averages a group's mood effects and stacks them: (-4 + -10) / 2 * (1 + 0.75).
+                Settings.SetMoodLimit(stacked, 10);
+                Settings.SetMoodStrength(stacked, 100);
+                Settings.SetOpinionStrength(stacked, 50);
+                RomanceThoughts.Apply(Settings);
+                GainInOrder((0, b), (1, b));
+                List<Thought> groups = new List<Thought>();
+                a.needs.mood.thoughts.GetDistinctMoodThoughtGroups(groups);
+                int groupCount = groups.Count(g => g.def == def);
+                float full = MoodOffsetOf(a, def);
+                Settings.SetMoodStrength(stacked, 50);
+                RomanceThoughts.Apply(Settings);
+                float half = MoodOffsetOf(a, def);
+                Check(groupCount == 1 && Mathf.Approximately(full, -12.25f) && Mathf.Approximately(half, -6.125f),
+                    "a colonist with both of its stages about the same person has them in one group, which stacks their mood effects: -12.25 at 100%, and with a mood strength of 50%, which scales both stages, half that",
+                    groupCount + " group(s), " + full + " at 100%, " + half + " at 50%");
+                float[] opinions = Memories(a, def, b).OrderBy(m => m.CurStageIndex).Select(m => ((Thought_MemorySocial)m).opinionOffset).ToArray();
+                Check(opinions.Length == 2 && Mathf.Approximately(opinions[0], -5f) && Mathf.Approximately(opinions[1], -12f),
+                    "gained with an opinion strength of 50%, its opinion penalties have half their stage's: -5 and -12", "[" + string.Join(", ", opinions) + "]");
+
+                string perStage = "LessRebuff_LimitPerStage_Desc".Translate().Resolve();
+                string firstStage = "LessRebuff_FirstStage_Desc".Translate(2).Resolve();
+                string limitTip = SettingsWindow.CellTip(stacked, Settings, true, SettingsWindow.Limit) ?? "";
+                string strengthTip = SettingsWindow.CellTip(stacked, Settings, true, SettingsWindow.Strength) ?? "";
+                Check(!limitTip.Contains(perStage) && strengthTip.Contains(firstStage),
+                    "its opinion limit's tooltip doesn't say the game counts it for each stage, as the stages stack, and its strength's still says it gives the first of two",
+                    "limit: " + limitTip + " | strength: " + strengthTip);
             }
             finally
             {
@@ -2561,13 +3034,14 @@ namespace LRTest
                 "applying the player's settings then gives theirs", "limits " + t.MoodDef.stackLimit + "/" + t.OpinionDef.stackLimitForSameOtherPawn);
         }
 
-        // addon-language: with the add-on loaded before Less Rebuff, the language was changed at the main menu, as a player
-        // can, which loads every def again. The game then makes new content packs for the mods, while it keeps Less
-        // Rebuff's mod object, made with the old one. The add-on's events must still follow Less Rebuff's own, which keep
-        // their thoughts: AddOnChecks follows, as for addon-on, which left the settings file this starts with.
+        // addon-language: with the add-on loaded, the language was changed at the main menu, as a player can, which
+        // loads every def again. The game then makes new content packs for the mods, while it keeps Less Rebuff's mod
+        // object, made with the old one. The add-on's events must still follow Less Rebuff's own, which keep their
+        // thoughts: AddOnChecks follows, as for addon-on, which left the settings file this starts with.
         private void AddOnLanguageChecks()
         {
             Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
+            Check(LRLanguageSwitch.NoGameAtMenu, "the change of language came at the main menu, with no game running");
             Check(LRLanguageSwitch.ReadyAtMenu, "at the main menu, once startup was done, the mod held the thoughts the game had loaded, with the settings' limits, strengths and durations",
                 LRLanguageSwitch.MenuDetail);
             ThoughtDef[] now = RomanceThoughts.All.Where(t => t.MoodDef != null).Select(t => t.MoodDef).ToArray();
@@ -2626,13 +3100,14 @@ namespace LRTest
 
             List<ModContentPack> mods = LoadedModManager.RunningModsListForReading;
             int addOn = mods.FindIndex(m => m.PackageId == "lrtest.addon"), lessRebuff = mods.FindIndex(m => m.PackageId == "githubcreaker.lessrebuffconfigurable");
-            Check(addOn >= 0 && addOn < lessRebuff, "the test add-on is loaded, before Less Rebuff", "add-on at " + addOn + ", Less Rebuff at " + lessRebuff);
+            Check(addOn >= 0 && lessRebuff >= 0 && (addOnLast ? addOn > lessRebuff : addOn < lessRebuff), "the test add-on is loaded, " + (addOnLast ? "after" : "before") + " Less Rebuff, as run.sh asked",
+                "add-on at " + addOn + ", Less Rebuff at " + lessRebuff);
             if (addOn >= 0)
             {
                 AddOnTypesCheck(mods[addOn]);
             }
             string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
-            string[] addOnKeys = { "LRTest_Jilted", "LRTest_Snubbed", "LRTest_Copycat", "LRTest_Spurned" };
+            string[] addOnKeys = { "LRTest_Jilted", "LRTest_Snubbed", "LRTest_Copycat", "LRTest_Spurned", "LRTest_Stacked" };
             Check(keys.SequenceEqual(BuiltIns.Concat(addOnKeys)),
                 "the add-on's events follow Less Rebuff's own, in the order it declares them, without the three that have no thought to set",
                 "events: " + string.Join(", ", keys));
@@ -3034,7 +3509,124 @@ namespace LRTest
             b = Make();
             c = Make();
             d = Make();
-            Log.Message(P + "pawns: " + string.Join(", ", new[] { a, b, c, d }.Select(p => p.LabelShort)));
+            // Nicknames that load finds them by in the colony that save saves.
+            Pawn[] pawns = { a, b, c, d };
+            for (int i = 0; i < pawns.Length; i++)
+            {
+                NameTriple name = (NameTriple)pawns[i].Name;
+                pawns[i].Name = new NameTriple(name.First, PawnNick(i), name.Last);
+            }
+            Log.Message(P + "pawns: " + string.Join(", ", pawns.Select(p => p.LabelShort)));
+        }
+
+        private static string PawnNick(int i) => "LRTest" + (char)('A' + i);
+
+        // load: the colonists that save made, in the colony it loaded.
+        private void FindPawns()
+        {
+            Pawn[] pawns = Enumerable.Range(0, 4).Select(i => Find.CurrentMap.mapPawns.AllPawns.FirstOrDefault(p => p.Name is NameTriple name && name.Nick == PawnNick(i))).ToArray();
+            if (!Check(pawns.All(p => p != null), "the loaded colony has the four colonists the save scenario made",
+                "found " + string.Join(", ", pawns.Select((p, i) => PawnNick(i) + (p == null ? " missing" : "")))))
+            {
+                throw new Exception("the loaded colony doesn't have the save scenario's colonists");
+            }
+            a = pawns[0];
+            b = pawns[1];
+            c = pawns[2];
+            d = pawns[3];
+        }
+
+        // The colonist gains the Rebuffed event's opinion penalty from b twice, which as in the game also gives its
+        // mood penalty about b each time, then its mood penalty from c and d, at a strength of 50%, with limits of 3
+        // and 2. So they keep three mood penalties, one about each person, and two opinion ones about b. Then the
+        // strengths change, to 200% for mood and 150% for opinion, the settings are written, and the colony is saved,
+        // with each penalty at an age of its own. load checks it.
+        private void SaveChecks()
+        {
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            RestoreStored(NoneStored());
+            Settings.SetMoodLimit(Rebuffed, SaveMoodLimit);
+            Settings.SetOpinionLimit(Rebuffed, SaveOpinionLimit);
+            Settings.SetMoodStrength(Rebuffed, GainStrength);
+            Settings.SetOpinionStrength(Rebuffed, GainStrength);
+            RomanceThoughts.Apply(Settings);
+            ClearAll();
+            Gain(t.OpinionDef, b, b);
+            Gain(t.MoodDef, c, d);
+            List<Thought_Memory> mood = Memories(a, t.MoodDef), opinion = Memories(a, t.OpinionDef, b);
+            Pawn[] about = { b, c, d };
+            bool gained = mood.Count == 3 && about.All(p => mood.Count(m => m.otherPawn == p) == 1) && opinion.Count == 2
+                && opinion.All(m => Mathf.Approximately(((Thought_MemorySocial)m).opinionOffset, RomanceThoughts.Scaled(VanillaOpinionOffset[Rebuffed], GainStrength)));
+            Check(gained, "before saving, the colonist has three mood penalties, from three people, and two opinion penalties about b, at 50%",
+                "mood: " + Describe(mood) + "; opinion: " + string.Join(", ", opinion.Select(m => ((Thought_MemorySocial)m).opinionOffset)));
+            if (!gained)
+            {
+                return;
+            }
+            for (int i = 0; i < about.Length; i++)
+            {
+                mood.First(m => m.otherPawn == about[i]).age = SavedMoodAges[i];
+            }
+            for (int i = 0; i < opinion.Count; i++)
+            {
+                opinion[i].age = SavedOpinionAges[i];
+            }
+
+            Settings.SetMoodStrength(Rebuffed, SavedMoodStrength);
+            Settings.SetOpinionStrength(Rebuffed, SavedOpinionStrength);
+            RomanceThoughts.Apply(Settings);
+            LoadedModManager.GetMod<LessRebuffMod>().WriteSettings();
+            string path = GenFilePaths.FilePathForSavedGame(SaveName);
+            GameDataSaveLoader.SaveGame(SaveName);
+            Check(File.Exists(path), "the colony is saved, with the strengths changed after the colonist gained the penalties", path);
+        }
+
+        // After a restart, with the colony that save saved loaded, the settings it wrote apply, and the colonist has
+        // the same penalties, about the same people and as old as when saved. The mood penalties follow the strength
+        // set after the colonist gained them, but the opinion penalties keep the strength they were gained with, which
+        // the save holds. A new one gets the current strengths, and the limits hold.
+        private void LoadChecks()
+        {
+            Check(LRSaveLoad.LoadedAtMenu, "the colony was loaded from the main menu, with no game running");
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            ThoughtDef moodDef = t.MoodDef, opinionDef = t.OpinionDef;
+            float moodEffect = RomanceThoughts.Scaled(VanillaMoodEffect[Rebuffed], SavedMoodStrength);
+            float opinionNow = RomanceThoughts.Scaled(VanillaOpinionOffset[Rebuffed], SavedOpinionStrength);
+            float opinionGained = RomanceThoughts.Scaled(VanillaOpinionOffset[Rebuffed], GainStrength);
+            Check(Settings.MoodLimit(Rebuffed) == SaveMoodLimit && Settings.OpinionLimit(Rebuffed) == SaveOpinionLimit && Settings.MoodStrength(Rebuffed) == SavedMoodStrength
+                && Settings.OpinionStrength(Rebuffed) == SavedOpinionStrength && moodDef.stackLimit == SaveMoodLimit && opinionDef.stackLimitForSameOtherPawn == SaveOpinionLimit
+                && Mathf.Approximately(moodDef.stages[0].baseMoodEffect, moodEffect) && Mathf.Approximately(opinionDef.stages[0].baseOpinionOffset, opinionNow),
+                "after a restart, with the colony loaded, the settings that the save scenario wrote apply: limits of 3 and 2, a mood strength of 200% and an opinion strength of 150%",
+                "settings " + Settings.MoodLimit(Rebuffed) + "/" + Settings.OpinionLimit(Rebuffed) + ", " + Settings.MoodStrength(Rebuffed) + "%/" + Settings.OpinionStrength(Rebuffed)
+                    + "%; game " + moodDef.stackLimit + "/" + opinionDef.stackLimitForSameOtherPawn + ", " + moodDef.stages[0].baseMoodEffect + "/" + opinionDef.stages[0].baseOpinionOffset);
+
+            static bool AgeKept(Thought_Memory m, int saved) => m.age >= saved && m.age <= saved + LoadTicksAllowed;
+            Pawn[] about = { b, c, d };
+            List<Thought_Memory> mood = Memories(a, moodDef);
+            Thought_Memory[] byPerson = about.Select(p => mood.FirstOrDefault(m => m.otherPawn == p)).ToArray();
+            Check(mood.Count == 3 && byPerson.All(m => m != null) && byPerson.Select((m, i) => AgeKept(m, SavedMoodAges[i])).All(x => x),
+                "the loaded colonist has the three mood penalties, about the same people, as old as when saved",
+                Describe(mood) + "; ages " + string.Join(", ", mood.Select(m => m.age)));
+            float[] moodOffsets = mood.Select(m => m.MoodOffset()).ToArray();
+            Check(moodOffsets.Length == 3 && moodOffsets.All(x => Mathf.Approximately(x, moodEffect)),
+                "they follow the mood strength set after the colonist gained them, 200%: -10 each",
+                "[" + string.Join(", ", moodOffsets) + "]");
+
+            List<Thought_Memory> opinion = Memories(a, opinionDef, b).OrderBy(m => m.age).ToList();
+            float[] opinionOffsets = opinion.Select(m => ((Thought_MemorySocial)m).opinionOffset).ToArray();
+            Check(opinion.Count == 2 && opinionOffsets.All(x => Mathf.Approximately(x, opinionGained)) && AgeKept(opinion[0], SavedOpinionAges[0]) && AgeKept(opinion[1], SavedOpinionAges[1]),
+                "the two opinion penalties about b keep the strength they were gained with, 50%: -5 each, though the setting is now 150%, and their ages",
+                "[" + string.Join(", ", opinionOffsets) + "]; ages " + string.Join(", ", opinion.Select(m => m.age)));
+
+            // Another rebuff by b: its opinion penalty, which also gives its mood penalty about b.
+            Gain(opinionDef, b);
+            opinion = Memories(a, opinionDef, b).OrderBy(m => m.age).ToList();
+            opinionOffsets = opinion.Select(m => ((Thought_MemorySocial)m).opinionOffset).ToArray();
+            mood = Memories(a, moodDef);
+            Check(opinion.Count == 2 && Mathf.Approximately(opinionOffsets[0], opinionNow) && Mathf.Approximately(opinionOffsets[1], opinionGained)
+                && mood.Count == 3 && mood.Count(m => m.otherPawn == b) == 2 && mood.All(m => m.otherPawn != d),
+                "another rebuff by b gives an opinion penalty at the current strength, 150%: -15, and a mood penalty, and with the limits of 2 and 3, the oldest of each goes, for mood the one about d",
+                "opinion, newest first: [" + string.Join(", ", opinionOffsets) + "]; mood: " + Describe(mood));
         }
 
         private void ClearAll()
@@ -3287,17 +3879,30 @@ namespace LRTest
         /// <summary>Whether the game in progress was started after the changes of language.</summary>
         public static bool Switched { get; private set; }
 
+        /// <summary>
+        /// german: the first stage's label of each of the game's six romance mood thoughts, before the change.
+        /// </summary>
+        public static string[] LabelsBefore { get; private set; }
+
+        private static string scenario;
+
+        /// <summary>
+        /// Whether the change at the main menu came with no game running, as a player's must: with -quicktest, the game
+        /// would have started one first.
+        /// </summary>
+        public static bool NoGameAtMenu { get; private set; }
+
         private static int menuChecks;
 
         static LRLanguageSwitch()
         {
-            if (!GenCommandLine.TryGetCommandLineArg("lrtest", out string scenario) || (scenario != "language" && scenario != "addon-language"))
+            if (!GenCommandLine.TryGetCommandLineArg("lrtest", out scenario) || (scenario != "language" && scenario != "addon-language" && scenario != "german"))
             {
                 return;
             }
-            if (scenario == "addon-language")
+            if (scenario == "addon-language" || scenario == "german")
             {
-                // Only the change at the main menu, once startup is done.
+                // Only the change at the main menu, once startup is done: for german, to German.
                 LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
                 LongEventHandler.QueueLongEvent(SwitchAtMenu, "LoadingLongEvent", false, null);
                 return;
@@ -3325,11 +3930,20 @@ namespace LRTest
                 return;
             }
             ReadyAtMenu = ready;
+            NoGameAtMenu = GenScene.InEntryScene && Current.Game == null;
             MenuDetail = "on check " + menuChecks + ", mood/opinion limits: " + held;
             DefsAtMenu = RomanceThoughts.All.Select(t => t.MoodDef).ToArray();
+            LabelsBefore = RomanceThoughts.All.Take(LRTestComponent.BuiltInCount).Select(t => t.MoodDef?.stages[0]?.label).ToArray();
             Log.Message("[LRTEST] at the main menu, the mod holds the thoughts " + MenuDetail);
-            Log.Message("[LRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again at the main menu, which reloads the game's defs");
-            LanguageDatabase.SelectLanguage(LanguageDatabase.activeLanguage);
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            if (scenario == "german")
+            {
+                // GermanChecks fails if the game has no German.
+                language = LanguageDatabase.AllLoadedLanguages.FirstOrDefault(l => l.LegacyFolderName == "German") ?? language;
+            }
+            Log.Message("[LRTEST] changing the language to " + language.folderName + (language == LanguageDatabase.activeLanguage ? " again" : "")
+                + " at the main menu, which reloads the game's defs");
+            LanguageDatabase.SelectLanguage(language);
             LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
             LongEventHandler.QueueLongEvent(() =>
             {
@@ -3341,7 +3955,7 @@ namespace LRTest
 
         // Whether the mod holds the thoughts the game has loaded, and has given them the settings' limits, strengths and
         // durations.
-        private static bool ModReady(out string held)
+        internal static bool ModReady(out string held)
         {
             LessRebuffSettings settings = LessRebuffMod.Settings;
             bool ready = settings != null;
@@ -3375,6 +3989,53 @@ namespace LRTest
             {
                 yield return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// For -lrtest=load, which starts the game without -quicktest, so it stops at the main menu. Once Less Rebuff has
+    /// applied the settings file that the save scenario wrote, it loads the colony that scenario saved, as a player
+    /// would after a restart, where LRTestComponent checks.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    public static class LRSaveLoad
+    {
+        /// <summary>
+        /// Whether the harness loaded the colony from the main menu, with no game running, as after a restart: with
+        /// -quicktest, the game would have started one first.
+        /// </summary>
+        public static bool LoadedAtMenu { get; private set; }
+
+        private static int menuChecks;
+
+        static LRSaveLoad()
+        {
+            if (GenCommandLine.TryGetCommandLineArg("lrtest", out string scenario) && scenario == "load")
+            {
+                LongEventHandler.QueueLongEvent(LoadAtMenu, "LoadingLongEvent", false, null);
+            }
+        }
+
+        // At the main menu: Less Rebuff applies its settings in a long event of its own, so until it has, this queues
+        // itself again, behind it.
+        private static void LoadAtMenu()
+        {
+            menuChecks++;
+            if (!LRLanguageSwitch.ModReady(out string held) && menuChecks < 20)
+            {
+                LongEventHandler.QueueLongEvent(LoadAtMenu, "LoadingLongEvent", false, null);
+                return;
+            }
+            string path = GenFilePaths.FilePathForSavedGame(LRTestComponent.SaveName);
+            if (!File.Exists(path))
+            {
+                Log.Error("[LRTEST] RESULT FAIL scenario=load checks=0 failed=0 errors=1 aborted: no colony saved at " + path + "; the save scenario saves it");
+                Root.Shutdown();
+                return;
+            }
+            LoadedAtMenu = GenScene.InEntryScene && Current.Game == null;
+            Log.Message("[LRTEST] at the main menu, the mod holds " + held + "; loading the colony " + LRTestComponent.SaveName);
+            GameDataSaveLoader.LoadGame(LRTestComponent.SaveName);
         }
     }
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- Takes Less Rebuff's Divorced event out, as a mod that handles divorces its own way might. The game's divorce
+       thoughts stay, with nothing to set them. Conditional: without Less Rebuff, or with a version that has no such
+       event, it does nothing and logs no error. -->
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/LessRebuff.RomanceEventDef[defName="Divorced"]</xpath>
+    <match Class="PatchOperationRemove">
+      <xpath>Defs/LessRebuff.RomanceEventDef[defName="Divorced"]</xpath>
+    </match>
+  </Operation>
+</Patch>

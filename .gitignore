@@ -403,3 +403,6 @@ FodyWeavers.xsd
 
 # macOS Finder
 .DS_Store
+
+# The release check, which the build results rule [Rr]elease/ above would leave out
+!/Tests/Release/

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Tests the build's DeployToRimWorld option, which mirrors the mod into a folder in RimWorld's Mods folder and deletes
 # anything else in that folder. It checks that a deploy copies exactly the mod's files and leaves the rest of Mods alone,
-# and that it stops, having changed nothing, when the folder isn't the mod's own. Each case runs only the deploy target,
-# on a copy of the project file and the mod folder, into a throwaway Mods folder. So it touches neither this repository
-# nor the game, needs only the .NET 10 SDK, and takes a few seconds. It prints PASSED or FAILED for each case, with the
+# and that it stops, having changed nothing, when the folder isn't the mod's own, is a link or holds one, or reaches
+# the mod folder through a link in a parent folder. Each case runs only the deploy target, on a copy of the project file
+# and the mod folder, into a throwaway Mods folder. So it touches neither this repository nor the game, needs only the
+# .NET 10 SDK, and takes under a minute. It prints PASSED or FAILED for each case, with the
 # build's output for a failure, and exits 1 if any failed.
 #   Tests/Deploy/run.sh
 set -euo pipefail
@@ -80,9 +81,15 @@ finish() {
 # its paths relative to the copied project's folder, as $area changes only once the case has started: ../../.. is the
 # area, ../../../Mods its Mods folder, ../.. the copied repository and ../../Less Rebuff the copied mod folder.
 refused() {
-  local name=$1 expected=$2
-  shift 2
+  refused_after : "$@"
+}
+
+# As refused, but runs the command given first, once the case's area is set up, to prepare it.
+refused_after() {
+  local prepare=$1 name=$2 expected=$3
+  shift 3
   setup "$name"
+  "$prepare" || problems+=("the case couldn't be prepared")
   local before
   before=$(snapshot)
   if deploy "$@"; then
@@ -142,6 +149,39 @@ grep -qF "Copied About/PublishedFileId.txt back" "$area.log" || problems+=("no w
 is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
 finish workshop-id
 
+# A deploy copies every file, even one whose size and time are the same as the mod folder's, as a DLL of other bytes
+# can be.
+setup same-size-and-time
+deploy -p:RimWorldModsDir="$mods" || problems+=("the first deploy failed")
+dll="1.7/Assemblies/LessRebuff.dll"
+if [ -f "$copy/$dll" ]; then
+  head -c "$(wc -c <"$area/repo/Less Rebuff/$dll")" /dev/zero >"$copy/$dll"
+  touch -r "$area/repo/Less Rebuff/$dll" "$copy/$dll"
+  deploy -p:RimWorldModsDir="$mods" || problems+=("the second deploy failed")
+  is_mirror "$copy" || problems+=("the copy's DLL wasn't replaced")
+else
+  problems+=("no copy was made")
+fi
+finish same-size-and-time
+
+# A Mods folder reached through a link, as when the game's folder is a link to another drive: the copy goes through it.
+setup mods-through-link
+ln -s Mods "$area/ModsLink"
+deploy -p:RimWorldModsDir="$area/ModsLink" || problems+=("the deploy failed")
+is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
+finish mods-through-link
+
+# The other way round: a Mods folder through a link up from a link, Up, which links to Down/.., with Down a link to
+# Mods/Loose, so Up is Mods. Read as text, Down/.. would be the folder that holds the repository, so a copy named after
+# the repository would seem to overlap it.
+setup mods-up-from-link
+ln -s Mods/Loose "$area/Down"
+ln -s Down/.. "$area/Up"
+copy="$mods/repo"
+deploy -p:RimWorldModsDir="$area/Up" -p:RimWorldModFolderName=repo || problems+=("the deploy failed")
+is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
+finish mods-up-from-link
+
 # Folder names that would put the copy somewhere other than its own folder directly in Mods.
 not_a_name="isn't a single folder name"
 refused name-empty "$not_a_name" -p:RimWorldModsDir=../../../Mods -p:RimWorldModFolderName=
@@ -160,6 +200,60 @@ overlaps="overlaps the mod folder"
 refused mod-folder-itself "$overlaps" -p:RimWorldModsDir=../.. "-p:RimWorldModFolderName=Less Rebuff"
 refused inside-mod-folder "$overlaps" "-p:RimWorldModsDir=../../Less Rebuff" -p:RimWorldModFolderName=Copy
 refused around-mod-folder "$overlaps" -p:RimWorldModsDir=../../.. -p:RimWorldModFolderName=repo
+
+# Links, through which the copy and the mirror would reach files elsewhere: in a copy that an earlier deploy made, to
+# another mod's folder, to a file of it and to nothing; and the copy's folder itself a link to the mod folder, to another
+# mod and to nothing, or a file. Each prepares the area that refused_after just set up, so it may use its paths.
+# shellcheck disable=SC2329
+first_deploy() { deploy -p:RimWorldModsDir="$mods" || problems+=("the first deploy failed"); }
+# shellcheck disable=SC2329
+link_folder_inside() { first_deploy && ln -s ../Other "$copy/LinkedFiles"; }
+# shellcheck disable=SC2329
+link_file_inside() { first_deploy && ln -s ../../Other/notes.txt "$copy/About/notes.txt"; }
+# shellcheck disable=SC2329
+link_nowhere_inside() { first_deploy && ln -s ../Nowhere "$copy/1.7/Gone"; }
+# shellcheck disable=SC2329
+copy_links_to_mod_folder() { ln -s "../repo/Less Rebuff" "$copy"; }
+# shellcheck disable=SC2329
+copy_links_to_other() { ln -s Other "$copy"; }
+# shellcheck disable=SC2329
+copy_links_nowhere() { ln -s Nowhere "$copy"; }
+# shellcheck disable=SC2329
+copy_is_file() { echo file >"$copy"; }
+links="holds links"
+refused_after link_folder_inside link-to-folder-inside "$links" -p:RimWorldModsDir=../../../Mods
+refused_after link_file_inside link-to-file-inside "$links" -p:RimWorldModsDir=../../../Mods
+refused_after link_nowhere_inside link-to-nothing-inside "$links" -p:RimWorldModsDir=../../../Mods
+not_a_folder="is a link or a file, not a folder"
+refused_after copy_links_to_mod_folder copy-links-to-mod-folder "$not_a_folder" -p:RimWorldModsDir=../../../Mods
+refused_after copy_links_to_other copy-links-to-other-mod "$not_a_folder" -p:RimWorldModsDir=../../../Mods
+refused_after copy_links_nowhere copy-links-to-nothing "$not_a_folder" -p:RimWorldModsDir=../../../Mods
+refused_after copy_is_file copy-is-a-file "$not_a_folder" -p:RimWorldModsDir=../../../Mods
+
+# Paths that reach the mod folder through a link in a parent folder, which only following the links shows: a Mods
+# folder that links to the repository, with the mod folder's name; one that links into the mod folder; one that links
+# to the folder holding the repository, with the repository's name; and one that links there through another link.
+# shellcheck disable=SC2329
+link_to_repository() { ln -s repo "$area/RepoLink"; }
+# shellcheck disable=SC2329
+link_into_mod_folder() { ln -s "repo/Less Rebuff" "$area/ModLink"; }
+# shellcheck disable=SC2329
+link_around_repository() { ln -s . "$area/AreaLink"; }
+# shellcheck disable=SC2329
+link_through_link() { ln -s repo "$area/RepoLink" && ln -s "$area/RepoLink" "$area/Chain"; }
+# One that links up from a link: Via/.. is the parent of Via's target, repo/Source, so the repository.
+# shellcheck disable=SC2329
+link_up_from_link() { ln -s repo/Source "$area/Via" && ln -s Via/.. "$area/Up"; }
+refused_after link_to_repository parent-links-to-repository "$overlaps" -p:RimWorldModsDir=../../../RepoLink \
+  "-p:RimWorldModFolderName=Less Rebuff"
+refused_after link_into_mod_folder parent-links-into-mod-folder "$overlaps" -p:RimWorldModsDir=../../../ModLink \
+  -p:RimWorldModFolderName=Copy
+refused_after link_around_repository parent-links-around-mod-folder "$overlaps" -p:RimWorldModsDir=../../../AreaLink \
+  -p:RimWorldModFolderName=repo
+refused_after link_through_link parent-links-through-link "$overlaps" -p:RimWorldModsDir=../../../Chain \
+  "-p:RimWorldModFolderName=Less Rebuff"
+refused_after link_up_from_link parent-links-up-from-link "$overlaps" -p:RimWorldModsDir=../../../Up \
+  "-p:RimWorldModFolderName=Less Rebuff"
 
 echo
 if [ "$failed" -eq 0 ]; then
