@@ -417,18 +417,61 @@ namespace LessRebuff
         // stack, and it shows only where the thought has more than one.
         /// <summary>
         /// Whether the game merges a new memory of the thought into one the colonist has, as it does for an ordinary
-        /// memory (<see cref="Thought_Memory"/>), but not a social one. Once the memories in its group, about the same
-        /// person or with the same label, are as many as the thought's limit, or with a negative limit always, it
-        /// renews the oldest instead of adding another.
+        /// memory (<see cref="Thought_Memory"/>), but not a social one. Once the memories in its group are as many as
+        /// the thought's limit, or with a negative limit always, it renews the oldest instead of adding another. Two
+        /// memories of the thought group when they are about the same person or have the same label, and are of the
+        /// same stage, or of any where the thought's stages stack.
         /// </summary>
         private static bool RenewsInGroup(ThoughtDef def) => def.ThoughtClass
             .GetMethod(nameof(Thought_Memory.TryMergeWithExistingMemory), new[] { typeof(bool).MakeByRefType() })?.DeclaringType == typeof(Thought_Memory);
 
         /// <summary>
-        /// Whether each of the thought's stages has a label that names the person it is about, so that the memories
-        /// about different people have different labels, and fall in different groups.
+        /// The key of the text that says what a colonist keeps of a mood thought with no limit. Memories about different
+        /// people group only when their labels match, so a colonist keeps at most one about each person where every
+        /// stage's label names the person ({0}), and people with the same name can share one. They keep only one in all
+        /// where no label has a placeholder and the memories that group share a label: those of one stage do, and those
+        /// of different stages, which group where the stages stack, only when every stage has the same label. Where the
+        /// stages don't stack, either is for each stage on its own. Any other thought, with labels that name the person
+        /// and labels that don't, stacked stages with labels of their own, or another placeholder, which may name the
+        /// person or not, gets the rule alone, which always holds.
         /// </summary>
-        private static bool NamesPerson(ThoughtDef def) => def.stages != null && def.stages.TrueForAll(stage => stage == null || Placeholder.IsMatch(stage.label ?? ""));
+        private static string NoLimitKey(ThoughtDef def)
+        {
+            string first = null;
+            bool allName = true, noneName = true, oneLabel = true;
+            foreach (ThoughtStage stage in def.stages ?? new List<ThoughtStage>())
+            {
+                if (stage == null)
+                {
+                    continue;
+                }
+                string label = stage.label ?? "";
+                bool names = label.Contains("{0}");
+                if (!names && Placeholder.IsMatch(label))
+                {
+                    return "LessRebuff_NoLimitByLabel_Desc";
+                }
+                allName &= names;
+                noneName &= !names;
+                if (first == null)
+                {
+                    first = label;
+                }
+                else if (label != first)
+                {
+                    oneLabel = false;
+                }
+            }
+            if (first != null && allName)
+            {
+                return "LessRebuff_NoLimitPerPerson_Desc";
+            }
+            if (first != null && noneName && (oneLabel || CountsStagesApart(def)))
+            {
+                return "LessRebuff_NoLimitOne_Desc";
+            }
+            return "LessRebuff_NoLimitByLabel_Desc";
+        }
 
         private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
 
@@ -498,17 +541,18 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the
-        /// same thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps
-        /// none; for an opinion limit whose thought's stages don't stack, that it counts each stage on its own; and for
-        /// a mood limit that is "no limit" in the game, whose thought is an ordinary memory, that the game still keeps
-        /// one about each person, or one in all where the thought's label doesn't name the person, and renews it. For a
-        /// strength, the penalty's effect with the settings and in the game, from the thought's first stage, the only
-        /// one the game's own romance thoughts have, saying so where the thought has more, and for an opinion penalty
-        /// that isn't whole, that the game rounds it; for a duration, how many days it lasts, likewise, or why the page
-        /// has none where another penalty sets it. While the penalty is off, a strength's and a duration's say what
-        /// they still apply to, also a strength's whose thought's first stage is null, which has no effect to give.
-        /// Null where the event's thought is missing, or where that first stage is null and the penalty isn't off.
+        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the same
+        /// thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps none; for an
+        /// opinion limit whose thought's stages don't stack, that it counts each stage on its own; and for a mood limit that is
+        /// "no limit" in the game, whose thought is an ordinary memory, that the game still keeps at most one about each
+        /// person, or one in all where no label names the person, and renews that one, or where its labels make that no simple
+        /// count, the rule alone: a new one renews the oldest about the same person or with the same label. For a strength, the
+        /// penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's own
+        /// romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole, that the
+        /// game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where another penalty
+        /// sets it. While the penalty is off, a strength's and a duration's say what they still apply to, also a strength's
+        /// whose thought's first stage is null, which has no effect to give. Null where the event's thought is missing, or
+        /// where that first stage is null and the penalty isn't off.
         /// </summary>
         internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
         {
@@ -537,7 +581,11 @@ namespace LessRebuff
                     }
                     if (!opinion && t.VanillaMoodLimit < 0 && RenewsInGroup(def))
                     {
-                        tip += "\n\n" + (NamesPerson(def) ? "LessRebuff_NoLimitPerPerson_Desc" : "LessRebuff_NoLimitOne_Desc").Translate();
+                        tip += "\n\n" + NoLimitKey(def).Translate();
+                        if (CountsStagesApart(def))
+                        {
+                            tip += "\n\n" + "LessRebuff_NoLimitPerStage_Desc".Translate();
+                        }
                     }
                     return tip;
                 case Strength:

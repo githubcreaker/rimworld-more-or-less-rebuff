@@ -93,8 +93,8 @@
     folder, so an upload holds exactly that folder's files, except .DS_Store: keep nothing else in it.
     The Mods folder is the one in RimWorld's install folder (see RimWorldInstallDir); or pass -p:RimWorldModsDir="/path/to/Mods".
     Pass -p:RimWorldModFolderName=Name for another folder in Mods. Because the mirror deletes files, the deploy stops
-    before it copies or deletes anything unless that folder is the mod's own (see below). Tests/Deploy/run.sh checks
-    this.
+    before it copies or deletes anything unless that folder is the mod's own (see below), and is a real folder holding
+    no links. Tests/Deploy/run.sh checks this.
     After the first upload, RimWorld writes About/PublishedFileId.txt into that copy; the next deploy copies it back here,
     to be committed, so that later uploads update the same Workshop item.
   -->
@@ -104,6 +104,65 @@
   <PropertyGroup Condition="'$(RimWorldModsDir)' == '' And '$(_RimWorldInstall)' != ''">
     <RimWorldModsDir>$(_RimWorldInstall)Mods/</RimWorldModsDir>
   </PropertyGroup>
+
+  <!--
+    A folder's path with every link in it followed, a parent folder's too, for the deploy below. Parts of the path that
+    don't exist yet are kept as they are. The task is built against an API older than FileSystemInfo.LinkTarget (.NET 6),
+    so it reads that by reflection, and stops where a path has a link it can't follow (on .NET Framework's MSBuild).
+  -->
+  <UsingTask TaskName="LrRealPath" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Folder ParameterType="System.String" Required="true" />
+      <Resolved ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        System.Reflection.PropertyInfo linkTarget = typeof(System.IO.FileSystemInfo).GetProperty("LinkTarget");
+        string Resolve(string path, int depth)
+        {
+            if (depth > 40)
+            {
+                throw new System.IO.IOException("Too many links to follow in " + path);
+            }
+            // Part by part, as the system reads a path: a link is followed before a ".." after it is applied, so that
+            // "link/.." is the parent of the link's target, not the folder that holds the link. So ".." is never
+            // removed from the text beforehand, as Path.GetFullPath would.
+            if (!System.IO.Path.IsPathRooted(path))
+            {
+                path = System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), path);
+            }
+            string root = System.IO.Path.GetPathRoot(path);
+            string current = root;
+            foreach (string part in path.Substring(root.Length).Split(new[] { System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar }, System.StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (part == ".")
+                {
+                    continue;
+                }
+                if (part == "..")
+                {
+                    current = System.IO.Path.GetDirectoryName(current) ?? root;
+                    continue;
+                }
+                string next = System.IO.Path.Combine(current, part);
+                string target = null;
+                if (linkTarget != null)
+                {
+                    target = (string)linkTarget.GetValue(new System.IO.DirectoryInfo(next));
+                }
+                else if ((System.IO.File.Exists(next) || System.IO.Directory.Exists(next)) && (System.IO.File.GetAttributes(next) & System.IO.FileAttributes.ReparsePoint) != 0)
+                {
+                    throw new System.NotSupportedException(next + " is a link, which this MSBuild can't follow. Deploy with the .NET SDK's (dotnet build), or pass a path without links.");
+                }
+                // A relative target is read from the folder that holds the link, whose path has no links left.
+                current = target == null ? next : Resolve(System.IO.Path.Combine(current, target), depth + 1);
+            }
+            return current;
+        }
+        Resolved = Resolve(Folder, 0);
+      ]]></Code>
+    </Task>
+  </UsingTask>
 
   <Target Name="DeployToRimWorld" AfterTargets="Build" Condition="'$(DeployToRimWorld)' == 'true'">
     <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
@@ -131,12 +190,57 @@
     <PropertyGroup>
       <_LrModDir>$([MSBuild]::NormalizeDirectory('$(_LrModsDir)', '$(RimWorldModFolderName)'))</_LrModDir>
       <_LrModDirParent>$([MSBuild]::NormalizeDirectory('$(_LrModDir)', '..'))</_LrModDirParent>
-      <!-- Lowercase, as macOS and Windows folder names are case-insensitive by default. -->
-      <_LrModDirLower>$(_LrModDir.ToLowerInvariant())</_LrModDirLower>
-      <_LrModRootLower>$(_LrModRoot.ToLowerInvariant())</_LrModRootLower>
     </PropertyGroup>
     <Error Condition="'$(_LrModDir)' == '$(_LrModsDir)' Or '$(_LrModDirParent)' != '$(_LrModsDir)'" Text="The deploy folder '$(_LrModDir)' isn't a folder directly in RimWorld's Mods folder, '$(_LrModsDir)'. Pass a single folder name with -p:RimWorldModFolderName." />
-    <Error Condition="$(_LrModDirLower.StartsWith('$(_LrModRootLower)')) Or $(_LrModRootLower.StartsWith('$(_LrModDirLower)'))" Text="The deploy folder '$(_LrModDir)' overlaps the mod folder it copies from, '$(_LrModRoot)', so the deploy would copy the mod onto itself or delete files around it. Pass RimWorld's Mods folder with -p:RimWorldModsDir." />
+    <!--
+      Links: the copy and the mirror below would go through a link in that folder, or through the folder itself if it is
+      one, into files elsewhere, such as another mod's, which the mirror would delete, or the mod folder here. So the
+      folder must be a real folder, not a link or a file, and hold no link (a symbolic link, or on Windows a junction or
+      another reparse point), to a folder or a file, even one that points nowhere. The folder itself is checked first,
+      and what it holds once it is known to be apart from the mod folder, below. Its path loses its trailing separator,
+      with which the attributes would be the target's. Exists follows a link, so one that points nowhere shows up only
+      among the Mods folder's files.
+    -->
+    <PropertyGroup>
+      <_LrModDirPath>$([System.IO.Path]::TrimEndingDirectorySeparator('$(_LrModDir)'))</_LrModDirPath>
+      <_LrModDirAttributes Condition="Exists('$(_LrModDirPath)')">$([System.IO.File]::GetAttributes('$(_LrModDirPath)'))</_LrModDirAttributes>
+      <_LrModDirDangling Condition="'$(_LrModDirAttributes)' == ''">$([System.IO.Directory]::GetFiles('$(_LrModsDir)', '$(RimWorldModFolderName)'))</_LrModDirDangling>
+    </PropertyGroup>
+    <Error Condition="('$(_LrModDirAttributes)' != '' And ($(_LrModDirAttributes.Contains('ReparsePoint')) Or !$(_LrModDirAttributes.Contains('Directory')))) Or '$(_LrModDirDangling)' != ''" Text="'$(_LrModDirPath)' is a link or a file, not a folder, and the deploy would copy the mod and delete files through it. Delete it, or pass another folder name with -p:RimWorldModFolderName." />
+    <!--
+      The two folders are compared with every link in their paths followed, a parent folder's too, so that a path that
+      reaches the mod folder through a link, such as a Mods folder that links to this repository, can't pass for another.
+      Lowercase, as macOS and Windows folder names are case-insensitive by default.
+    -->
+    <LrRealPath Folder="$(_LrModRoot)">
+      <Output TaskParameter="Resolved" PropertyName="_LrModRootReal" />
+    </LrRealPath>
+    <LrRealPath Folder="$(_LrModDir)">
+      <Output TaskParameter="Resolved" PropertyName="_LrModDirReal" />
+    </LrRealPath>
+    <PropertyGroup>
+      <_LrModRootRealLower>$([MSBuild]::EnsureTrailingSlash('$(_LrModRootReal)'))</_LrModRootRealLower>
+      <_LrModRootRealLower>$(_LrModRootRealLower.ToLowerInvariant())</_LrModRootRealLower>
+      <_LrModDirRealLower>$([MSBuild]::EnsureTrailingSlash('$(_LrModDirReal)'))</_LrModDirRealLower>
+      <_LrModDirRealLower>$(_LrModDirRealLower.ToLowerInvariant())</_LrModDirRealLower>
+    </PropertyGroup>
+    <Error Condition="$(_LrModDirRealLower.StartsWith('$(_LrModRootRealLower)')) Or $(_LrModRootRealLower.StartsWith('$(_LrModDirRealLower)'))" Text="The deploy folder '$(_LrModDir)', which is '$(_LrModDirReal)' with its links followed, overlaps the mod folder it copies from, '$(_LrModRootReal)', so the deploy would copy the mod onto itself or delete files around it. Pass RimWorld's Mods folder with -p:RimWorldModsDir." />
+    <!--
+      Listing the folder's contents doesn't follow the links in it, which it lists. Each list in a property of its own,
+      which makes it a list of items; within a longer text, it would be the array's type name. The second item group
+      would test an empty path if the first gave no items.
+    -->
+    <PropertyGroup Condition="'$(_LrModDirAttributes)' != ''">
+      <_LrFoldersThere>$([System.IO.Directory]::GetDirectories('$(_LrModDir)', '*', System.IO.SearchOption.AllDirectories))</_LrFoldersThere>
+      <_LrFilesThere>$([System.IO.Directory]::GetFiles('$(_LrModDir)', '*', System.IO.SearchOption.AllDirectories))</_LrFilesThere>
+    </PropertyGroup>
+    <ItemGroup>
+      <_LrEntryThere Include="$(_LrFoldersThere);$(_LrFilesThere)" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_LrEntryThere)' != ''">
+      <_LrLinkThere Include="@(_LrEntryThere)" Condition="$([System.IO.File]::GetAttributes('%(_LrEntryThere.Identity)').ToString().Contains('ReparsePoint'))" />
+    </ItemGroup>
+    <Error Condition="'@(_LrLinkThere)' != ''" Text="'$(_LrModDir)' holds links, which the deploy would copy or delete through, into files outside it: @(_LrLinkThere, ', '). Delete them." />
 
     <XmlPeek XmlInputPath="$(_LrModRoot)About/About.xml" Query="/ModMetaData/packageId/text()">
       <Output TaskParameter="Result" PropertyName="_LrPackageId" />
@@ -168,7 +272,8 @@
       <_LrDeploy Include="$(_LrModRoot)**" Exclude="$(_LrModRoot)**/.DS_Store" />
       <_LrDeployed Include="@(_LrDeploy->'$(_LrModDir)%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
-    <Copy SourceFiles="@(_LrDeploy)" DestinationFiles="@(_LrDeployed)" SkipUnchangedFiles="true" />
+    <!-- Every file, every time: skipping one whose size and time are unchanged would keep a copy that differs. -->
+    <Copy SourceFiles="@(_LrDeploy)" DestinationFiles="@(_LrDeployed)" />
 
     <!-- Mirror: anything else in the copy (an old file, a .DS_Store) would be uploaded too. Empty folders are left. -->
     <ItemGroup>

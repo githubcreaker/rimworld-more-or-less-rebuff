@@ -39,6 +39,14 @@
     <opinionThought>LRTest_Spurned</opinionThought>
   </LessRebuff.RomanceEventDef>
 
+  <!-- One thought for both sides, in two stages that stack: see LRTest_Stacked in ThoughtDefs.xml. -->
+  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
+    <defName>LRTest_Stacked</defName>
+    <label>stacked (test)</label>
+    <moodThought>LRTest_Stacked</moodThought>
+    <opinionThought>LRTest_Stacked</opinionThought>
+  </LessRebuff.RomanceEventDef>
+
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its
        default of 0 would show if the mod set Naked's limit anyway. -->
   <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
