@@ -54,7 +54,7 @@ ENTITY_TEXT = {"lt": "<", "gt": ">", "amp": "&", "quot": '"', "apos": "'"}
 
 # Curly quotes, written as escapes so that this file has none, and the rule that reports them.
 CURLY_QUOTE = re.compile("[\u2018\u2019\u201c\u201d]")
-QUOTE_CHECK = "LessRebuff.StraightQuotes"
+QUOTE_CHECK = "MoreOrLessRebuff.StraightQuotes"
 
 
 def padded(text, length):
@@ -292,7 +292,7 @@ def main(args):
                 (path, a["Line"], a["Span"][0], a["Severity"], a["Check"], a["Message"])
             )
     csharp = [f for f in files if f.endswith(".cs")]
-    with tempfile.TemporaryDirectory(prefix="lr-vale-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="mlr-vale-") as tmp:
         copies, offsets = {}, {}
         for path in csharp:
             markdown, offsets[path] = comment_markdown(path)

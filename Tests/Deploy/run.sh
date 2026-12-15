@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/lessrebuff-deploy-tests.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/moreorlessrebuff-deploy-tests.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
 command -v dotnet >/dev/null || { echo "dotnet wasn't found; install the .NET 10 SDK." >&2; exit 2; }
@@ -20,13 +20,13 @@ command -v dotnet >/dev/null || { echo "dotnet wasn't found; install the .NET 10
 setup() {
   area="$WORK/$1"
   mods="$area/Mods"
-  copy="$mods/LessRebuff-Configurable"
-  mkdir -p "$area/repo/Source/LessRebuff" "$mods/Other/About"
-  cp "$ROOT/Source/LessRebuff/LessRebuff.csproj" "$area/repo/Source/LessRebuff/"
-  cp -R "$ROOT/Less Rebuff" "$area/repo/"
+  copy="$mods/MoreOrLessRebuff"
+  mkdir -p "$area/repo/Source/MoreOrLessRebuff" "$mods/Other/About"
+  cp "$ROOT/Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj" "$area/repo/Source/MoreOrLessRebuff/"
+  cp -R "$ROOT/More or Less Rebuff" "$area/repo/"
   # The deploy leaves .DS_Store out, so the mod folder always has one here, as a clean clone has none.
-  echo finder >"$area/repo/Less Rebuff/.DS_Store"
-  rm -f "$area/repo/Less Rebuff/About/PublishedFileId.txt"
+  echo finder >"$area/repo/More or Less Rebuff/.DS_Store"
+  rm -f "$area/repo/More or Less Rebuff/About/PublishedFileId.txt"
   printf '<ModMetaData>\n  <packageId>someone.othermod</packageId>\n</ModMetaData>\n' >"$mods/Other/About/About.xml"
   echo other >"$mods/Other/notes.txt"
   echo loose >"$mods/loose.txt"
@@ -38,13 +38,13 @@ setup() {
 # Runs the deploy target alone, so nothing is compiled, with the given arguments, its output in $WORK/<case>.log. The
 # install folder doesn't exist, so that a case without RimWorldModsDir can't reach the real Mods folder.
 deploy() {
-  dotnet msbuild "$area/repo/Source/LessRebuff" -nologo -nodeReuse:false -verbosity:minimal -t:DeployToRimWorld \
+  dotnet msbuild "$area/repo/Source/MoreOrLessRebuff" -nologo -nodeReuse:false -verbosity:minimal -t:DeployToRimWorld \
     -p:Configuration=Release -p:DeployToRimWorld=true -p:RimWorldInstallDir="$area/no-rimworld/" "$@" \
     >>"$area.log" 2>&1
 }
 
 # Every path in the area and each file's checksum, but for the copied project's own folder (where MSBuild may write)
-# and the path given, relative to the area, such as ./Mods/LessRebuff-Configurable.
+# and the path given, relative to the area, such as ./Mods/MoreOrLessRebuff.
 snapshot() {
   local except=${1:-./repo/Source}
   (
@@ -56,7 +56,7 @@ snapshot() {
 
 # Whether the folder given holds exactly the mod's files, with the same contents, and no .DS_Store.
 is_mirror() {
-  diff -r -x .DS_Store "$area/repo/Less Rebuff" "$1" >/dev/null && [ -z "$(find "$1" -name .DS_Store)" ]
+  diff -r -x .DS_Store "$area/repo/More or Less Rebuff" "$1" >/dev/null && [ -z "$(find "$1" -name .DS_Store)" ]
 }
 
 problems=()
@@ -79,7 +79,7 @@ finish() {
 
 # A deploy that should stop with an error containing the text given, having changed nothing anywhere in the area. Give
 # its paths relative to the copied project's folder, as $area changes only once the case has started: ../../.. is the
-# area, ../../../Mods its Mods folder, ../.. the copied repository and ../../Less Rebuff the copied mod folder.
+# area, ../../../Mods its Mods folder, ../.. the copied repository and ../../More or Less Rebuff the copied mod folder.
 refused() {
   refused_after : "$@"
 }
@@ -102,28 +102,28 @@ refused_after() {
 
 # The default folder: a new copy of exactly the mod's files, and nothing else in the area changed.
 setup new-copy
-before=$(snapshot ./Mods/LessRebuff-Configurable)
+before=$(snapshot ./Mods/MoreOrLessRebuff)
 deploy -p:RimWorldModsDir="$mods" || problems+=("the deploy failed")
 is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
-[ "$(snapshot ./Mods/LessRebuff-Configurable)" = "$before" ] || problems+=("files outside the copy changed")
+[ "$(snapshot ./Mods/MoreOrLessRebuff)" = "$before" ] || problems+=("files outside the copy changed")
 finish new-copy
 
 # Another folder name, with spaces and parentheses, and a Mods folder given relative to the project's folder. A second
 # deploy deletes what was added to the copy and restores what was changed.
 setup update-copy
-copy="$mods/Less Rebuff (Configurable)"
-deploy -p:RimWorldModsDir=../../../Mods "-p:RimWorldModFolderName=Less Rebuff (Configurable)" ||
+copy="$mods/More or Less Rebuff (Copy)"
+deploy -p:RimWorldModsDir=../../../Mods "-p:RimWorldModFolderName=More or Less Rebuff (Copy)" ||
   problems+=("the first deploy failed")
 if [ -d "$copy" ]; then
   echo stale >"$copy/stale.txt"
   echo stale >"$copy/1.7/Defs/Old.xml"
   echo finder >"$copy/.DS_Store"
   echo '<!-- changed -->' >>"$copy/About/About.xml"
-  before=$(snapshot "./Mods/Less Rebuff (Configurable)")
-  deploy -p:RimWorldModsDir=../../../Mods "-p:RimWorldModFolderName=Less Rebuff (Configurable)" ||
+  before=$(snapshot "./Mods/More or Less Rebuff (Copy)")
+  deploy -p:RimWorldModsDir=../../../Mods "-p:RimWorldModFolderName=More or Less Rebuff (Copy)" ||
     problems+=("the second deploy failed")
   is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
-  [ "$(snapshot "./Mods/Less Rebuff (Configurable)")" = "$before" ] || problems+=("files outside the copy changed")
+  [ "$(snapshot "./Mods/More or Less Rebuff (Copy)")" = "$before" ] || problems+=("files outside the copy changed")
 else
   problems+=("no copy was made")
 fi
@@ -143,7 +143,7 @@ deploy -p:RimWorldModsDir="$mods" || problems+=("the first deploy failed")
 mkdir -p "$copy/About"
 echo 1234567890 >"$copy/About/PublishedFileId.txt"
 deploy -p:RimWorldModsDir="$mods" || problems+=("the second deploy failed")
-[ "$(cat "$area/repo/Less Rebuff/About/PublishedFileId.txt" 2>/dev/null)" = 1234567890 ] ||
+[ "$(cat "$area/repo/More or Less Rebuff/About/PublishedFileId.txt" 2>/dev/null)" = 1234567890 ] ||
   problems+=("the ID wasn't copied back")
 grep -qF "Copied About/PublishedFileId.txt back" "$area.log" || problems+=("no warning said so")
 is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
@@ -153,10 +153,10 @@ finish workshop-id
 # can be.
 setup same-size-and-time
 deploy -p:RimWorldModsDir="$mods" || problems+=("the first deploy failed")
-dll="1.7/Assemblies/LessRebuff.dll"
+dll="1.7/Assemblies/MoreOrLessRebuff.dll"
 if [ -f "$copy/$dll" ]; then
-  head -c "$(wc -c <"$area/repo/Less Rebuff/$dll")" /dev/zero >"$copy/$dll"
-  touch -r "$area/repo/Less Rebuff/$dll" "$copy/$dll"
+  head -c "$(wc -c <"$area/repo/More or Less Rebuff/$dll")" /dev/zero >"$copy/$dll"
+  touch -r "$area/repo/More or Less Rebuff/$dll" "$copy/$dll"
   deploy -p:RimWorldModsDir="$mods" || problems+=("the second deploy failed")
   is_mirror "$copy" || problems+=("the copy's DLL wasn't replaced")
 else
@@ -197,8 +197,8 @@ not_ours="isn't a copy of this mod"
 refused other-mod "$not_ours" -p:RimWorldModsDir=../../../Mods -p:RimWorldModFolderName=Other
 refused other-files "$not_ours" -p:RimWorldModsDir=../../../Mods -p:RimWorldModFolderName=Loose
 overlaps="overlaps the mod folder"
-refused mod-folder-itself "$overlaps" -p:RimWorldModsDir=../.. "-p:RimWorldModFolderName=Less Rebuff"
-refused inside-mod-folder "$overlaps" "-p:RimWorldModsDir=../../Less Rebuff" -p:RimWorldModFolderName=Copy
+refused mod-folder-itself "$overlaps" -p:RimWorldModsDir=../.. "-p:RimWorldModFolderName=More or Less Rebuff"
+refused inside-mod-folder "$overlaps" "-p:RimWorldModsDir=../../More or Less Rebuff" -p:RimWorldModFolderName=Copy
 refused around-mod-folder "$overlaps" -p:RimWorldModsDir=../../.. -p:RimWorldModFolderName=repo
 
 # Links, through which the copy and the mirror would reach files elsewhere: in a copy that an earlier deploy made, to
@@ -213,7 +213,7 @@ link_file_inside() { first_deploy && ln -s ../../Other/notes.txt "$copy/About/no
 # shellcheck disable=SC2329
 link_nowhere_inside() { first_deploy && ln -s ../Nowhere "$copy/1.7/Gone"; }
 # shellcheck disable=SC2329
-copy_links_to_mod_folder() { ln -s "../repo/Less Rebuff" "$copy"; }
+copy_links_to_mod_folder() { ln -s "../repo/More or Less Rebuff" "$copy"; }
 # shellcheck disable=SC2329
 copy_links_to_other() { ln -s Other "$copy"; }
 # shellcheck disable=SC2329
@@ -236,7 +236,7 @@ refused_after copy_is_file copy-is-a-file "$not_a_folder" -p:RimWorldModsDir=../
 # shellcheck disable=SC2329
 link_to_repository() { ln -s repo "$area/RepoLink"; }
 # shellcheck disable=SC2329
-link_into_mod_folder() { ln -s "repo/Less Rebuff" "$area/ModLink"; }
+link_into_mod_folder() { ln -s "repo/More or Less Rebuff" "$area/ModLink"; }
 # shellcheck disable=SC2329
 link_around_repository() { ln -s . "$area/AreaLink"; }
 # shellcheck disable=SC2329
@@ -245,15 +245,15 @@ link_through_link() { ln -s repo "$area/RepoLink" && ln -s "$area/RepoLink" "$ar
 # shellcheck disable=SC2329
 link_up_from_link() { ln -s repo/Source "$area/Via" && ln -s Via/.. "$area/Up"; }
 refused_after link_to_repository parent-links-to-repository "$overlaps" -p:RimWorldModsDir=../../../RepoLink \
-  "-p:RimWorldModFolderName=Less Rebuff"
+  "-p:RimWorldModFolderName=More or Less Rebuff"
 refused_after link_into_mod_folder parent-links-into-mod-folder "$overlaps" -p:RimWorldModsDir=../../../ModLink \
   -p:RimWorldModFolderName=Copy
 refused_after link_around_repository parent-links-around-mod-folder "$overlaps" -p:RimWorldModsDir=../../../AreaLink \
   -p:RimWorldModFolderName=repo
 refused_after link_through_link parent-links-through-link "$overlaps" -p:RimWorldModsDir=../../../Chain \
-  "-p:RimWorldModFolderName=Less Rebuff"
+  "-p:RimWorldModFolderName=More or Less Rebuff"
 refused_after link_up_from_link parent-links-up-from-link "$overlaps" -p:RimWorldModsDir=../../../Up \
-  "-p:RimWorldModFolderName=Less Rebuff"
+  "-p:RimWorldModFolderName=More or Less Rebuff"
 
 echo
 if [ "$failed" -eq 0 ]; then

@@ -8,19 +8,19 @@
   <Operation Class="PatchOperationReplace">
     <xpath>Defs/ThoughtDef[defName="RejectedMyProposal"]/thoughtToMake</xpath>
     <value>
-      <thoughtToMake>LRTest_RejectedMood</thoughtToMake>
+      <thoughtToMake>MLRTest_RejectedMood</thoughtToMake>
     </value>
   </Operation>
 
-  <!-- Then Less Rebuff's ProposalRejected event names it, so that the event's settings apply to it. Less Rebuff only
-       sets the thought an event names, and gives it to no one. Conditional: without Less Rebuff, or with a version that
+  <!-- Then More or Less Rebuff's ProposalRejected event names it, so that the event's settings apply to it. More or Less Rebuff only
+       sets the thought an event names, and gives it to no one. Conditional: without More or Less Rebuff, or with a version that
        has no such event, it does nothing and logs no error. -->
   <Operation Class="PatchOperationConditional">
-    <xpath>Defs/LessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
+    <xpath>Defs/MoreOrLessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
     <match Class="PatchOperationReplace">
-      <xpath>Defs/LessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
+      <xpath>Defs/MoreOrLessRebuff.RomanceEventDef[defName="ProposalRejected"]/moodThought</xpath>
       <value>
-        <moodThought>LRTest_RejectedMood</moodThought>
+        <moodThought>MLRTest_RejectedMood</moodThought>
       </value>
     </match>
   </Operation>

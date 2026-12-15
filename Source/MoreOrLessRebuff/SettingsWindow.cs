@@ -7,10 +7,10 @@ using RimWorld;
 using UnityEngine;
 using Verse;
 
-namespace LessRebuff
+namespace MoreOrLessRebuff
 {
     /// <summary>
-    /// The settings page (Options > Mod options > Less Rebuff (Configurable)): preset buttons, then a table with a
+    /// The settings page (Options > Mod options > More or Less Rebuff): preset buttons, then a table with a
     /// block for each romance event: its name, beside a row for its mood penalty and one for its opinion penalty, each
     /// with how many of it a colonist can have at once, how strong it is and how long it lasts. The rows scroll if they
     /// don't all fit. A change applies to the game at once.
@@ -46,7 +46,7 @@ namespace LessRebuff
 
         /// <summary>
         /// Where the last <see cref="Draw"/> put the page's buttons, from the top left corner of its rect, for the in-game
-        /// tests, which click them: the presets', in the order of <see cref="LessRebuffSettings.AllPresets"/>, then for each
+        /// tests, which click them: the presets', in the order of <see cref="MoreOrLessRebuffSettings.AllPresets"/>, then for each
         /// event, [-] and [+] for its limit, strength and duration, for mood, then for opinion. Each is empty where the
         /// page has none: where the event sets no such thought or the game has none, and for a duration another value sets.
         /// In rows that scroll, where the scrolled row is, which may be out of sight.
@@ -71,15 +71,15 @@ namespace LessRebuff
         /// <summary>A limit as the page shows it: the number, "off" for 0, or "no limit" for a negative limit.</summary>
         public static string LimitText(int limit) => limit switch
         {
-            < 0 => "LessRebuff_NoLimit".Translate().ToString(),
-            0 => "LessRebuff_Off".Translate().ToString(),
+            < 0 => "MoreOrLessRebuff_NoLimit".Translate().ToString(),
+            0 => "MoreOrLessRebuff_Off".Translate().ToString(),
             _ => limit.ToString(CultureInfo.InvariantCulture)
         };
 
         /// <summary>A strength or duration as the page shows it, such as "50%".</summary>
         public static string PercentText(int percent)
         {
-            string format = "LessRebuff_Percent".Translate();
+            string format = "MoreOrLessRebuff_Percent".Translate();
             if (format != percentFormat)
             {
                 percentTexts.Clear();
@@ -97,7 +97,7 @@ namespace LessRebuff
         /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, color, font and word wrap.
         /// </summary>
         /// <returns>The height the page used, which the in-game tests compare with the window's.</returns>
-        public static float Draw(Rect inRect, LessRebuffSettings settings)
+        public static float Draw(Rect inRect, MoreOrLessRebuffSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
             // The page draws from the game's defaults, and it and the game's widgets set the text alignment, color, font
@@ -124,7 +124,7 @@ namespace LessRebuff
             }
         }
 
-        private static float DrawPage(Rect inRect, LessRebuffSettings settings)
+        private static float DrawPage(Rect inRect, MoreOrLessRebuffSettings settings)
         {
             RomanceThoughts.FindDefs();
             LastDrawFitted = true;
@@ -133,14 +133,14 @@ namespace LessRebuff
             Listing_Standard listing = new Listing_Standard();
             listing.Begin(inRect);
 
-            listing.Label("LessRebuff_Intro".Translate());
+            listing.Label("MoreOrLessRebuff_Intro".Translate());
             listing.Gap(6f);
 
             // The game draws the page several times a frame, so a tooltip is built only when the game would take it: for
             // the cell under the mouse, while the page is painted (see ShowsTip). Building all of them each time was most
             // of the page's work.
             Rect presetRow = listing.GetRect(32f);
-            IReadOnlyList<LessRebuffSettings.Preset> presets = LessRebuffSettings.AllPresets;
+            IReadOnlyList<MoreOrLessRebuffSettings.Preset> presets = MoreOrLessRebuffSettings.AllPresets;
             const float gap = 10f;
             float buttonWidth = (presetRow.width - gap * (presets.Count - 1)) / presets.Count;
             for (int p = 0; p < presets.Count; p++)
@@ -159,14 +159,14 @@ namespace LessRebuff
                     TooltipHandler.TipRegion(button, WithFullText(name, fits, (key + "_Desc").Translate()));
                 }
             }
-            LessRebuffSettings.Preset? current = settings.CurrentPreset();
+            MoreOrLessRebuffSettings.Preset? current = settings.CurrentPreset();
             listing.Gap(4f);
-            listing.Label("LessRebuff_Current".Translate(current.HasValue ? PresetKey(current.Value).Translate() : "LessRebuff_Custom".Translate()));
+            listing.Label("MoreOrLessRebuff_Current".Translate(current.HasValue ? PresetKey(current.Value).Translate() : "MoreOrLessRebuff_Custom".Translate()));
             listing.GapLine();
 
             // The rows scroll if they don't all fit between the header and the footnote, with room left for the scrollbar.
             IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
-            string footnote = "LessRebuff_Footnote".Translate();
+            string footnote = "MoreOrLessRebuff_Footnote".Translate();
             float footnoteHeight = 12f + Text.CalcHeight(footnote, listing.ColumnWidth) + listing.verticalSpacing;
             float room = inRect.height - listing.CurHeight - HeaderHeight - footnoteHeight;
             float rowsHeight = RowsHeight(events);
@@ -177,14 +177,14 @@ namespace LessRebuff
             Rect header = listing.GetRect(HeaderHeight);
             Text.Anchor = TextAnchor.MiddleLeft;
             Rect eventHeader = table.EventCell(header);
-            string eventText = "LessRebuff_ColumnEvent".Translate();
+            string eventText = "MoreOrLessRebuff_ColumnEvent".Translate();
             if (!FittedLabel(eventHeader, eventText))
             {
                 TooltipHandler.TipRegion(eventHeader, eventText);
             }
-            HeaderWithTip(table.ValueCell(header, Limit), "LessRebuff_ColumnLimit");
-            HeaderWithTip(table.ValueCell(header, Strength), "LessRebuff_ColumnStrength");
-            HeaderWithTip(table.ValueCell(header, Duration), "LessRebuff_ColumnDuration");
+            HeaderWithTip(table.ValueCell(header, Limit), "MoreOrLessRebuff_ColumnLimit");
+            HeaderWithTip(table.ValueCell(header, Strength), "MoreOrLessRebuff_ColumnStrength");
+            HeaderWithTip(table.ValueCell(header, Duration), "MoreOrLessRebuff_ColumnDuration");
             Text.Anchor = TextAnchor.UpperLeft;
 
             float numberWidth = NumberColumnWidth(table.ValueWidth);
@@ -217,7 +217,7 @@ namespace LessRebuff
             return used;
         }
 
-        private static string PresetKey(LessRebuffSettings.Preset preset) => "LessRebuff_Preset_" + preset;
+        private static string PresetKey(MoreOrLessRebuffSettings.Preset preset) => "MoreOrLessRebuff_Preset_" + preset;
 
         // An event's rows: one for each thought it names, which the game may not have.
         private static int Rows(RomanceThought t) => Math.Max(1, (t.moodDefName != null ? 1 : 0) + (t.opinionDefName != null ? 1 : 0));
@@ -235,7 +235,7 @@ namespace LessRebuff
 
         /// <summary>Draws each event's block, from <paramref name="origin"/> down.</summary>
         /// <returns>Whether a button changed a value.</returns>
-        private static bool EventBlocks(Vector2 origin, Table table, IReadOnlyList<RomanceThought> events, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool EventBlocks(Vector2 origin, Table table, IReadOnlyList<RomanceThought> events, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
         {
             bool changed = false;
             float y = origin.y;
@@ -252,7 +252,7 @@ namespace LessRebuff
         /// One event's block: its name, with its tooltip, beside a row for its mood penalty and one for its opinion penalty,
         /// each left out where the event sets no such thought. Every other block is shaded, to tell them apart.
         /// </summary>
-        private static bool EventBlock(Rect block, bool shaded, Table table, RomanceThought t, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool EventBlock(Rect block, bool shaded, Table table, RomanceThought t, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
         {
             if (shaded)
             {
@@ -291,12 +291,12 @@ namespace LessRebuff
         /// colonists have. A limit that the thought's other limit of 0 turns off is dimmed, its buttons still active.
         /// </summary>
         /// <returns>Whether a button changed a value.</returns>
-        private static bool PenaltyRow(Rect row, Table table, RomanceThought t, bool opinion, LessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool PenaltyRow(Rect row, Table table, RomanceThought t, bool opinion, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
         {
             Widgets.DrawHighlightIfMouseover(table.SideAndValues(row));
             Rect side = table.SideCell(row);
             Text.Anchor = TextAnchor.MiddleLeft;
-            string sideName = (opinion ? "LessRebuff_RowOpinion" : "LessRebuff_RowMood").Translate();
+            string sideName = (opinion ? "MoreOrLessRebuff_RowOpinion" : "MoreOrLessRebuff_RowMood").Translate();
             if (!FittedLabel(side, sideName))
             {
                 TooltipHandler.TipRegion(side, sideName);
@@ -309,7 +309,7 @@ namespace LessRebuff
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleLeft;
                 Rect cells = table.ValueCells(row);
-                string notInGame = "LessRebuff_NotInGame".Translate();
+                string notInGame = "MoreOrLessRebuff_NotInGame".Translate();
                 if (!FittedLabel(cells, notInGame))
                 {
                     TooltipHandler.TipRegion(cells, notInGame);
@@ -324,11 +324,11 @@ namespace LessRebuff
             int limit = opinion ? settings.OpinionLimit(t) : settings.MoodLimit(t);
             int vanilla = opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit;
             int fallback = opinion ? t.DefaultOpinionLimit : t.DefaultMoodLimit;
-            int step = DrawValue(table.ValueCell(row, Limit), numberWidth, LimitText(limit), limit != vanilla, LessRebuffSettings.StepLimit(limit, vanilla, fallback, -1) != limit,
-                LessRebuffSettings.StepLimit(limit, vanilla, fallback, 1) != limit, limit != 0 && PenaltyOff(t, settings, opinion), toPage, t, settings, opinion, Limit);
+            int step = DrawValue(table.ValueCell(row, Limit), numberWidth, LimitText(limit), limit != vanilla, MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, -1) != limit,
+                MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, 1) != limit, limit != 0 && PenaltyOff(t, settings, opinion), toPage, t, settings, opinion, Limit);
             if (step != 0)
             {
-                int newLimit = LessRebuffSettings.StepLimit(limit, vanilla, fallback, step);
+                int newLimit = MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, step);
                 if (opinion)
                 {
                     settings.SetOpinionLimit(t, newLimit);
@@ -346,11 +346,11 @@ namespace LessRebuff
             {
                 if (opinion)
                 {
-                    settings.SetOpinionStrength(t, LessRebuffSettings.StepPercent(strength, step));
+                    settings.SetOpinionStrength(t, MoreOrLessRebuffSettings.StepPercent(strength, step));
                 }
                 else
                 {
-                    settings.SetMoodStrength(t, LessRebuffSettings.StepPercent(strength, step));
+                    settings.SetMoodStrength(t, MoreOrLessRebuffSettings.StepPercent(strength, step));
                 }
                 changed = true;
             }
@@ -362,7 +362,7 @@ namespace LessRebuff
                 AddNoButtons(2);
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleCenter;
-                string shared = "LessRebuff_DurationShared".Translate();
+                string shared = "MoreOrLessRebuff_DurationShared".Translate();
                 bool sharedFits = FittedLabel(new Rect(durationCell.x, durationCell.y, 2f * ButtonSize + numberWidth, durationCell.height), shared);
                 Text.Anchor = TextAnchor.UpperLeft;
                 GUI.color = Color.white;
@@ -378,11 +378,11 @@ namespace LessRebuff
             {
                 if (opinion)
                 {
-                    settings.SetOpinionDuration(t, LessRebuffSettings.StepPercent(duration, step));
+                    settings.SetOpinionDuration(t, MoreOrLessRebuffSettings.StepPercent(duration, step));
                 }
                 else
                 {
-                    settings.SetMoodDuration(t, LessRebuffSettings.StepPercent(duration, step));
+                    settings.SetMoodDuration(t, MoreOrLessRebuffSettings.StepPercent(duration, step));
                 }
                 changed = true;
             }
@@ -394,7 +394,7 @@ namespace LessRebuff
         /// game keeps a memory only while both its limits allow it. That is the limit of another penalty on the page, where
         /// the thought also gives one, or else the thought's own, as the game or another mod sets it.
         /// </summary>
-        internal static bool PenaltyOff(RomanceThought t, LessRebuffSettings settings, bool opinion)
+        internal static bool PenaltyOff(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion)
         {
             if ((opinion ? settings.OpinionLimit(t) : settings.MoodLimit(t)) == 0)
             {
@@ -449,7 +449,7 @@ namespace LessRebuff
                 bool names = label.Contains("{0}");
                 if (!names && Placeholder.IsMatch(label))
                 {
-                    return "LessRebuff_NoLimitByLabel_Desc";
+                    return "MoreOrLessRebuff_NoLimitByLabel_Desc";
                 }
                 allName &= names;
                 noneName &= !names;
@@ -464,13 +464,13 @@ namespace LessRebuff
             }
             if (first != null && allName)
             {
-                return "LessRebuff_NoLimitPerPerson_Desc";
+                return "MoreOrLessRebuff_NoLimitPerPerson_Desc";
             }
             if (first != null && noneName && (oneLabel || CountsStagesApart(def)))
             {
-                return "LessRebuff_NoLimitOne_Desc";
+                return "MoreOrLessRebuff_NoLimitOne_Desc";
             }
-            return "LessRebuff_NoLimitByLabel_Desc";
+            return "MoreOrLessRebuff_NoLimitByLabel_Desc";
         }
 
         private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
@@ -480,14 +480,14 @@ namespace LessRebuff
         /// each opinion penalty keeps the strength it started with. The game reads a mood strength, and a duration, from
         /// the thought each time, so they still apply to the penalties colonists have.
         /// </summary>
-        internal static bool ValueApplies(RomanceThought t, LessRebuffSettings settings, bool opinion, int column) =>
+        internal static bool ValueApplies(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column) =>
             !(opinion && column == Strength && PenaltyOff(t, settings, opinion));
 
-        // A strength or duration, which [-] and [+] step as LessRebuffSettings.StepPercent does, and which is dimmed, with
+        // A strength or duration, which [-] and [+] step as MoreOrLessRebuffSettings.StepPercent does, and which is dimmed, with
         // inactive buttons, where it changes nothing.
-        private static int PercentValue(Rect cell, float numberWidth, int percent, bool applies, Vector2 toPage, RomanceThought t, LessRebuffSettings settings, bool opinion, int column) =>
-            DrawValue(cell, numberWidth, PercentText(percent), percent != LessRebuffSettings.DefaultPercent, applies && LessRebuffSettings.StepPercent(percent, -1) != percent,
-                applies && LessRebuffSettings.StepPercent(percent, 1) != percent, !applies, toPage, t, settings, opinion, column);
+        private static int PercentValue(Rect cell, float numberWidth, int percent, bool applies, Vector2 toPage, RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column) =>
+            DrawValue(cell, numberWidth, PercentText(percent), percent != MoreOrLessRebuffSettings.DefaultPercent, applies && MoreOrLessRebuffSettings.StepPercent(percent, -1) != percent,
+                applies && MoreOrLessRebuffSettings.StepPercent(percent, 1) != percent, !applies, toPage, t, settings, opinion, column);
 
         /// <summary>
         /// Draws a value as "[-] 50% [+]": white where it differs from the game's own and gray where it doesn't, or dimmed
@@ -497,7 +497,7 @@ namespace LessRebuff
         /// </summary>
         /// <returns>-1 if [-] was clicked, 1 if [+] was, or 0.</returns>
         private static int DrawValue(Rect cell, float numberWidth, string text, bool differs, bool canDown, bool canUp, bool dimmed, Vector2 toPage,
-            RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
+            RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
             float buttonY = cell.y + (cell.height - ButtonSize) / 2f;
             Rect minus = new Rect(cell.x, buttonY, ButtonSize, ButtonSize);
@@ -554,7 +554,7 @@ namespace LessRebuff
         /// whose thought's first stage is null, which has no effect to give. Null where the event's thought is missing, or
         /// where that first stage is null and the penalty isn't off.
         /// </summary>
-        internal static string CellTip(RomanceThought t, LessRebuffSettings settings, bool opinion, int column)
+        internal static string CellTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
             ThoughtDef def = opinion ? t.OpinionDef : t.MoodDef;
             if (def == null)
@@ -565,26 +565,26 @@ namespace LessRebuff
             switch (column)
             {
                 case Limit:
-                    tip = "LessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
+                    tip = "MoreOrLessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
                     RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
                     if (other != null)
                     {
-                        tip += "\n\n" + (opinion ? "LessRebuff_LimitSharedMood_Desc" : "LessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
+                        tip += "\n\n" + (opinion ? "MoreOrLessRebuff_LimitSharedMood_Desc" : "MoreOrLessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
                     }
                     else if (OwnOtherLimit(def, opinion) == 0)
                     {
-                        tip += "\n\n" + (opinion ? "LessRebuff_ThoughtOffAnyone_Desc" : "LessRebuff_ThoughtOffPerPerson_Desc").Translate();
+                        tip += "\n\n" + (opinion ? "MoreOrLessRebuff_ThoughtOffAnyone_Desc" : "MoreOrLessRebuff_ThoughtOffPerPerson_Desc").Translate();
                     }
                     if (opinion && CountsStagesApart(def))
                     {
-                        tip += "\n\n" + "LessRebuff_LimitPerStage_Desc".Translate();
+                        tip += "\n\n" + "MoreOrLessRebuff_LimitPerStage_Desc".Translate();
                     }
                     if (!opinion && t.VanillaMoodLimit < 0 && RenewsInGroup(def))
                     {
                         tip += "\n\n" + NoLimitKey(def).Translate();
                         if (CountsStagesApart(def))
                         {
-                            tip += "\n\n" + "LessRebuff_NoLimitPerStage_Desc".Translate();
+                            tip += "\n\n" + "MoreOrLessRebuff_NoLimitPerStage_Desc".Translate();
                         }
                     }
                     return tip;
@@ -599,32 +599,32 @@ namespace LessRebuff
                     float game = t.VanillaValue(first, opinion);
                     int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
                     float scaled = RomanceThoughts.Scaled(game, strength);
-                    tip = (opinion ? "LessRebuff_OpinionStrengthTip" : "LessRebuff_MoodStrengthTip").Translate(Number(scaled), Number(game));
+                    tip = (opinion ? "MoreOrLessRebuff_OpinionStrengthTip" : "MoreOrLessRebuff_MoodStrengthTip").Translate(Number(scaled), Number(game));
                     int stages = def.stages.Count(stage => stage != null);
                     if (stages > 1)
                     {
-                        tip += "\n\n" + "LessRebuff_FirstStage_Desc".Translate(stages);
+                        tip += "\n\n" + "MoreOrLessRebuff_FirstStage_Desc".Translate(stages);
                     }
                     if (opinion && !Mathf.Approximately(scaled, Mathf.Round(scaled)))
                     {
-                        tip += "\n\n" + "LessRebuff_OpinionRounded_Desc".Translate();
+                        tip += "\n\n" + "MoreOrLessRebuff_OpinionRounded_Desc".Translate();
                     }
                     break;
                 default:
                     if (!(opinion ? t.SetsOpinionDuration : t.SetsMoodDuration))
                     {
-                        return "LessRebuff_DurationShared_Desc".Translate();
+                        return "MoreOrLessRebuff_DurationShared_Desc".Translate();
                     }
                     float days = opinion ? t.VanillaOpinionDays : t.VanillaMoodDays;
                     int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
-                    tip = "LessRebuff_DurationTip".Translate(Number(RomanceThoughts.Scaled(days, duration)), Number(days));
+                    tip = "MoreOrLessRebuff_DurationTip".Translate(Number(RomanceThoughts.Scaled(days, duration)), Number(days));
                     break;
             }
             if (!PenaltyOff(t, settings, opinion))
             {
                 return tip;
             }
-            string off = (ValueApplies(t, settings, opinion, column) ? "LessRebuff_OffExisting" : "LessRebuff_OffNothing").Translate();
+            string off = (ValueApplies(t, settings, opinion, column) ? "MoreOrLessRebuff_OffExisting" : "MoreOrLessRebuff_OffNothing").Translate();
             return tip == null ? off : tip + "\n\n" + off;
         }
 
@@ -638,7 +638,7 @@ namespace LessRebuff
         /// </summary>
         internal static float NumberColumnWidth(float valueColumnWidth)
         {
-            float widest = Math.Max(Math.Max(Text.CalcSize(LimitText(-1)).x, Text.CalcSize(LimitText(0)).x), Text.CalcSize(PercentText(LessRebuffSettings.HighestPercent)).x);
+            float widest = Math.Max(Math.Max(Text.CalcSize(LimitText(-1)).x, Text.CalcSize(LimitText(0)).x), Text.CalcSize(PercentText(MoreOrLessRebuffSettings.HighestPercent)).x);
             return Math.Min(Math.Max(NumberWidth, widest + 8f), Math.Max(0f, valueColumnWidth - 2f * ButtonSize - ValueGap));
         }
 
@@ -779,14 +779,14 @@ namespace LessRebuff
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Number(t.VanillaMoodDays)));
+                tip.Append(separator).Append("MoreOrLessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Number(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
-                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label),
+                tip.Append(separator).Append("MoreOrLessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label),
                     Number(t.VanillaValue(opinion, true)), Number(t.VanillaOpinionDays)));
             }
             return tip.ToString();

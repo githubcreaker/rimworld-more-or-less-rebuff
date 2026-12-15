@@ -5,13 +5,13 @@ using System.Linq;
 using System.Xml;
 using Verse;
 
-namespace LessRebuff
+namespace MoreOrLessRebuff
 {
     /// <summary>
     /// How many of each romance penalty a colonist can have at once, how strong it is and how long it lasts, by event
     /// (<see cref="RomanceThought"/>). Kept in RimWorld's Config folder, not in saves.
     /// </summary>
-    public class LessRebuffSettings : ModSettings
+    public class MoreOrLessRebuffSettings : ModSettings
     {
         /// <summary>A limit that follows the game's own value, whatever the game version sets it to.</summary>
         public const int Vanilla = -1;

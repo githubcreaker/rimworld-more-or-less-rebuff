@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
   <!-- The add-on's own romance thoughts, as another mod's would be. Their limits are neither the game's for its own
-       romance thoughts nor ones Less Rebuff's presets give, so the tests can tell who set them. -->
+       romance thoughts nor ones More or Less Rebuff's presets give, so the tests can tell who set them. -->
 
   <ThoughtDef>
-    <defName>LRTest_JiltedMood</defName>
+    <defName>MLRTest_JiltedMood</defName>
     <durationDays>10</durationDays>
     <stackLimit>5</stackLimit>
     <stackedEffectMultiplier>0.5</stackedEffectMultiplier>
     <stages>
       <li>
         <label>jilted by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-4</baseMoodEffect>
       </li>
     </stages>
   </ThoughtDef>
 
   <ThoughtDef>
-    <defName>LRTest_Jilted</defName>
+    <defName>MLRTest_Jilted</defName>
     <thoughtClass>Thought_MemorySocial</thoughtClass>
     <durationDays>20</durationDays>
     <stackLimit>300</stackLimit>
@@ -33,23 +33,23 @@
   </ThoughtDef>
 
   <ThoughtDef>
-    <defName>LRTest_SnubbedMood</defName>
+    <defName>MLRTest_SnubbedMood</defName>
     <durationDays>5</durationDays>
     <stackLimit>6</stackLimit>
     <stages>
       <li>
         <label>snubbed by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-2</baseMoodEffect>
       </li>
     </stages>
   </ThoughtDef>
 
-  <!-- One social thought with both a mood effect and an opinion offset, in two stages, which the LRTest_Spurned event
+  <!-- One social thought with both a mood effect and an opinion offset, in two stages, which the MLRTest_Spurned event
        names as both its mood and its opinion thought. It lasts as long for both, so the event's mood side sets its
        duration, and each side's strength scales its own effect in every stage. -->
   <ThoughtDef>
-    <defName>LRTest_Spurned</defName>
+    <defName>MLRTest_Spurned</defName>
     <thoughtClass>Thought_MemorySocial</thoughtClass>
     <durationDays>12</durationDays>
     <stackLimit>3</stackLimit>
@@ -58,24 +58,24 @@
     <stages>
       <li>
         <label>spurned by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-6</baseMoodEffect>
         <baseOpinionOffset>-20</baseOpinionOffset>
       </li>
       <li>
         <label>spurned again by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-8</baseMoodEffect>
         <baseOpinionOffset>-30</baseOpinionOffset>
       </li>
     </stages>
   </ThoughtDef>
 
-  <!-- As LRTest_Spurned, but its stages stack: the game groups a colonist's memories of either stage about the same
+  <!-- As MLRTest_Spurned, but its stages stack: the game groups a colonist's memories of either stage about the same
        person together, so it counts the per-person limit, and the stacked mood effect, across both stages. The
-       LRTest_Stacked event names it as both its mood and its opinion thought. -->
+       MLRTest_Stacked event names it as both its mood and its opinion thought. -->
   <ThoughtDef>
-    <defName>LRTest_Stacked</defName>
+    <defName>MLRTest_Stacked</defName>
     <thoughtClass>Thought_MemorySocial</thoughtClass>
     <durationDays>8</durationDays>
     <stackLimit>4</stackLimit>
@@ -85,13 +85,13 @@
     <stages>
       <li>
         <label>stacked by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-4</baseMoodEffect>
         <baseOpinionOffset>-10</baseOpinionOffset>
       </li>
       <li>
         <label>stacked again by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-10</baseMoodEffect>
         <baseOpinionOffset>-24</baseOpinionOffset>
       </li>
@@ -99,16 +99,16 @@
   </ThoughtDef>
 
   <!-- Takes the place of the game's RejectedMyProposalMood, with the same limit, 5: the game gives it for a rejected
-       proposal, and Less Rebuff's ProposalRejected event sets it (see the patch). -->
+       proposal, and More or Less Rebuff's ProposalRejected event sets it (see the patch). -->
   <ThoughtDef>
-    <defName>LRTest_RejectedMood</defName>
+    <defName>MLRTest_RejectedMood</defName>
     <durationDays>25</durationDays>
     <stackLimit>5</stackLimit>
     <stackedEffectMultiplier>0.5</stackedEffectMultiplier>
     <stages>
       <li>
         <label>my test proposal was rejected by {0}</label>
-        <description>A test thought from Less Rebuff's test add-on.</description>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
         <baseMoodEffect>-18</baseMoodEffect>
       </li>
     </stages>

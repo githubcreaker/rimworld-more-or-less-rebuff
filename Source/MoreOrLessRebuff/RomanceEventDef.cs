@@ -1,10 +1,10 @@
 using Verse;
 
-namespace LessRebuff
+namespace MoreOrLessRebuff
 {
     /// <summary>
     /// A romance event on the settings page: the thoughts a colonist gets from it, whose limits, strengths and durations
-    /// the page sets. Less Rebuff declares its own six in 1.7/Defs/RomanceEventDefs.xml; another mod can declare more, or
+    /// the page sets. More or Less Rebuff declares its own six in 1.7/Defs/RomanceEventDefs.xml; another mod can declare more, or
     /// change or remove these with a patch. See "For mod authors" in the README.
     /// </summary>
     /// <remarks>
@@ -23,8 +23,8 @@ namespace LessRebuff
         private string moodThought;
         private string opinionThought;
 #pragma warning restore CS0649
-        private int defaultMoodLimit = LessRebuffSettings.Vanilla;
-        private int defaultOpinionLimit = LessRebuffSettings.Vanilla;
+        private int defaultMoodLimit = MoreOrLessRebuffSettings.Vanilla;
+        private int defaultOpinionLimit = MoreOrLessRebuffSettings.Vanilla;
 
         /// <summary>
         /// The <c>defName</c> of the mood thought the event gives, whose <see cref="RimWorld.ThoughtDef.stackLimit"/> the page
@@ -40,7 +40,7 @@ namespace LessRebuff
         public string OpinionThought => opinionThought;
 
         /// <summary>
-        /// The mood limit for a player who hasn't changed it: <see cref="LessRebuffSettings.Vanilla"/> (-1, the default)
+        /// The mood limit for a player who hasn't changed it: <see cref="MoreOrLessRebuffSettings.Vanilla"/> (-1, the default)
         /// to follow the game, or 0 and up.
         /// </summary>
         public int DefaultMoodLimit => defaultMoodLimit;

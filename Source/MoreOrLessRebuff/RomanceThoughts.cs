@@ -4,7 +4,7 @@ using System.Linq;
 using RimWorld;
 using Verse;
 
-namespace LessRebuff
+namespace MoreOrLessRebuff
 {
     /// <summary>
     /// One romance event, as the game loaded it: from a <see cref="RomanceEventDef"/>, with the mood and opinion thoughts
@@ -37,7 +37,7 @@ namespace LessRebuff
         public string Description => Def.description;
 
         /// <summary>
-        /// The mood limit for a player who hasn't set it: <see cref="LessRebuffSettings.Vanilla"/> to follow the game, or 0
+        /// The mood limit for a player who hasn't set it: <see cref="MoreOrLessRebuffSettings.Vanilla"/> to follow the game, or 0
         /// and up.
         /// </summary>
         public int DefaultMoodLimit { get; internal set; }
@@ -143,7 +143,7 @@ namespace LessRebuff
         /// <summary>
         /// Whether the event's mood penalty sets its thought's duration. A thought lasts as long for every penalty it gives,
         /// so one that gives two penalties on the page, as one thought with both a mood effect and an opinion offset can,
-        /// has its duration set by the first of them only. <see cref="LessRebuffSettings.MoodDurationInEffect"/> gives the
+        /// has its duration set by the first of them only. <see cref="MoreOrLessRebuffSettings.MoodDurationInEffect"/> gives the
         /// duration in effect.
         /// </summary>
         public bool SetsMoodDuration { get; internal set; }
@@ -229,7 +229,7 @@ namespace LessRebuff
 
         // The settings Apply was given before or while the game loaded its defs, before OnDefsLoaded recorded the game's
         // values, which applies them then.
-        private static LessRebuffSettings deferred;
+        private static MoreOrLessRebuffSettings deferred;
 
         /// <summary>
         /// Makes the events from the game's <see cref="RomanceEventDef"/>s, finds their thoughts and records their limits,
@@ -259,7 +259,7 @@ namespace LessRebuff
             // that it gives: as mood or opinion, of this event or an earlier one.
             Dictionary<ThoughtDef, (RomanceThought, bool)> durations = new Dictionary<ThoughtDef, (RomanceThought, bool)>();
             List<RomanceEventDef> defs = DefDatabase<RomanceEventDef>.AllDefsListForReading;
-            string own = LessRebuffMod.PackageId;
+            string own = MoreOrLessRebuffMod.PackageId;
             static bool Own(RomanceEventDef d, string own) => d.modContentPack != null && d.modContentPack.PackageId == own;
             foreach (RomanceEventDef def in defs.Where(d => Own(d, own)).Concat(defs.Where(d => !Own(d, own))))
             {
@@ -371,12 +371,12 @@ namespace LessRebuff
         /// <summary>An event's default limit, or Vanilla, with a warning, if the def gives one the page doesn't store.</summary>
         private static int DefaultLimit(RomanceEventDef def, int limit, string field)
         {
-            if (limit == LessRebuffSettings.Vanilla || limit >= LessRebuffSettings.Lowest)
+            if (limit == MoreOrLessRebuffSettings.Vanilla || limit >= MoreOrLessRebuffSettings.Lowest)
             {
                 return limit;
             }
             Warn("The romance event " + def.defName + " has a " + field + " of " + limit + ", which isn't -1 (as in the game) or 0 and up, so it follows the game.");
-            return LessRebuffSettings.Vanilla;
+            return MoreOrLessRebuffSettings.Vanilla;
         }
 
         // Logs a warning once per load of the game's defs.
@@ -384,12 +384,12 @@ namespace LessRebuff
         {
             if (warned.Add(text))
             {
-                Log.Warning("[Less Rebuff] " + text);
+                Log.Warning("[More or Less Rebuff] " + text);
             }
         }
 
         /// <summary>
-        /// Called by <see cref="LessRebuffDef"/> each time the game reads it from the XML, early in each load of the defs:
+        /// Called by <see cref="MoreOrLessRebuffDef"/> each time the game reads it from the XML, early in each load of the defs:
         /// settings applied from then on wait until the load is done (see <see cref="Apply"/>). The game is loaded
         /// throughout a hot reload, which gives the thoughts their values from the XML again before it resolves any def, so
         /// waiting for <see cref="QueueOnDefsLoaded"/> would be too late: settings applied in between, as from another
@@ -426,7 +426,7 @@ namespace LessRebuff
                 if (t.MoodDef != null)
                 {
                     t.MoodDef.stackLimit = t.VanillaMoodLimit;
-                    Scale(t, t.MoodDef, LessRebuffSettings.DefaultPercent, false);
+                    Scale(t, t.MoodDef, MoreOrLessRebuffSettings.DefaultPercent, false);
                     if (t.SetsMoodDuration)
                     {
                         t.MoodDef.durationDays = t.VanillaMoodDays;
@@ -435,7 +435,7 @@ namespace LessRebuff
                 if (t.OpinionDef != null)
                 {
                     t.OpinionDef.stackLimitForSameOtherPawn = t.VanillaOpinionLimit;
-                    Scale(t, t.OpinionDef, LessRebuffSettings.DefaultPercent, true);
+                    Scale(t, t.OpinionDef, MoreOrLessRebuffSettings.DefaultPercent, true);
                     if (t.SetsOpinionDuration)
                     {
                         t.OpinionDef.durationDays = t.VanillaOpinionDays;
@@ -445,9 +445,9 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Called by <see cref="LessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
+        /// Called by <see cref="MoreOrLessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
         /// and on a change of language or a hot reload, which give every thought its values from the XML again (see
-        /// <see cref="LessRebuffDef"/>). Has <see cref="OnDefsLoaded"/> run once the load, and what other mods do right
+        /// <see cref="MoreOrLessRebuffDef"/>). Has <see cref="OnDefsLoaded"/> run once the load, and what other mods do right
         /// after it, are done.
         /// </summary>
         internal static void QueueOnDefsLoaded()
@@ -478,11 +478,11 @@ namespace LessRebuff
             }
             applyPending = false;
             defsFound = false;
-            LessRebuffSettings settings = deferred ?? LessRebuffMod.Settings;
+            MoreOrLessRebuffSettings settings = deferred ?? MoreOrLessRebuffMod.Settings;
             deferred = null;
             if (settings == null)
             {
-                Log.Error("[Less Rebuff] The mod's settings weren't loaded, so the game's own limits, strengths and durations are left as they are.");
+                Log.Error("[More or Less Rebuff] The mod's settings weren't loaded, so the game's own limits, strengths and durations are left as they are.");
                 return;
             }
             Apply(settings);
@@ -497,7 +497,7 @@ namespace LessRebuff
         /// is done, so the mod records their values after it, and values given before would be recorded as the game's own.
         /// The last settings given that way are the ones given.
         /// </summary>
-        public static void Apply(LessRebuffSettings settings)
+        public static void Apply(MoreOrLessRebuffSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
             // Pending from when the game reads the mod's def in any load, including a hot reload, during which the game
@@ -558,6 +558,6 @@ namespace LessRebuff
         /// exactly: multiplied by 100 and divided again, some values with three decimals or more come back a little off,
         /// which can make a duration a tick shorter.
         /// </summary>
-        internal static float Scaled(float value, int percent) => percent == LessRebuffSettings.DefaultPercent ? value : value * percent / 100f;
+        internal static float Scaled(float value, int percent) => percent == MoreOrLessRebuffSettings.DefaultPercent ? value : value * percent / 100f;
     }
 }

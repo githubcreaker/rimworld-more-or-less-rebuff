@@ -27,8 +27,8 @@ set -euo pipefail
 run="" scenario="" savedata=""
 for arg in "$@"; do
   case "$arg" in
-    -lrtest=*) scenario=${arg#-lrtest=} ;;
-    -lrtestrun=*) run=${arg#-lrtestrun=} ;;
+    -mlrtest=*) scenario=${arg#-mlrtest=} ;;
+    -mlrtestrun=*) run=${arg#-mlrtestrun=} ;;
     -savedatafolder=*) savedata=${arg#-savedatafolder=} ;;
   esac
 done
@@ -38,7 +38,7 @@ name=${name%-*}
 behavior=$(awk -v name="$name" '$1 == name { print $2 }' "$FAKE_BEHAVIORS")
 behavior=${behavior:-pass}
 
-settings="$savedata/Config/Mod_LRTest_LessRebuff_LessRebuffMod.xml"
+settings="$savedata/Config/Mod_MLRTest_MoreOrLessRebuff_MoreOrLessRebuffMod.xml"
 started_with=none
 if [ -f "$settings" ]; then
   started_with=$(sed -n 's/.*<writtenBy>\(.*\)<\/writtenBy>.*/\1/p' "$settings")
@@ -78,23 +78,23 @@ info() { echo "$(stamp)  INFO [Verse] $*"; }
     *) info "Command line arguments: $*" ;;
   esac
   if [ "$behavior" = stale-log ]; then
-    info "[LRTEST] start scenario=$scenario run=$name-1-1"
+    info "[MLRTEST] start scenario=$scenario run=$name-1-1"
   else
-    info "[LRTEST] start scenario=$scenario run=$run"
+    info "[MLRTEST] start scenario=$scenario run=$run"
   fi
   case "$behavior" in
     fail)
-      echo "$(stamp) WARNING [Verse] [LRTEST] FAIL a check (what went wrong)"
-      info "[LRTEST] RESULT FAIL scenario=$scenario checks=1 failed=1 errors=0"
+      echo "$(stamp) WARNING [Verse] [MLRTEST] FAIL a check (what went wrong)"
+      info "[MLRTEST] RESULT FAIL scenario=$scenario checks=1 failed=1 errors=0"
       ;;
-    zero-checks) info "[LRTEST] RESULT PASS scenario=$scenario checks=0 failed=0 errors=0" ;;
-    no-result) info "[LRTEST] PASS a check" ;;
+    zero-checks) info "[MLRTEST] RESULT PASS scenario=$scenario checks=0 failed=0 errors=0" ;;
+    no-result) info "[MLRTEST] PASS a check" ;;
     *)
-      info "[LRTEST] PASS a check"
+      info "[MLRTEST] PASS a check"
       if [ "$behavior" = error ] || [ "$behavior" = no-marker-error ]; then
         echo "$(stamp) ERROR [Verse] Exception in a test"
       fi
-      info "[LRTEST] RESULT PASS scenario=$scenario checks=1 failed=0 errors=0"
+      info "[MLRTEST] RESULT PASS scenario=$scenario checks=1 failed=0 errors=0"
       ;;
   esac
 } >"$log"

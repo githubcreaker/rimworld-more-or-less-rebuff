@@ -1,7 +1,7 @@
 root = true
 
 # Rider's C# inspections, set as in rimworld-same-room-lovin. Turned off here are the naming rules, which don't fit
-# RimWorld's lowerCamelCase public fields or the LR prefix of the test harness's public types; the rule against public
+# RimWorld's lowerCamelCase public fields or the MLR prefix of the test harness's public types; the rule against public
 # static fields, which RimWorld's [DefOf] classes need; arguments that repeat a default, as RimWorld's saving code
 # states each saved value's default; and suggestions that only change the code's style: var instead of explicit types,
 # new() and default without the type, collection expressions, file-scoped namespaces, newer pattern and switch syntax,
