@@ -192,4 +192,4 @@ dotnet build Tests/InGame/Harness -c Release --no-incremental -p:AnalysisLevel=l
 
 ## Credits
 
-- Original mod by KapTaiN_KaVerN and Dingo: <https://github.com/DingoDjango/Less-Rebuff>
+- Less Rebuff, which inspired this mod, by KapTaiN_KaVerN and Dingo: <https://github.com/DingoDjango/Less-Rebuff>
