@@ -25,8 +25,13 @@ REMOVER_COPY="$MODS/LRTest_Remover"
 BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
+SAVEDATA="$WORK/savedata"
 # The settings file each scenario left, which those that build on it start from.
 SNAPSHOTS="$WORK/settings-left"
+# Mark the save-data folder and the settings files' folder as the tests' own: a run deletes and remakes both, and won't
+# delete either without its mark, as a folder LR_TEST_DIR names could already hold one in use.
+SAVEDATA_MARK="$SAVEDATA/.lrtest-savedata"
+SNAPSHOTS_MARK="$SNAPSHOTS/.lrtest-settings-left"
 # reload, language and german check the settings file that main leaves, so main runs first. The add-on scenarios
 # follow from it too, each from the one before: with the test add-on, without it, with it again, then with it and a
 # change of language. The add-on is loaded before Less Rebuff in those, and the addon-last ones run them again with it
@@ -56,6 +61,11 @@ die() {
   echo "run.sh: $*" >&2
   exit 2
 }
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# Whether a folder the run deletes is the tests' own, or isn't there: the second argument is its mark.
+ours() { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || [ -f "$2" ]; }
 
 # --headless: start the game with no window (-Headless). It draws no UI then, so the settings window checks are skipped.
 window_arg=()
@@ -124,16 +134,23 @@ for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY" "$REMOVER_COPY"; do
 done
 [ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
 [ ! -e "$PARKED" ] || die "$PARKED holds mods moved out of $MODS by a run that didn't finish. Move them back to $MODS, then delete it."
+ours "$SAVEDATA" "$SAVEDATA_MARK" ||
+  die "$SAVEDATA isn't a save-data folder these tests made, which they delete before the run. Move it, or set LR_TEST_DIR to another folder."
+ours "$SNAPSHOTS" "$SNAPSHOTS_MARK" ||
+  die "$SNAPSHOTS isn't a folder of settings files these tests made, which they delete before the run. Move it, or set LR_TEST_DIR to another folder."
 
 # Any other copy of the mod in Mods, such as the one the build's DeployToRimWorld option makes, has the test copy's
-# packageId: the game would load only one of the two and log an error. Those are moved aside for the run.
+# packageId: the game would load only one of the two and log an error. Those are moved aside for the run. Only a mod's
+# own packageId counts, not one it names as a dependency; the game compares them without case.
 # A Workshop copy can stay: the game adds _steam to its packageId, finds the local copy first for -mod=, and loads only
 # the mods -mod= lists.
 to_park=()
 for about in "$MODS"/*/About/About.xml; do
   [ -f "$about" ] || continue
   dir=${about%/About/About.xml}
-  if LC_ALL=C grep -q -i -E '<packageId>[[:space:]]*githubcreaker\.LessRebuffConfigurable[[:space:]]*</packageId>' "$about"; then
+  id=$(xmllint --xpath 'string(/ModMetaData/packageId)' "$about" 2>/dev/null) || continue
+  id=$(lower "$(printf '%s' "$id" | tr -d '[:space:]')")
+  if [ "$id" = githubcreaker.lessrebuffconfigurable ]; then
     to_park+=("${dir##*/}")
   fi
 done
@@ -147,6 +164,8 @@ dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -no
 # backup is whole: until then the game hasn't run, so cleanup leaves the logs alone and drops any part of the backup.
 saved_logs=()
 logs_saved=0
+# The entries of Mods moved aside so far, by name, each listed before it is moved.
+parked=()
 
 # Invoked by the EXIT trap below, which shellcheck doesn't see. Installed before anything it undoes, from the logs'
 # backup on. Releases the locks last.
@@ -154,18 +173,21 @@ logs_saved=0
 cleanup() {
   local status=$? restored=1 parked_back=1 f
   rm -rf "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY" "$REMOVER_COPY"
-  if [ -d "$PARKED" ]; then
-    for f in "$PARKED"/*; do
-      [ -e "$f" ] || continue
-      if [ -e "$MODS/${f##*/}" ] || ! mv "$f" "$MODS/"; then
-        parked_back=0
-      fi
-    done
-    if [ "$parked_back" = 1 ]; then
-      rm -f "$PARKED/.DS_Store"
-      rmdir "$PARKED" || echo "run.sh: $PARKED isn't empty; check it, then delete it" >&2
-    else
-      echo "run.sh: couldn't move every mod back to $MODS; the rest are in $PARKED" >&2
+  # Each entry moved aside goes back as it was moved, a symbolic link too, even one whose target can't be found from
+  # the parking folder, as a relative one can't. One that something in Mods has taken the place of stays parked.
+  for f in ${parked[@]+"${parked[@]}"}; do
+    [ -e "$PARKED/$f" ] || [ -L "$PARKED/$f" ] || continue
+    if [ -e "$MODS/$f" ] || [ -L "$MODS/$f" ] || ! mv "$PARKED/$f" "$MODS/"; then
+      parked_back=0
+    fi
+  done
+  if [ "$parked_back" = 0 ]; then
+    echo "run.sh: couldn't move every mod back to $MODS; the rest are in $PARKED. Move them back, then delete it." >&2
+    status=1
+  elif [ -d "$PARKED" ]; then
+    rm -f "$PARKED/.DS_Store"
+    if ! rmdir "$PARKED" 2>/dev/null; then
+      echo "run.sh: $PARKED isn't empty; check it, then delete it" >&2
       status=1
     fi
   fi
@@ -202,6 +224,7 @@ if [ ${#to_park[@]} -gt 0 ]; then
   mkdir -p "$PARKED"
   for f in "${to_park[@]}"; do
     echo "Moving Mods/$f aside for the run; it goes back afterwards"
+    parked+=("$f")
     mv "$MODS/$f" "$PARKED/"
   done
 fi
@@ -218,10 +241,14 @@ rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Languages/" "$HARNESS_C
 cp "$ROOT/Tests/InGame/Harness/bin/LRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
 
 # A throwaway save-data folder: the game's own settings, mod list and saves aren't touched, and main starts with no
-# settings file for the mod. The game names that file after the mod's folder and its Mod class.
-rm -rf "$WORK/savedata" "$SNAPSHOTS"
+# settings file for the mod. The game names that file after the mod's folder and its Mod class. Checked again here, as
+# the folders may have appeared during the build.
+ours "$SAVEDATA" "$SAVEDATA_MARK" || die "$SAVEDATA isn't a save-data folder these tests made; it was left as it is."
+ours "$SNAPSHOTS" "$SNAPSHOTS_MARK" || die "$SNAPSHOTS isn't a folder of settings files these tests made; it was left as it is."
+rm -rf "$SAVEDATA" "$SNAPSHOTS"
 mkdir -p "$SNAPSHOTS"
-SETTINGS_FILE="$WORK/savedata/Config/Mod_$(basename "$MOD_COPY")_LessRebuffMod.xml"
+touch "$SNAPSHOTS_MARK"
+SETTINGS_FILE="$SAVEDATA/Config/Mod_$(basename "$MOD_COPY")_LessRebuffMod.xml"
 
 # Before each launch: a 1280 x 800 window rather than the game's default of full screen, muted, and still running when
 # it isn't the front window (without it, a game that loses focus stops loading). No log window on the tests' warnings.
@@ -230,8 +257,9 @@ SETTINGS_FILE="$WORK/savedata/Config/Mod_$(basename "$MOD_COPY")_LessRebuffMod.x
 # No learning helper, which covered part of it. Dev mode, with which the game never resets the UI scale, with an error,
 # for a window it finds too small.
 write_prefs() {
-  mkdir -p "$WORK/savedata/Config"
-  cat >"$WORK/savedata/Config/Prefs.xml" <<'EOF'
+  mkdir -p "$SAVEDATA/Config"
+  touch "$SAVEDATA_MARK"
+  cat >"$SAVEDATA/Config/Prefs.xml" <<'EOF'
 <?xml version="1.0" encoding="utf-8"?>
 <PrefsData>
   <volumeMaster>0</volumeMaster>
@@ -300,7 +328,7 @@ for scenario in "${SCENARIOS[@]}"; do
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
   # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
-  "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
+  "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$SAVEDATA" \
     -mod="$mods" -lrtest="$harness_scenario" -lrtestrun="$run_id" ${order_arg[@]+"${order_arg[@]}"} ${shots_arg[@]+"${shots_arg[@]}"} \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?

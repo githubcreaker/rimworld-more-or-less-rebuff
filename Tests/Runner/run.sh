@@ -6,10 +6,13 @@
 # error in a log without the command line, by which the runner tells those apart, a log from another launch, no checks,
 # no RESULT line, no log, a nonzero exit status and a game that doesn't end) and says which scenario a failure builds
 # on; that it launches each scenario as it should, from the settings file the one it builds on left; that it stops,
-# having changed nothing, when another run holds a lock or one that didn't finish left something behind; and that
-# afterwards, also when it is interrupted, it has put back RimWorld's logs and any copy of the mod it moved aside, and
-# removed its own copies and locks. It needs the .NET 10 SDK and RimWorld 1.7, which must not be running, and touches
-# neither the game's own folders nor its logs. It prints PASSED or FAILED for each check and exits 1 if any failed.
+# having changed nothing, when another run holds a lock, one that didn't finish left something behind, or the tests'
+# folder holds a save-data or settings files' folder without the runner's mark; that it moves aside only copies of the
+# mod, by their own packageId, not an add-on that names the mod as a dependency; that afterwards, also when it is
+# interrupted, it has put back RimWorld's logs and any copy of the mod it moved aside, a relative link as the same link,
+# and removed its own copies and locks; and that it fails when a copy can't go back, or the folder it moved them into
+# holds anything else. It needs the .NET 10 SDK and RimWorld 1.7, which must not be running, and touches neither the
+# game's own folders nor its logs. It prints PASSED or FAILED for each check and exits 1 if any failed.
 #   Tests/Runner/run.sh
 set -euo pipefail
 
@@ -64,6 +67,13 @@ none_exist() {
     [ ! -e "$f" ] || return 1
   done
 }
+# shellcheck disable=SC2329
+files_exist() {
+  local f
+  for f in "$@"; do
+    [ -f "$f" ] || return 1
+  done
+}
 
 # A fresh case: a throwaway install whose game is the stand-in, with a Mods folder holding another copy of the mod
 # (which the runner must move aside and back), a log folder with both logs, and a tests' folder. Sets the paths below.
@@ -97,19 +107,26 @@ runner() {
     "$RUNNER" "$@" >"$out" 2>&1 </dev/null || status=$?
 }
 
-# What the runner must have put back or removed once it has ended, however it ended.
-check_put_back() {
-  local case=$1
-  check "$case: the player's logs are back" "$(cat "$logs/Player.log" "$logs/Player-prev.log" 2>&1 | tr '\n' '|')" \
+# What the runner must have put back or removed once it has ended, however it ended: the player's logs, and its locks
+# and the logs' backup; check_put_back adds the mods.
+check_logs_back() {
+  check "$1: the player's logs are back" "$(cat "$logs/Player.log" "$logs/Player-prev.log" 2>&1 | tr '\n' '|')" \
     same "$(cat "$logs/Player.log" "$logs/Player-prev.log" 2>/dev/null)" "the player's log
 the player's previous log"
+}
+check_locks_gone() {
+  local left=("$install/.lrtest-lock" "$logs/.lrtest-lock" "$tests/.lrtest-lock" "$tests/log-backup")
+  check "$1: its locks and log backup are gone" "$(listing "${left[@]}")" none_exist "${left[@]}"
+}
+check_put_back() {
+  local case=$1
+  check_logs_back "$case"
   check "$case: the copy of the mod it moved aside is back" "$(listing "$mods"/*)" \
     test -f "$mods/LessRebuff-Configurable/About/About.xml"
   check "$case: its own copies are gone" "$(listing "$mods"/*)" \
     same "$(listing "$mods"/*)" "LessRebuff-Configurable "
-  local left=("$install/.lrtest-lock" "$logs/.lrtest-lock" "$tests/.lrtest-lock" "$tests/log-backup" "$tests/parked-mods")
-  check "$case: its locks, log backup and parked mods are gone" "$(listing "${left[@]}")" \
-    none_exist "${left[@]}"
+  check_locks_gone "$case"
+  check "$case: its parking folder is gone" "left" none_exist "$tests/parked-mods"
 }
 
 # 1. A whole run, each scenario's log of another kind.
@@ -187,6 +204,8 @@ launch restore remove yes "$base" restore first
 launch save none yes "$base" save first
 launch load save no "$base" load first
 check "logs: one launch for each scenario" "$(wc -l <"$trace" | tr -d ' ') launches" same "$(wc -l <"$trace" | tr -d ' ')" 16
+check "logs: the save-data folder and the settings files' folder have their marks" "$(listing "$tests"/*/.lrtest-*)" \
+  files_exist "$tests/savedata/.lrtest-savedata" "$tests/settings-left/.lrtest-settings-left"
 check_put_back logs
 
 # 2. A log folder with no Player-prev.log: the runner deletes the one the game made.
@@ -198,6 +217,9 @@ check "no previous log: the runner passes" "status $status" same "$status" 0
 check "no previous log: the player's log is back and no Player-prev.log is left" "$(listing "$logs"/*)" \
   same "$(cat "$logs/Player.log"; listing "$logs"/*)" "the player's log
 Player.log "
+# The folders that run left are marked as the tests' own, so the next run deletes them and passes.
+runner --headless
+check "no previous log: a second run in the same tests' folder passes" "status $status" same "$status" 0
 
 # 3. Stops before changing anything: a lock another run holds, one a run that didn't finish left, and the copies and
 # backups such a run leaves.
@@ -243,6 +265,24 @@ setup leftover-parked
 mkdir -p "$tests/parked-mods"
 stops "parked mods left behind" "parked-mods holds mods moved out of"
 
+# A save-data or settings files' folder without the mark the runner gives its own, as a folder that LR_TEST_DIR names
+# could already hold: the runner would delete it.
+setup unmarked-savedata
+mkdir -p "$tests/savedata/Config"
+echo "someone else's file" >"$tests/savedata/Config/Prefs.xml"
+before=$(ls -AR "$tests/savedata"; cat "$tests/savedata/Config/Prefs.xml")
+stops "an unmarked save-data folder" "savedata isn't a save-data folder these tests made"
+check "an unmarked save-data folder: it is as it was" "$(ls -AR "$tests/savedata")" \
+  same "$(ls -AR "$tests/savedata"; cat "$tests/savedata/Config/Prefs.xml")" "$before"
+
+setup unmarked-settings-left
+mkdir -p "$tests/settings-left"
+echo "someone else's file" >"$tests/settings-left/main.xml"
+before=$(ls -AR "$tests/settings-left"; cat "$tests/settings-left/main.xml")
+stops "an unmarked settings files' folder" "settings-left isn't a folder of settings files these tests made"
+check "an unmarked settings files' folder: it is as it was" "$(ls -AR "$tests/settings-left")" \
+  same "$(ls -AR "$tests/settings-left"; cat "$tests/settings-left/main.xml")" "$before"
+
 # 4. Interrupted, as Ctrl-C does, while the game runs: the runner and the game, in a process group of their own, get
 # SIGINT, and the runner still puts everything back.
 echo "== interrupted"
@@ -266,6 +306,79 @@ wait "$pid" || status=$?
 check "interrupted: the game was running" "$(cat "$trace")" has_text "$trace" "main settings=none"
 check "interrupted: the runner exits with 130" "status $status" same "$status" 130
 check_put_back interrupted
+
+# 5. Only a mod's own packageId counts: an add-on that names the mod as a dependency stays in Mods, and a copy whose
+# packageId is in another case, or on a line of its own, goes aside. A copy of the mod that is a relative link goes
+# aside and back as the same link, though in the parking folder its target can't be found.
+echo "== other mods in Mods"
+setup other-mods
+mkdir -p "$mods/LessRebuff-AddOn/About" "$mods/LessRebuff-Wrapped/About" "$install/source/LessRebuff/About"
+cat >"$mods/LessRebuff-AddOn/About/About.xml" <<'EOF'
+<ModMetaData>
+  <packageId>someone.LessRebuffAddOn</packageId>
+  <modDependencies>
+    <li>
+      <packageId>githubcreaker.LessRebuffConfigurable</packageId>
+      <displayName>Less Rebuff (Configurable)</displayName>
+    </li>
+  </modDependencies>
+</ModMetaData>
+EOF
+# Another case, and spaces around it, which the game ignores too.
+printf '<ModMetaData>\n  <packageId>\n    GithubCreaker.LessRebuffConfigurable\n  </packageId>\n</ModMetaData>\n' \
+  >"$mods/LessRebuff-Wrapped/About/About.xml"
+printf '<ModMetaData>\n  <packageId>githubcreaker.lessrebuffconfigurable</packageId>\n</ModMetaData>\n' \
+  >"$install/source/LessRebuff/About/About.xml"
+# Found from Mods, as $install/source/LessRebuff, but not from the parking folder, where it would be in $tests.
+ln -s ../source/LessRebuff "$mods/LessRebuff-Linked"
+runner --headless
+check "other mods: the runner passes" "status $status" same "$status" 0
+check "other mods: the copy of the mod that is a link is moved aside" "not in the output" has_line "$out" \
+  "Moving Mods/LessRebuff-Linked aside for the run; it goes back afterwards"
+check "other mods: so is the one whose packageId is on a line of its own" "not in the output" has_line "$out" \
+  "Moving Mods/LessRebuff-Wrapped aside for the run; it goes back afterwards"
+check "other mods: the add-on that depends on the mod isn't" "$(grep -F 'Moving Mods/' "$out" | tr '\n' '|')" \
+  same "$(grep -c -F 'Moving Mods/LessRebuff-AddOn' "$out")" 0
+check "other mods: the add-on is in Mods as it was" "$(listing "$mods"/*)" \
+  has_text "$mods/LessRebuff-AddOn/About/About.xml" "<packageId>someone.LessRebuffAddOn</packageId>"
+check "other mods: the link is back, to the same target" "$(readlink "$mods/LessRebuff-Linked" 2>&1)" \
+  same "$(readlink "$mods/LessRebuff-Linked")" "../source/LessRebuff"
+check "other mods: so are the other copies of the mod, and nothing else" "$(listing "$mods"/*)" \
+  same "$(listing "$mods"/*)" "LessRebuff-AddOn LessRebuff-Configurable LessRebuff-Linked LessRebuff-Wrapped "
+check_logs_back "other mods"
+check_locks_gone "other mods"
+check "other mods: its parking folder is gone" "left" none_exist "$tests/parked-mods"
+
+# 6. A mod moved aside that can't go back, as a folder of its name is in Mods by then: the run fails, and says where
+# the mod is, which stays there.
+echo "== a mod that can't go back"
+setup blocked
+echo "main block-parked" >"$behaviors"
+runner --headless
+check "blocked: the runner exits with 1" "status $status" same "$status" 1
+check "blocked: it says where the mod is" "$(cat "$out")" has_text "$out" \
+  "couldn't move every mod back to $mods; the rest are in $tests/parked-mods. Move them back, then delete it."
+check "blocked: the mod is still in parked-mods" "$(listing "$tests/parked-mods"/*)" \
+  test -f "$tests/parked-mods/LessRebuff-Configurable/About/About.xml"
+check "blocked: the folder in its place is left alone, and the runner's own copies are gone" \
+  "$(listing "$mods"/* "$mods/LessRebuff-Configurable"/*)" \
+  same "$(listing "$mods"/* "$mods/LessRebuff-Configurable"/*)" "LessRebuff-Configurable "
+check_logs_back blocked
+check_locks_gone blocked
+
+# 7. Every mod went back, but the parking folder holds something else: the run fails, and leaves it.
+echo "== something else in parked-mods"
+setup stray-file
+echo "main add-to-parked" >"$behaviors"
+runner --headless
+check "stray file: the runner exits with 1" "status $status" same "$status" 1
+check "stray file: it says why" "$(cat "$out")" has_text "$out" "$tests/parked-mods isn't empty; check it, then delete it"
+check "stray file: parked-mods is left with only that file" "$(listing "$tests/parked-mods"/*)" \
+  same "$(listing "$tests/parked-mods"/*)" "stray-file "
+check "stray file: the copy of the mod is back, and the runner's own copies are gone" "$(listing "$mods"/*)" \
+  same "$(listing "$mods"/*)" "LessRebuff-Configurable "
+check_logs_back "stray file"
+check_locks_gone "stray file"
 
 echo
 if [ "$failed" = 0 ]; then
