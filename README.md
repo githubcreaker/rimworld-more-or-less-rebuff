@@ -118,7 +118,7 @@ Each of these logs a warning starting with `[More or Less Rebuff]`, once each ti
 - **Events with nothing to set.** An event with no thought left to set is left off the page.
 - **Defaults below -1.** They follow the game.
 
-The players' settings are kept by `defName` also for events that aren't in the game, so when your mod is turned off and on again, its events get their settings back. A thought that gives both of an event's penalties, or penalties of two events, takes its duration from the first on the page, with no warning, and the page shows "shared" for the other. Both its limits apply to it, as the game keeps a memory only while both allow it, so while either is 0 the page shows the other penalty as off too.
+The players' settings are kept by `defName` also for events that aren't in the game, so when your mod is turned off and on again, its events get their settings back. A preset sets only what the page shows. It leaves alone the settings of a thought an event doesn't set or the game doesn't have, and of a duration shown as "shared". A thought that gives both of an event's penalties, or penalties of two events, takes its duration from the first on the page, with no warning, and the page shows "shared" for the other. Both its limits apply to it, as the game keeps a memory only while both allow it, so while either is 0 the page shows the other penalty as off too.
 
 ### Reloading
 

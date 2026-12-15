@@ -112,6 +112,8 @@ namespace MLRTest
         private string addOnShot;
         private bool mainScrolled = true, addOnScrolled, shortScrolled;
         private int sharedTipShown = -1;
+        private bool bareNameTipShown;
+        private string bareNameTip = "not drawn";
         // addon: the Rebuffed event before the last hot reload, which the mod replaces once it has found the thoughts
         // again, and how many hot reloads the harness has started.
         private RomanceThought beforeHotReload;
@@ -220,6 +222,7 @@ namespace MLRTest
                                 OwnLimitChecks();
                                 DurationInEffectChecks();
                                 StrengthTipChecks();
+                                PresetSideChecks();
                                 if (headless)
                                 {
                                     Log.Message(P + "SKIP the settings page checks with the add-on's events: a headless game draws no UI");
@@ -2805,6 +2808,63 @@ namespace MLRTest
             }
         }
 
+        // addon: a preset sets only what the page shows, the penalties whose thoughts the game has and the durations they
+        // set, as CurrentPreset checks only those. Values saved for the others, as from a version of the add-on that had
+        // such a thought, stay for when it is back; with each preset, the page still recognizes it. These are
+        // `MLRTest_Snubbed`'s opinion side, which it has none of, both sides of `MLRTest_Copycat`, which leaves its mood
+        // thought to BrokeUp and names an opinion thought the game doesn't have, and the opinion duration of
+        // `MLRTest_Spurned`, which its mood side sets. Each preset starts from the same values.
+        private void PresetSideChecks()
+        {
+            RomanceThought snubbed = RomanceThoughts.Named("MLRTest_Snubbed"), copycat = RomanceThoughts.Named("MLRTest_Copycat");
+            RomanceThought spurned = RomanceThoughts.Named("MLRTest_Spurned");
+            (string Field, string Key, int Value)[] hidden =
+            {
+                ("opinionLimits", snubbed.key, 3), ("opinionStrengths", snubbed.key, 50), ("opinionDurations", snubbed.key, 150),
+                ("moodLimits", copycat.key, 2), ("moodStrengths", copycat.key, 50), ("moodDurations", copycat.key, 150),
+                ("opinionLimits", copycat.key, 4), ("opinionStrengths", copycat.key, 150), ("opinionDurations", copycat.key, 50),
+                ("opinionDurations", spurned.key, 200)
+            };
+            // Shown on the page, so Vanilla sets them to 100%, and the other presets leave them.
+            (string Field, string Key, int Value)[] shown =
+            {
+                ("moodStrengths", snubbed.key, 50), ("moodDurations", snubbed.key, 150),
+                ("moodDurations", spurned.key, 50), ("opinionStrengths", spurned.key, 150)
+            };
+            static string Value((string Field, string Key, int Value) v) =>
+                Stored(Settings, v.Field).TryGetValue(v.Key, out int value) ? value.ToString(CultureInfo.InvariantCulture) : "none";
+            static string Described((string Field, string Key, int Value) v) => v.Field + " of " + v.Key + " " + Value(v) + " (was " + v.Value + ")";
+            static string Name(MoreOrLessRebuffSettings.Preset? preset) => preset == null ? "Custom" : ("MoreOrLessRebuff_Preset_" + preset).Translate().Resolve();
+            Dictionary<string, int>[] saved = SaveStored();
+            try
+            {
+                foreach (MoreOrLessRebuffSettings.Preset preset in MoreOrLessRebuffSettings.AllPresets)
+                {
+                    foreach ((string field, string key, int value) in hidden.Concat(shown))
+                    {
+                        Stored(Settings, field)[key] = value;
+                    }
+                    Settings.ApplyPreset(preset);
+                    bool vanilla = preset == MoreOrLessRebuffSettings.Preset.Vanilla;
+                    string[] changed = hidden.Where(v => Value(v) != v.Value.ToString(CultureInfo.InvariantCulture)).Select(Described).ToArray();
+                    string[] wrong = shown.Where(v => Value(v) != (vanilla ? "none" : v.Value.ToString(CultureInfo.InvariantCulture))).Select(Described).ToArray();
+                    string snubbedMood = Value(("moodLimits", snubbed.key, 0)), spurnedOpinion = Value(("opinionLimits", spurned.key, 0));
+                    string moodWanted = vanilla ? "-1" : "1", opinionWanted = preset == MoreOrLessRebuffSettings.Preset.LessRebuffOpinion ? "1" : "-1";
+                    MoreOrLessRebuffSettings.Preset? current = Settings.CurrentPreset();
+                    Check(changed.Length == 0 && wrong.Length == 0 && snubbedMood == moodWanted && spurnedOpinion == opinionWanted && current == preset,
+                        "the " + Name(preset) + " preset sets only the values on the page, and leaves those of a thought an event has none of, one the game doesn't have and a duration another value sets",
+                        "changed " + (changed.Length == 0 ? "none" : string.Join(", ", changed)) + "; on the page, " + (wrong.Length == 0 ? "as expected" : string.Join(", ", wrong))
+                            + ", " + snubbed.key + "'s mood limit " + snubbedMood + " (" + moodWanted + "), " + spurned.key + "'s opinion limit " + spurnedOpinion + " (" + opinionWanted
+                            + "); the page shows " + Name(current));
+                }
+            }
+            finally
+            {
+                RestoreStored(saved);
+                RomanceThoughts.Apply(Settings);
+            }
+        }
+
         // addon: a strength's tooltip gives the penalty from the thought's first stage, which is the one the game's own
         // romance thoughts have, so for a thought with more stages, as `MLRTest_Spurned`'s, it says which it is. The game
         // counts opinion in whole numbers, rounding the penalties a colonist has from one thought about the same person
@@ -3376,6 +3436,31 @@ namespace MLRTest
             {
                 DebugViewSettings.drawTooltipEdges = edges;
             }
+
+            // `MLRTest_Copycat` has no description and no thought the game has, so its name has no tooltip of its own. With
+            // the name too long for the page, the tooltip gives the full name, and nothing after it.
+            RomanceThought copycat = RomanceThoughts.Named("MLRTest_Copycat");
+            string label = copycat.Def.label;
+            try
+            {
+                copycat.Def.label = Repeated(label, 120);
+                copycat.Def.ClearCachedData();
+                string name = copycat.Label;
+                int alone = new TipSignal(name).uniqueId, withBlankLines = new TipSignal(name + "\n\n").uniqueId;
+                activeTips.Remove(alone);
+                activeTips.Remove(withBlankLines);
+                DebugViewSettings.drawTooltipEdges = true;
+                SettingsWindow.Draw(SettingsRect, Settings);
+                bareNameTip = "tooltip " + (SettingsWindow.EventTip(copycat).Length == 0 ? "empty" : "\"" + SettingsWindow.EventTip(copycat) + "\"") + ", page fitted "
+                    + SettingsWindow.LastDrawFitted + ", the full name alone " + activeTips.Contains(alone) + ", with blank lines after " + activeTips.Contains(withBlankLines);
+                bareNameTipShown = SettingsWindow.EventTip(copycat).Length == 0 && !SettingsWindow.LastDrawFitted && activeTips.Contains(alone) && !activeTips.Contains(withBlankLines);
+            }
+            finally
+            {
+                copycat.Def.label = label;
+                copycat.Def.ClearCachedData();
+                DebugViewSettings.drawTooltipEdges = edges;
+            }
         }
 
         private void AddOnPageChecks()
@@ -3410,6 +3495,7 @@ namespace MLRTest
                 && addOnButtons[ValueButton(spurned, true, SettingsWindow.Duration, false)] == default && addOnButtons[ValueButton(spurned, true, SettingsWindow.Duration, true)] == default,
                 "the page has [-] and [+] for each value of each thought an event sets, but for a duration another of its values sets, and none for a thought it has none of, leaves to another event, or the game doesn't have");
             Check(sharedTipShown == 1, "a duration that another value sets offers a tooltip that says so");
+            Check(bareNameTipShown, "an event name cut short, with no description and no thought the game has, has the full name alone as its tooltip", bareNameTip);
             float[] moodX = Enumerable.Range(0, count).Where(row => Drawn(shortButtons, row, false, SettingsWindow.Limit)).Select(row => shortButtons[LimitButton(row, false, false)].x).Distinct().ToArray();
             Rect below = shortButtons[LimitButton(snubbed, false, false)];
             Check(shortHeight > 0f && shortHeight <= ShortPageHeight && shortFitted && shortScrolled && moodX.Length == 1 && below.yMin > ShortPageHeight,

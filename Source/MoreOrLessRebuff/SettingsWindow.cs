@@ -764,7 +764,8 @@ namespace MoreOrLessRebuff
             Event.current.type == EventType.Repaint && (Mouse.IsOver(rect) || DebugViewSettings.drawTooltipEdges);
 
         /// <summary>A tooltip: the description, after the full text of its label and a blank line if that was cut short.</summary>
-        private static string WithFullText(string label, bool fits, string description) => fits ? description : label + "\n\n" + description;
+        private static string WithFullText(string label, bool fits, string description) =>
+            fits ? description : description.NullOrEmpty() ? label : label + "\n\n" + description;
 
         /// <summary>
         /// An event's tooltip: its description, a blank line, then its mood and opinion thoughts as the game defines them,
