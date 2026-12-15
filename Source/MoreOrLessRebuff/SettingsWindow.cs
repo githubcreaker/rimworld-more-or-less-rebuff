@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using RimWorld;
@@ -439,7 +440,7 @@ namespace MoreOrLessRebuff
         {
             string first = null;
             bool allName = true, noneName = true, oneLabel = true;
-            foreach (ThoughtStage stage in def.stages ?? new List<ThoughtStage>())
+            foreach (ThoughtStage stage in def.stages ?? Enumerable.Empty<ThoughtStage>())
             {
                 if (stage == null)
                 {

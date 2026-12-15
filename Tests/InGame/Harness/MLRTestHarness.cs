@@ -1532,18 +1532,21 @@ namespace MLRTest
             Check(wrongSet.Length == 0, "setting a strength or duration of 10% to 200% keeps it, between the steps too, and any other value gives 100%, as loading the settings would",
                 wrongSet);
 
-            // The page's [-] and [+]: steps of 10% from 10% to 200%, and from a value between the steps, to the next step.
+            // The page's [-] and [+]: steps of 10% from 10% to 200%, and from a value between the steps, to the next step. A
+            // direction of 0, which the page never gives, as another mod might, leaves the value.
             int[][] steps =
             {
                 new[] { 100, 90, 110 }, new[] { 10, 10, 20 }, new[] { 200, 190, 200 }, new[] { 105, 100, 110 }, new[] { 15, 10, 20 }, new[] { 195, 190, 200 },
                 new[] { 55, 50, 60 }
             };
             string wrongStep = string.Join("; ", steps
-                .Where(x => MoreOrLessRebuffSettings.StepPercent(x[0], -1) != x[1] || MoreOrLessRebuffSettings.StepPercent(x[0], 1) != x[2])
-                .Select(x => x[0] + "%: [-] " + MoreOrLessRebuffSettings.StepPercent(x[0], -1) + ", [+] " + MoreOrLessRebuffSettings.StepPercent(x[0], 1)));
+                .Where(x => MoreOrLessRebuffSettings.StepPercent(x[0], -1) != x[1] || MoreOrLessRebuffSettings.StepPercent(x[0], 1) != x[2]
+                    || MoreOrLessRebuffSettings.StepPercent(x[0], 0) != x[0])
+                .Select(x => x[0] + "%: [-] " + MoreOrLessRebuffSettings.StepPercent(x[0], -1) + ", [+] " + MoreOrLessRebuffSettings.StepPercent(x[0], 1) + ", 0 "
+                    + MoreOrLessRebuffSettings.StepPercent(x[0], 0)));
             HashSet<int> offered = ReachablePercents(MoreOrLessRebuffSettings.DefaultPercent);
             Check(wrongStep.Length == 0 && offered.SetEquals(Enumerable.Range(1, 20).Select(x => 10 * x)),
-                "the strength and duration buttons step by 10%, from 10% to 200%, and from a value between the steps to the next one",
+                "the strength and duration buttons step by 10%, from 10% to 200%, and from a value between the steps to the next one, and a step of 0 leaves the value",
                 wrongStep + "; from 100% they offer " + string.Join(" ", offered.OrderBy(x => x)));
 
             Settings.ApplyPreset(MoreOrLessRebuffSettings.Preset.Vanilla);
@@ -2049,7 +2052,8 @@ namespace MLRTest
 
         private void LimitStepChecks()
         {
-            // { the game's own limit, the event's default (-1: the game's), the limit now, [-] gives, [+] gives }
+            // { the game's own limit, the event's default (-1: the game's), the limit now, [-] gives, [+] gives }. A direction
+            // of 0, which the page never gives, as another mod might, leaves the limit.
             int[][] cases =
             {
                 new[] { 5, -1, 0, 0, 1 }, new[] { 5, -1, 1, 0, 2 }, new[] { 5, -1, 5, 4, 6 }, new[] { 5, -1, 10, 9, 10 },
@@ -2061,10 +2065,11 @@ namespace MLRTest
                 new[] { -1, 12, 12, 11, -1 }, new[] { -1, 12, -1, 12, -1 }
             };
             string wrong = string.Join("; ", cases
-                .Where(x => MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], -1) != x[3] || MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 1) != x[4])
+                .Where(x => MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], -1) != x[3] || MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 1) != x[4]
+                    || MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 0) != x[2])
                 .Select(x => "game " + x[0] + ", default " + x[1] + ", limit " + x[2] + ": [-] " + MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], -1) + ", [+] "
-                    + MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 1)));
-            Check(wrong.Length == 0, "the [-] and [+] buttons give the expected limit in " + cases.Length + " cases", wrong);
+                    + MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 1) + ", 0 " + MoreOrLessRebuffSettings.StepLimit(x[2], x[0], x[1], 0)));
+            Check(wrong.Length == 0, "the [-] and [+] buttons give the expected limit in " + cases.Length + " cases, and a step of 0 leaves it", wrong);
 
             // { the game's own limit, the event's default }
             foreach ((int vanilla, int fallback) in new[] { (5, -1), (12, -1), (0, -1), (-1, -1), (5, 1), (6, 12), (-1, 12) })
