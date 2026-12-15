@@ -214,20 +214,37 @@ namespace MoreOrLessRebuff
         /// the game; every 1 is kept as 1, even where the game's own limit is 1 now, so a later game version or another
         /// mod can't change it. Each limit is kept as the preset sets it, also where it is the event's default, so a later
         /// default doesn't change it. Vanilla also sets every strength and duration to 100%, and the other presets leave
-        /// them as they are. The settings of an event that isn't in the game now are left as they are.
+        /// them as they are. A preset sets only what the page shows, which <see cref="CurrentPreset"/> checks: the
+        /// penalties whose thoughts the game has, and the durations they set. The other values, and those of an event that
+        /// isn't in the game now, are left as they are, for when the thought or event is back.
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
             foreach (RomanceThought t in RomanceThoughts.All)
             {
-                Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1);
-                Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla);
-                if (preset == Preset.Vanilla)
+                if (t.MoodDef != null)
                 {
-                    moodStrengths.Remove(t.key);
-                    opinionStrengths.Remove(t.key);
-                    moodDurations.Remove(t.key);
-                    opinionDurations.Remove(t.key);
+                    Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1);
+                    if (preset == Preset.Vanilla)
+                    {
+                        moodStrengths.Remove(t.key);
+                        if (t.SetsMoodDuration)
+                        {
+                            moodDurations.Remove(t.key);
+                        }
+                    }
+                }
+                if (t.OpinionDef != null)
+                {
+                    Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla);
+                    if (preset == Preset.Vanilla)
+                    {
+                        opinionStrengths.Remove(t.key);
+                        if (t.SetsOpinionDuration)
+                        {
+                            opinionDurations.Remove(t.key);
+                        }
+                    }
                 }
             }
         }
