@@ -17,7 +17,7 @@ This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapT
 
 Options > Mod options > More or Less Rebuff shows each event above, and each event another mod adds (see [For mod authors](#for-mod-authors)), with a row for its mood penalty and one for its opinion penalty. Each row has three settings:
 
-- **Most at once**: how many of the penalty a colonist can have at once, from anyone for mood and about the same person for opinion.
+- **Stack limit**: how many of the penalty a colonist can have at once, from anyone for mood and about the same person for opinion.
 - **Strength**: how strong the penalty is, from 10% to 200% of the game's own, in steps of 10%.
 - **Duration**: how long the penalty lasts, from 10% to 200% of the game's own, in steps of 10%.
 

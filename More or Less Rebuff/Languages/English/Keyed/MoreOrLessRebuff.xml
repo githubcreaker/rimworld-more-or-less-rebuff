@@ -20,7 +20,7 @@
 
   <!-- The table's headers. Each event has a row for its mood penalty and one for its opinion penalty. -->
   <MoreOrLessRebuff_ColumnEvent>Event</MoreOrLessRebuff_ColumnEvent>
-  <MoreOrLessRebuff_ColumnLimit>Most at once</MoreOrLessRebuff_ColumnLimit>
+  <MoreOrLessRebuff_ColumnLimit>Stack limit</MoreOrLessRebuff_ColumnLimit>
   <MoreOrLessRebuff_ColumnLimit_Desc>How many of the penalty a colonist can have at once. A mood limit counts those from anyone, and an opinion limit those about the same person. 0 turns it off. An extra mood penalty counts at full strength if it's about someone else, or less if it's about the same person; each extra opinion penalty counts for less than the one before. A colonist tries on their own to romance someone only while each has an opinion of at least 5 of the other, and with Biotech, you can order an attempt only while the other's opinion of the colonist is above 5. So for the first two events, the opinion penalties are what usually stops repeated attempts on the same person. At 0, they don't.</MoreOrLessRebuff_ColumnLimit_Desc>
   <MoreOrLessRebuff_ColumnStrength>Strength</MoreOrLessRebuff_ColumnStrength>
   <MoreOrLessRebuff_ColumnStrength_Desc>How strong the penalty is, as a percentage of the game's own. A mood penalty changes at once, those colonists already have too. An opinion penalty keeps the strength it had when the colonist got it, so a change applies to new ones.</MoreOrLessRebuff_ColumnStrength_Desc>
