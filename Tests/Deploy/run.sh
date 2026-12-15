@@ -183,10 +183,15 @@ is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
 finish mods-up-from-link
 
 # An output folder given on the command line (dotnet build -o sets OutputPath) sends the new DLL elsewhere, and the
-# deploy would copy the mod folder's, which may be older. Naming the mod folder's own Assemblies folder still deploys.
+# deploy would copy the mod folder's, which may be older. Naming the mod folder's own Assemblies folder, exactly, still
+# deploys.
 elsewhere="not to the mod folder's"
 refused output-path-elsewhere "$elsewhere" -p:RimWorldModsDir=../../../Mods -p:OutputPath=../../../Elsewhere/
 refused out-dir-elsewhere "$elsewhere" -p:RimWorldModsDir=../../../Mods -p:OutDir=../../../Elsewhere/
+# Another assembly name writes a DLL of that name beside the mod's, and the deploy would copy both. An output folder
+# whose name differs only in case is another folder on a case-sensitive drive.
+refused assembly-name "$elsewhere" -p:RimWorldModsDir=../../../Mods -p:AssemblyName=Alternate
+refused output-path-other-case "$elsewhere" -p:RimWorldModsDir=../../../Mods "-p:OutputPath=../../More or Less Rebuff/1.7/assemblies/"
 setup output-path-mod-folder
 deploy -p:RimWorldModsDir="$mods" "-p:OutputPath=../../More or Less Rebuff/1.7/Assemblies/" || problems+=("the deploy failed")
 is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
