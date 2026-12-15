@@ -1,10 +1,12 @@
 [A-Za-z]'s
 [Dd]efs?
 [Pp]reset's
-[Dd]ecompiled
+[Dd]ecompil(e|ed|es|ing)
 DLCs?
 DLLs
 GitHub
+ilspycmd
+Ludeon('s)?
 [Nn]erfs?
 RimWorld
 rumdl('s)?
