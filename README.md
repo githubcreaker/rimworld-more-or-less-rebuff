@@ -1,6 +1,6 @@
 # More or Less Rebuff
 
-A RimWorld 1.7 mod that tones down or turns up the mood and opinion penalties of failed romance, with settings for each penalty.
+A RimWorld mod that tones down or turns up the mood and opinion penalties of failed romance, with settings for each penalty.
 
 By default, each of these mood penalties applies once at most, instead of stacking:
 
