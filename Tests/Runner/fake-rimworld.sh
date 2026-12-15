@@ -20,8 +20,9 @@
 #   add-to-parked    passes, and writes a file of its own into the run's parked-mods folder, which then isn't empty once
 #                    the mods are back
 # It also appends a line to FAKE_TRACE for each launch: the scenario, the settings file it started with ("none" or the
-# scenario that wrote it), and its arguments. Then it writes a settings file naming its scenario, as the game would
-# write the mod's settings, for the scenarios that build on it.
+# scenario that wrote it), the engine's WAYLITH_BACKEND and WAYLITH_FATAL_ERROR_DIALOG ("unset" when it has none), and
+# its arguments. Then it writes a settings file naming its scenario, as the game would write the mod's settings, for the
+# scenarios that build on it.
 set -euo pipefail
 
 run="" scenario="" savedata=""
@@ -43,7 +44,7 @@ started_with=none
 if [ -f "$settings" ]; then
   started_with=$(sed -n 's/.*<writtenBy>\(.*\)<\/writtenBy>.*/\1/p' "$settings")
 fi
-echo "$name settings=$started_with args=$*" >>"$FAKE_TRACE"
+echo "$name settings=$started_with backend=${WAYLITH_BACKEND-unset} dialog=${WAYLITH_FATAL_ERROR_DIALOG-unset} args=$*" >>"$FAKE_TRACE"
 mkdir -p "$savedata/Config"
 printf '<SettingsBlock>\n  <writtenBy>%s</writtenBy>\n</SettingsBlock>\n' "$name" >"$settings"
 

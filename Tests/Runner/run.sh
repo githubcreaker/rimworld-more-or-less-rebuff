@@ -5,14 +5,16 @@
 # reads each kind of log rightly (a pass, a failed check, an error record, an engine error before the game started, an
 # error in a log without the command line, by which the runner tells those apart, a log from another launch, no checks,
 # no RESULT line, no log, a nonzero exit status and a game that doesn't end) and says which scenario a failure builds
-# on; that it launches each scenario as it should, from the settings file the one it builds on left; that it stops,
-# having changed nothing, when another run holds a lock, one that didn't finish left something behind, or the tests'
-# folder holds a save-data or settings files' folder without the runner's mark; that it moves aside only copies of the
-# mod, by their own packageId, not an add-on that names the mod as a dependency; that afterwards, also when it is
-# interrupted, it has put back RimWorld's logs and any copy of the mod it moved aside, a relative link as the same link,
-# and removed its own copies and locks; and that it fails when a copy can't go back, or the folder it moved them into
-# holds anything else. It needs the .NET 10 SDK and RimWorld 1.7, which must not be running, and touches neither the
-# game's own folders nor its logs. It prints PASSED or FAILED for each check and exits 1 if any failed.
+# on; that it launches each scenario as it should, from the settings file the one it builds on left, and draws the game
+# offscreen by default, in a window with --window and not at all with --headless, whatever WAYLITH_BACKEND the caller
+# has; that it stops, having changed nothing, when another run holds a lock, one that didn't finish left something
+# behind, or the tests' folder holds a save-data or settings files' folder without the runner's mark; that it moves
+# aside only copies of the mod, by their own packageId, not an add-on that names the mod as a dependency; that
+# afterwards, also when it is interrupted, it has put back RimWorld's logs and any copy of the mod it moved aside, a
+# relative link as the same link, and removed its own copies and locks; and that it fails when a copy can't go back, or
+# the folder it moved them into holds anything else. It needs the .NET 10 SDK and RimWorld 1.7, which must not be
+# running, and touches neither the game's own folders nor its logs. It prints PASSED or FAILED for each check and exits
+# 1 if any failed.
 #   Tests/Runner/run.sh
 set -euo pipefail
 
@@ -169,12 +171,13 @@ check "logs: the summary lists a failure with its reasons" "not in the output" h
 check "logs: and a pass" "not in the output" has_match "$out" '  main: passed in [0-9]+ s'
 
 # Each launch: whether the game starts a colony (-quicktest), the mods and their order, the harness's scenario, the
-# add-on's order and the screenshots' folder, and the settings file it starts with.
+# add-on's order and the screenshots' folder, and the settings file it starts with. With --headless, the engine gets no
+# WAYLITH_BACKEND, and WAYLITH_FATAL_ERROR_DIALOG=0.
 launch() {
   local name=$1 settings=$2 quicktest=$3 mod_list=$4 scenario=$5 extra=$6 line
   line=$(grep -E "^$name settings=" "$trace" || true)
   local ok=1 detail="$line"
-  case "$line" in "$name settings=$settings args="*) ;; *) ok=0 ;; esac
+  case "$line" in "$name settings=$settings backend=unset dialog=0 args="*) ;; *) ok=0 ;; esac
   case "$line" in *" -quicktest "* | *"args=-quicktest "*) [ "$quicktest" = yes ] || ok=0 ;; *) [ "$quicktest" = no ] || ok=0 ;; esac
   case "$line" in *" -mod=$mod_list "*) ;; *) ok=0 ;; esac
   case "$line" in *" -mlrtest=$scenario "*) ;; *) ok=0 ;; esac
@@ -396,6 +399,30 @@ check "stray file: the copy of the mod is back, and the runner's own copies are 
   same "$(listing "$mods"/*)" "MoreOrLessRebuff "
 check_logs_back "stray file"
 check_locks_gone "stray file"
+
+# 8. How the game is drawn: offscreen by default, through the engine's WAYLITH_BACKEND, in a window with --window, and
+# not at all with --headless (-Headless). WAYLITH_FATAL_ERROR_DIALOG=0 each way. A WAYLITH_BACKEND of the caller's,
+# here one that asks for a window, never reaches the game.
+echo "== display"
+display() {
+  local case=$1 option=$2 backend=$3 headless=$4 wrong
+  setup "display-$case"
+  WAYLITH_BACKEND=macos runner ${option:+"$option"}
+  check "display $case: the runner passes" "status $status" same "$status" 0
+  wrong=$(grep -v -E "^[a-z-]+ settings=[a-z-]+ backend=$backend dialog=0 args=" "$trace" || true)
+  check "display $case: every launch has backend=$backend and dialog=0" "$wrong" same "$wrong" ""
+  wrong=$(grep -c -e " -Headless " "$trace" || true)
+  check "display $case: -Headless in $headless of 16 launches" "$wrong" same "$wrong" "$headless"
+  check "display $case: 16 launches" "$(wc -l <"$trace" | tr -d ' ')" same "$(wc -l <"$trace" | tr -d ' ')" 16
+}
+display default "" offscreen 0
+display window --window unset 0
+display headless --headless unset 16
+setup display-both
+runner --window --headless
+check "display both: --window with --headless stops with 2" "status $status" same "$status" 2
+check "display both: it says why" "$(cat "$out")" has_text "$out" "give only one of --window and --headless"
+check "display both: it launched nothing" "$(cat "$trace")" same "$(cat "$trace")" ""
 
 echo
 if [ "$failed" = 0 ]; then
