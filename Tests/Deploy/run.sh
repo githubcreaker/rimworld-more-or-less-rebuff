@@ -2,7 +2,7 @@
 # Tests the build's DeployToRimWorld option, which mirrors the mod into a folder in RimWorld's Mods folder and deletes
 # anything else in that folder. It checks that a deploy copies exactly the mod's files and leaves the rest of Mods alone,
 # and that it stops, having changed nothing, when the folder isn't the mod's own, is a link or holds one, or reaches
-# the mod folder through a link in a parent folder. Each case runs only the deploy target, on a copy of the project file
+# the mod folder through a link in a parent folder, or when the build writes the DLL elsewhere. Each case runs only the deploy target, on a copy of the project file
 # and the mod folder, into a throwaway Mods folder. So it touches neither this repository nor the game, needs only the
 # .NET 10 SDK, and takes under a minute. It prints PASSED or FAILED for each case, with the
 # build's output for a failure, and exits 1 if any failed.
@@ -181,6 +181,16 @@ copy="$mods/repo"
 deploy -p:RimWorldModsDir="$area/Up" -p:RimWorldModFolderName=repo || problems+=("the deploy failed")
 is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
 finish mods-up-from-link
+
+# An output folder given on the command line (dotnet build -o sets OutputPath) sends the new DLL elsewhere, and the
+# deploy would copy the mod folder's, which may be older. Naming the mod folder's own Assemblies folder still deploys.
+elsewhere="not to the mod folder's"
+refused output-path-elsewhere "$elsewhere" -p:RimWorldModsDir=../../../Mods -p:OutputPath=../../../Elsewhere/
+refused out-dir-elsewhere "$elsewhere" -p:RimWorldModsDir=../../../Mods -p:OutDir=../../../Elsewhere/
+setup output-path-mod-folder
+deploy -p:RimWorldModsDir="$mods" "-p:OutputPath=../../More or Less Rebuff/1.7/Assemblies/" || problems+=("the deploy failed")
+is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
+finish output-path-mod-folder
 
 # Folder names that would put the copy somewhere other than its own folder directly in Mods.
 not_a_name="isn't a single folder name"
