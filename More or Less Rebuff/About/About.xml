@@ -16,7 +16,7 @@
 		     and its Vanilla preset can't bring back the game's stacking. -->
 		<li>Dingo.LessRebuff</li>
 	</incompatibleWith>
-	<description>Tones down the mood effects of failed romance, with settings for each penalty.
+	<description>Tones down or turns up the mood and opinion penalties of failed romance, with settings for each penalty.
 
 By default, each of these mood penalties applies once at most, instead of stacking:
 - Failed to romance someone.

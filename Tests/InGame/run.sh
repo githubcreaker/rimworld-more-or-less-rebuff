@@ -64,8 +64,11 @@ die() {
 
 lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
+# Whether nothing is at a path, not even a symbolic link that points nowhere, which -e alone misses.
+absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
+
 # Whether a folder the run deletes is the tests' own, or isn't there: the second argument is its mark.
-ours() { { [ ! -e "$1" ] && [ ! -L "$1" ]; } || [ -f "$2" ]; }
+ours() { absent "$1" || [ -f "$2" ]; }
 
 # --headless: start the game with no window (-Headless). It draws no UI then, so the settings window checks are skipped.
 window_arg=()
@@ -130,10 +133,10 @@ case "$pgrep_status" in
   *) die "couldn't check whether RimWorld is running (pgrep exited with $pgrep_status)." ;;
 esac
 for f in "$MOD_COPY" "$HARNESS_COPY" "$ADDON_COPY" "$REMOVER_COPY"; do
-  [ ! -e "$f" ] || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
+  absent "$f" || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
 done
-[ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
-[ ! -e "$PARKED" ] || die "$PARKED holds mods moved out of $MODS by a run that didn't finish. Move them back to $MODS, then delete it."
+absent "$BACKUP" || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
+absent "$PARKED" || die "$PARKED holds mods moved out of $MODS by a run that didn't finish. Move them back to $MODS, then delete it."
 ours "$SAVEDATA" "$SAVEDATA_MARK" ||
   die "$SAVEDATA isn't a save-data folder these tests made, which they delete before the run. Move it, or set MLR_TEST_DIR to another folder."
 ours "$SNAPSHOTS" "$SNAPSHOTS_MARK" ||

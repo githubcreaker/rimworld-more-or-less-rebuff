@@ -1461,6 +1461,27 @@ namespace MLRTest
                     "a duration applies at once to the penalties colonists already have, mood and opinion: at 50% they are past it, at 150% they last longer",
                     "kept before " + keptBefore + "; at 50%: " + moodHalf + " and " + opinionHalf + " ticks, past them " + goneAtHalf + "; at 150%: " + moodMemory.DurationTicks
                         + " and " + opinionMemory.DurationTicks + ", past them " + moodMemory.ShouldDiscard + "/" + opinionMemory.ShouldDiscard);
+
+                // An opinion penalty fades over the end of its duration, from its age and the duration in effect, so a new
+                // duration also changes how much one a colonist has counts. In the game, BrokeUp's fades from 70% of its 60
+                // days, so 51 days old it counts half, at 90% (54 days) 5/27, and at 150% (90 days) in full again, which
+                // the checks after this one expect.
+                if (Check(opinionMemory is Thought_MemorySocial, "BrokeUp's opinion penalty is a social memory"))
+                {
+                    Thought_MemorySocial social = (Thought_MemorySocial)opinionMemory;
+                    social.age = 51 * GenDate.TicksPerDay;
+                    float CountsAt(int percent)
+                    {
+                        Settings.SetOpinionDuration(brokeUp, percent);
+                        RomanceThoughts.Apply(Settings);
+                        return social.OpinionOffset() / social.opinionOffset;
+                    }
+                    float atGame = CountsAt(100), atShorter = CountsAt(90), atLonger = CountsAt(150);
+                    Check(Mathf.Approximately(brokeUpOpinion.lerpOpinionToZeroAfterDurationPct, 0.7f) && Mathf.Abs(atGame - 0.5f) < 0.001f
+                        && Mathf.Abs(atShorter - 5f / 27f) < 0.001f && Mathf.Abs(atLonger - 1f) < 0.001f,
+                        "an opinion penalty colonists have fades by the duration in effect, so 51 days old it counts half at 100%, less at 90% and in full at 150%",
+                        "at 100% " + atGame + ", at 90% " + atShorter + ", at 150% " + atLonger);
+                }
             }
             CheckValues("those, and mood and opinion durations of 150% for BrokeUp",
                 Percents((Rebuffed, MoodStrengthPart, 50), (Rebuffed, OpinionStrengthPart, 50), (BrokeUp, MoodDurationPart, 150), (BrokeUp, OpinionDurationPart, 150)));

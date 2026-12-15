@@ -265,6 +265,23 @@ setup leftover-parked
 mkdir -p "$tests/parked-mods"
 stops "parked mods left behind" "parked-mods holds mods moved out of"
 
+# The same with a symbolic link that points nowhere at each of those paths, which a check with -e alone misses, and
+# which the cleanup would then delete.
+setup dangling-copy
+ln -s Nowhere "$mods/MLRTest_MoreOrLessRebuff"
+stops "a link to nowhere at a copy's path" "MLRTest_MoreOrLessRebuff is left from a run that didn't finish"
+check "a link to nowhere at a copy's path: it stays" "gone" test -L "$mods/MLRTest_MoreOrLessRebuff"
+
+setup dangling-backup
+ln -s Nowhere "$tests/log-backup"
+stops "a link to nowhere at the log backup's path" "log-backup holds RimWorld's logs from a run that didn't finish"
+check "a link to nowhere at the log backup's path: it stays" "gone" test -L "$tests/log-backup"
+
+setup dangling-parked
+ln -s Nowhere "$tests/parked-mods"
+stops "a link to nowhere at the parking folder's path" "parked-mods holds mods moved out of"
+check "a link to nowhere at the parking folder's path: it stays" "gone" test -L "$tests/parked-mods"
+
 # A save-data or settings files' folder without the mark the runner gives its own, as a folder that MLR_TEST_DIR names
 # could already hold: the runner would delete it.
 setup unmarked-savedata
