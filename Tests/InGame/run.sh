@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs More or Less Rebuff's in-game tests: builds the mod and the test harness, installs them and the test add-on in RimWorld's
 # Mods folder, starts RimWorld once per scenario and reports each check. macOS only. See Tests/InGame/README.md.
-#   Tests/InGame/run.sh [--headless]
+#   Tests/InGame/run.sh [--window | --headless]
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -70,14 +70,30 @@ absent() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
 # Whether a folder the run deletes is the tests' own, or isn't there: the second argument is its mark.
 ours() { absent "$1" || [ -f "$2" ]; }
 
-# --headless: start the game with no window (-Headless). It draws no UI then, so the settings window checks are skipped.
-window_arg=()
+# How the game shows itself. By default it draws offscreen, through the engine's own offscreen window system, which
+# WAYLITH_BACKEND picks. It runs and draws as it would in a window, so every check runs and the screenshots are taken,
+# but with no window on the screen it never comes to the front or takes the keyboard or mouse from someone at the Mac.
+# --window shows it in a window instead, which comes to the front at each launch. --headless starts it with no window
+# and no drawing (-Headless): it draws no UI then, so the settings window checks are skipped.
+display=offscreen
 for arg in "$@"; do
   case "$arg" in
-    --headless) window_arg=(-Headless) ;;
-    *) die "unknown option $arg (usage: Tests/InGame/run.sh [--headless])" ;;
+    --window | --headless)
+      [ "$display" = offscreen ] || [ "$display" = "${arg#--}" ] || die "give only one of --window and --headless"
+      display=${arg#--}
+      ;;
+    *) die "unknown option $arg (usage: Tests/InGame/run.sh [--window | --headless])" ;;
   esac
 done
+# The game's environment. -u: a WAYLITH_BACKEND of the caller's would override the window system that --window and
+# --headless ask for. WAYLITH_FATAL_ERROR_DIALOG=0: an engine error that ends the game prints its message instead of
+# waiting in a dialog, which would also come to the front, until someone closes it.
+game_env=(-u WAYLITH_BACKEND WAYLITH_FATAL_ERROR_DIALOG=0)
+window_arg=()
+case "$display" in
+  offscreen) game_env+=(WAYLITH_BACKEND=offscreen) ;;
+  headless) window_arg=(-Headless) ;;
+esac
 
 # The game ignores an argument such as -savedatafolder=<folder> when the folder's path has a "=" in it, and would then
 # use the player's own save data, settings included.
@@ -253,8 +269,9 @@ mkdir -p "$SNAPSHOTS"
 touch "$SNAPSHOTS_MARK"
 SETTINGS_FILE="$SAVEDATA/Config/Mod_$(basename "$MOD_COPY")_MoreOrLessRebuffMod.xml"
 
-# Before each launch: a 1280 x 800 window rather than the game's default of full screen, muted, and still running when
-# it isn't the front window (without it, a game that loses focus stops loading). No log window on the tests' warnings.
+# Before each launch: a 1280 x 800 window rather than the game's default of full screen (offscreen, the size the game
+# draws at), muted, and still running when it isn't the front window (without it, a game that loses focus stops
+# loading). No log window on the tests' warnings.
 # A UI scale of 1 that ignores the display's own scaling, so the UI is 1280 x 800 on any display and the settings window
 # (900 x 700) fits it whole; by default a Retina display scaled the UI by 1.5, which cut the window off on every side.
 # No learning helper, which covered part of it. Dev mode, with which the game never resets the UI scale, with an error,
@@ -330,8 +347,9 @@ for scenario in "${SCENARIOS[@]}"; do
   esac
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
-  # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
-  "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$SAVEDATA" \
+  # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended. env
+  # replaces itself with timeout, so that still holds.
+  env "${game_env[@]}" "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$SAVEDATA" \
     -mod="$mods" -mlrtest="$harness_scenario" -mlrtestrun="$run_id" ${order_arg[@]+"${order_arg[@]}"} ${shots_arg[@]+"${shots_arg[@]}"} \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
@@ -406,8 +424,8 @@ printf '%s\n' ${summary[@]+"${summary[@]}"}
 
 echo
 echo "Logs: $RESULTS"
-# With a window, main saves two for a person to look at: as it is, and with texts too long for their space. addon saves
-# a third, with the add-on's events, and german a fourth.
+# Unless the game is headless, main saves two for a person to look at: as it is, and with texts too long for their
+# space. addon saves a third, with the add-on's events, and german a fourth.
 if [ -f "$RESULTS/settings-window.png" ]; then
   echo "Screenshots of the settings window: $RESULTS/settings-window.png"
   echo "  and with texts too long for their space: $RESULTS/settings-window-long-texts.png"
