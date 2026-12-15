@@ -196,12 +196,17 @@ namespace MoreOrLessRebuff
         private static bool IsStoredPercent(int percent) => percent != DefaultPercent && percent >= LowestPercent && percent <= HighestPercent;
 
         /// <summary>
-        /// The strength or duration one step down (<paramref name="direction"/> below 0) or up from <paramref name="percent"/>
-        /// on the settings page: to the next multiple of <see cref="PercentStep"/> that way, from <see cref="LowestPercent"/>
-        /// to <see cref="HighestPercent"/>; or <paramref name="percent"/> itself if there is no step that way.
+        /// The strength or duration one step down (<paramref name="direction"/> below 0) or up (above 0) from
+        /// <paramref name="percent"/> on the settings page: to the next multiple of <see cref="PercentStep"/> that way, from
+        /// <see cref="LowestPercent"/> to <see cref="HighestPercent"/>; or <paramref name="percent"/> itself if there is no
+        /// step that way, or <paramref name="direction"/> is 0.
         /// </summary>
         public static int StepPercent(int percent, int direction)
         {
+            if (direction == 0)
+            {
+                return percent;
+            }
             if (direction < 0)
             {
                 return percent > LowestPercent ? Math.Clamp((percent - 1) / PercentStep * PercentStep, LowestPercent, HighestPercent) : percent;
@@ -250,10 +255,10 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// The limit one step down (<paramref name="direction"/> below 0) or up from <paramref name="limit"/> on the
-        /// settings page, for an event whose game's own limit is <paramref name="vanilla"/> and whose default is
+        /// The limit one step down (<paramref name="direction"/> below 0) or up (above 0) from <paramref name="limit"/> on
+        /// the settings page, for an event whose game's own limit is <paramref name="vanilla"/> and whose default is
         /// <paramref name="defaultLimit"/> (<see cref="Vanilla"/> if it follows the game), or <paramref name="limit"/>
-        /// itself if there is no step that way.
+        /// itself if there is no step that way, or <paramref name="direction"/> is 0.
         /// </summary>
         /// <remarks>
         /// The page offers <see cref="Lowest"/> (0, with which the game drops the thought as soon as a colonist gains it)
@@ -264,6 +269,10 @@ namespace MoreOrLessRebuff
         /// </remarks>
         public static int StepLimit(int limit, int vanilla, int defaultLimit, int direction)
         {
+            if (direction == 0)
+            {
+                return limit;
+            }
             int highest = Math.Max(Highest, Math.Max(vanilla, defaultLimit));
             if (direction < 0)
             {
