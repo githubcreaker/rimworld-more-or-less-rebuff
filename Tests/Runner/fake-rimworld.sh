@@ -15,6 +15,10 @@
 #   no-log           no Player.log at all
 #   exit-status      exits with status 3
 #   hang             doesn't end, until run.sh's timeout stops it
+#   block-parked     passes, and makes a folder in Mods with the name of each mod the run moved aside, as installing it
+#                    again during the run would, so none of them can go back
+#   add-to-parked    passes, and writes a file of its own into the run's parked-mods folder, which then isn't empty once
+#                    the mods are back
 # It also appends a line to FAKE_TRACE for each launch: the scenario, the settings file it started with ("none" or the
 # scenario that wrote it), and its arguments. Then it writes a settings file naming its scenario, as the game would
 # write the mod's settings, for the scenarios that build on it.
@@ -42,6 +46,20 @@ fi
 echo "$name settings=$started_with args=$*" >>"$FAKE_TRACE"
 mkdir -p "$savedata/Config"
 printf '<SettingsBlock>\n  <writtenBy>%s</writtenBy>\n</SettingsBlock>\n' "$name" >"$settings"
+
+# The install's Mods folder, beside RimWorld.app, and the folder where the run moves mods aside, beside the save data.
+mods_dir="$(dirname "$0")/../../../Mods"
+parked="$(dirname "$savedata")/parked-mods"
+case "$behavior" in
+  block-parked)
+    for f in "$parked"/*; do
+      if [ -e "$f" ] || [ -L "$f" ]; then
+        mkdir -p "$mods_dir/${f##*/}"
+      fi
+    done
+    ;;
+  add-to-parked) echo "not a mod" >"$parked/stray-file" ;;
+esac
 
 log="$FAKE_LOG_DIR/Player.log"
 if [ -f "$log" ]; then
