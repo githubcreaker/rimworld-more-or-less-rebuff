@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The in-game test harness: a small mod (packageId lrtest.harness) that does nothing unless RimWorld is started with
-    -lrtest=<scenario>. Tests/InGame/run.sh builds it and installs it; see Tests/InGame/README.md. It is never shipped.
+    The in-game test harness: a small mod (packageId mlrtest.harness) that does nothing unless RimWorld is started with
+    -mlrtest=<scenario>. Tests/InGame/run.sh builds it and installs it; see Tests/InGame/README.md. It is never shipped.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <AssemblyName>LRTestHarness</AssemblyName>
-    <RootNamespace>LRTest</RootNamespace>
+    <AssemblyName>MLRTestHarness</AssemblyName>
+    <RootNamespace>MLRTest</RootNamespace>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -46,7 +46,7 @@
     goes into the harness's output, where the game would load it a second time.
   -->
   <ItemGroup>
-    <ProjectReference Include="../../../Source/LessRebuff/LessRebuff.csproj">
+    <ProjectReference Include="../../../Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj">
       <Private>false</Private>
     </ProjectReference>
   </ItemGroup>

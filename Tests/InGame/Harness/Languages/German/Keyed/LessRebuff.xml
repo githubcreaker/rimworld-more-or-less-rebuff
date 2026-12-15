@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- For -lrtest=german: a German translation of two of Less Rebuff's texts, as a translation mod would give, since the
-     mod ships none. The scenario checks that the page shows them, and the English texts, as the game falls back to
-     them, for the rest. Only a game in German loads this folder. -->
-<LanguageData>
-  <LessRebuff_NoLimit>keine Grenze (Test)</LessRebuff_NoLimit>
-  <LessRebuff_Off>aus (Test)</LessRebuff_Off>
-</LanguageData>

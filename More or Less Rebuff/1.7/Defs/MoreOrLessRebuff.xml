@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Holds nothing. The game calls it each time it loads its defs, at startup, after a change of language and on dev
+       mode's hot reload, which is when More or Less Rebuff gives the romance thoughts their limits, strengths and durations
+       (see MoreOrLessRebuffDef in Source/MoreOrLessRebuff/MoreOrLessRebuffMod.cs). -->
+  <MoreOrLessRebuff.MoreOrLessRebuffDef>
+    <defName>MoreOrLessRebuff</defName>
+  </MoreOrLessRebuff.MoreOrLessRebuffDef>
+</Defs>

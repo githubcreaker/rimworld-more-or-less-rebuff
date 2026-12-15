@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
-  <name>Less Rebuff test harness</name>
+  <name>More or Less Rebuff test harness</name>
   <author>githubcreaker</author>
-  <packageId>lrtest.harness</packageId>
+  <packageId>mlrtest.harness</packageId>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
   <!-- The game drops a dependency that has neither a downloadUrl nor a steamWorkshopUrl, with a warning. -->
   <modDependencies>
     <li>
-      <packageId>githubcreaker.LessRebuffConfigurable</packageId>
-      <displayName>Less Rebuff (Configurable)</displayName>
-      <downloadUrl>https://github.com/githubcreaker/Less-Rebuff</downloadUrl>
+      <packageId>githubcreaker.MoreOrLessRebuff</packageId>
+      <displayName>More or Less Rebuff</displayName>
+      <downloadUrl>https://github.com/githubcreaker/rimworld-more-or-less-rebuff</downloadUrl>
     </li>
   </modDependencies>
   <loadAfter>
-    <li>githubcreaker.LessRebuffConfigurable</li>
+    <li>githubcreaker.MoreOrLessRebuff</li>
   </loadAfter>
-  <description>In-game tests for Less Rebuff (Tests/InGame in its repository). Does nothing unless RimWorld is started with -lrtest=&lt;scenario&gt;.</description>
+  <description>In-game tests for More or Less Rebuff (Tests/InGame in its repository). Does nothing unless RimWorld is started with -mlrtest=&lt;scenario&gt;.</description>
 </ModMetaData>

@@ -20,7 +20,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RUNNER="$ROOT/Tests/InGame/run.sh"
 REAL_RIMWORLD=${RIMWORLD_DIR:-"$HOME/Library/Application Support/Steam/steamapps/common/RimWorld"}
 REAL_MANAGED="$REAL_RIMWORLD/RimWorld.app/Contents/MacOS"
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/lessrebuff-runner-tests.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/moreorlessrebuff-runner-tests.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$REAL_MANAGED/Assembly-CSharp.dll" ] || { echo "RimWorld 1.7 wasn't found at $REAL_RIMWORLD; set RIMWORLD_DIR." >&2; exit 2; }
@@ -87,11 +87,11 @@ setup() {
   trace="$area/trace"
   out="$area/out"
   local managed="$install/RimWorld.app/Contents/MacOS"
-  mkdir -p "$managed" "$mods/LessRebuff-Configurable/About" "$logs" "$tests"
+  mkdir -p "$managed" "$mods/MoreOrLessRebuff/About" "$logs" "$tests"
   ln -s "$REAL_MANAGED"/*.dll "$managed/"
   cp "$ROOT/Tests/Runner/fake-rimworld.sh" "$managed/RimWorld"
-  printf '<ModMetaData>\n  <packageId>githubcreaker.LessRebuffConfigurable</packageId>\n</ModMetaData>\n' \
-    >"$mods/LessRebuff-Configurable/About/About.xml"
+  printf '<ModMetaData>\n  <packageId>githubcreaker.MoreOrLessRebuff</packageId>\n</ModMetaData>\n' \
+    >"$mods/MoreOrLessRebuff/About/About.xml"
   echo "the player's log" >"$logs/Player.log"
   echo "the player's previous log" >"$logs/Player-prev.log"
   : >"$behaviors"
@@ -102,7 +102,7 @@ setup() {
 # exit status to $status.
 runner() {
   status=0
-  RIMWORLD_DIR="$install" LOG_DIR="$logs" LR_TEST_DIR="$tests" LR_TEST_TIMEOUT=3 \
+  RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT=3 \
     FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
     "$RUNNER" "$@" >"$out" 2>&1 </dev/null || status=$?
 }
@@ -115,16 +115,16 @@ check_logs_back() {
 the player's previous log"
 }
 check_locks_gone() {
-  local left=("$install/.lrtest-lock" "$logs/.lrtest-lock" "$tests/.lrtest-lock" "$tests/log-backup")
+  local left=("$install/.mlrtest-lock" "$logs/.mlrtest-lock" "$tests/.mlrtest-lock" "$tests/log-backup")
   check "$1: its locks and log backup are gone" "$(listing "${left[@]}")" none_exist "${left[@]}"
 }
 check_put_back() {
   local case=$1
   check_logs_back "$case"
   check "$case: the copy of the mod it moved aside is back" "$(listing "$mods"/*)" \
-    test -f "$mods/LessRebuff-Configurable/About/About.xml"
+    test -f "$mods/MoreOrLessRebuff/About/About.xml"
   check "$case: its own copies are gone" "$(listing "$mods"/*)" \
-    same "$(listing "$mods"/*)" "LessRebuff-Configurable "
+    same "$(listing "$mods"/*)" "MoreOrLessRebuff "
   check_locks_gone "$case"
   check "$case: its parking folder is gone" "left" none_exist "$tests/parked-mods"
 }
@@ -163,7 +163,7 @@ expect "no log fails it" "FAILED addon-last-off: the log isn't from this launch;
 expect "an error in a log without the command line fails it" "FAILED remove: 1 error record(s) in the log"
 expect "a log without the command line and with no error passes" "PASSED restore: scenario=restore checks=1 failed=0 errors=0"
 expect "a scenario after a failed one passes on its own" "PASSED addon-last-on: scenario=addon-on checks=1 failed=0 errors=0"
-expect "another copy of the mod is moved aside" "Moving Mods/LessRebuff-Configurable aside for the run; it goes back afterwards"
+expect "another copy of the mod is moved aside" "Moving Mods/MoreOrLessRebuff aside for the run; it goes back afterwards"
 check "logs: the summary lists a failure with its reasons" "not in the output" has_match "$out" \
   '  addon-off: FAILED in [0-9]+ s \(the game exited with status 3; it builds on addon, which failed\)'
 check "logs: and a pass" "not in the output" has_match "$out" '  main: passed in [0-9]+ s'
@@ -177,35 +177,35 @@ launch() {
   case "$line" in "$name settings=$settings args="*) ;; *) ok=0 ;; esac
   case "$line" in *" -quicktest "* | *"args=-quicktest "*) [ "$quicktest" = yes ] || ok=0 ;; *) [ "$quicktest" = no ] || ok=0 ;; esac
   case "$line" in *" -mod=$mod_list "*) ;; *) ok=0 ;; esac
-  case "$line" in *" -lrtest=$scenario "*) ;; *) ok=0 ;; esac
+  case "$line" in *" -mlrtest=$scenario "*) ;; *) ok=0 ;; esac
   case "$extra" in
-    last) case "$line" in *" -lrtestaddon=last"*) ;; *) ok=0 ;; esac
-      case "$line" in *"-lrtestshots="*) ok=0 ;; esac ;;
-    *) case "$line" in *"-lrtestaddon="*) ok=0 ;; esac
-      case "$line" in *"-lrtestshots="*) ;; *) ok=0 ;; esac ;;
+    last) case "$line" in *" -mlrtestaddon=last"*) ;; *) ok=0 ;; esac
+      case "$line" in *"-mlrtestshots="*) ok=0 ;; esac ;;
+    *) case "$line" in *"-mlrtestaddon="*) ok=0 ;; esac
+      case "$line" in *"-mlrtestshots="*) ;; *) ok=0 ;; esac ;;
   esac
   check "launch of $name: settings from $settings, -quicktest $quicktest, mods $mod_list" "$detail" same "$ok" 1
 }
-base="githubcreaker.LessRebuffConfigurable,lrtest.harness"
+base="githubcreaker.MoreOrLessRebuff,mlrtest.harness"
 launch main none yes "$base" main first
 launch reload main yes "$base" reload first
 launch language main no "$base" language first
 launch german main no "$base" german first
-launch addon main yes "lrtest.addon,$base" addon first
+launch addon main yes "mlrtest.addon,$base" addon first
 launch addon-off addon yes "$base" addon-off first
-launch addon-on addon-off yes "lrtest.addon,$base" addon-on first
-launch addon-language addon-on no "lrtest.addon,$base" addon-language first
-launch addon-last main yes "$base,lrtest.addon" addon last
+launch addon-on addon-off yes "mlrtest.addon,$base" addon-on first
+launch addon-language addon-on no "mlrtest.addon,$base" addon-language first
+launch addon-last main yes "$base,mlrtest.addon" addon last
 launch addon-last-off addon-last yes "$base" addon-off last
-launch addon-last-on addon-last-off yes "$base,lrtest.addon" addon-on last
-launch addon-last-language addon-last-on no "$base,lrtest.addon" addon-language last
-launch remove main yes "$base,lrtest.remover" remove first
+launch addon-last-on addon-last-off yes "$base,mlrtest.addon" addon-on last
+launch addon-last-language addon-last-on no "$base,mlrtest.addon" addon-language last
+launch remove main yes "$base,mlrtest.remover" remove first
 launch restore remove yes "$base" restore first
 launch save none yes "$base" save first
 launch load save no "$base" load first
 check "logs: one launch for each scenario" "$(wc -l <"$trace" | tr -d ' ') launches" same "$(wc -l <"$trace" | tr -d ' ')" 16
-check "logs: the save-data folder and the settings files' folder have their marks" "$(listing "$tests"/*/.lrtest-*)" \
-  files_exist "$tests/savedata/.lrtest-savedata" "$tests/settings-left/.lrtest-settings-left"
+check "logs: the save-data folder and the settings files' folder have their marks" "$(listing "$tests"/*/.mlrtest-*)" \
+  files_exist "$tests/savedata/.mlrtest-savedata" "$tests/settings-left/.mlrtest-settings-left"
 check_put_back logs
 
 # 2. A log folder with no Player-prev.log: the runner deletes the one the game made.
@@ -236,26 +236,26 @@ stops() {
 echo "== locks and leftovers"
 # The second of the runner's three locks, so it has taken the first.
 setup live-lock
-mkdir "$logs/.lrtest-lock"
-echo "$$" >"$logs/.lrtest-lock/pid"
+mkdir "$logs/.mlrtest-lock"
+echo "$$" >"$logs/.mlrtest-lock/pid"
 stops "another run's lock" "another run of the tests (process $$) is using this install"
-check "another run's lock: it stays" "gone" test -f "$logs/.lrtest-lock/pid"
-check "another run's lock: the runner's own lock is released" "left" none_exist "$install/.lrtest-lock" "$tests/.lrtest-lock"
+check "another run's lock: it stays" "gone" test -f "$logs/.mlrtest-lock/pid"
+check "another run's lock: the runner's own lock is released" "left" none_exist "$install/.mlrtest-lock" "$tests/.mlrtest-lock"
 
 setup stale-lock
 sh -c 'exit 0' &
 dead=$!
 wait "$dead"
-mkdir "$tests/.lrtest-lock"
-echo "$dead" >"$tests/.lrtest-lock/pid"
+mkdir "$tests/.mlrtest-lock"
+echo "$dead" >"$tests/.mlrtest-lock/pid"
 stops "a lock left behind" "a run that didn't finish left it (process $dead, no longer running)"
-check "a lock left behind: the runner's own locks are released" "left" none_exist "$install/.lrtest-lock" "$logs/.lrtest-lock"
+check "a lock left behind: the runner's own locks are released" "left" none_exist "$install/.mlrtest-lock" "$logs/.mlrtest-lock"
 
 setup leftover-copy
-mkdir -p "$mods/LRTest_Harness"
-stops "a copy left behind" "LRTest_Harness is left from a run that didn't finish"
-check "a copy left behind: it stays" "gone" test -d "$mods/LRTest_Harness"
-check "a copy left behind: the locks are released" "left" none_exist "$install/.lrtest-lock" "$logs/.lrtest-lock" "$tests/.lrtest-lock"
+mkdir -p "$mods/MLRTest_Harness"
+stops "a copy left behind" "MLRTest_Harness is left from a run that didn't finish"
+check "a copy left behind: it stays" "gone" test -d "$mods/MLRTest_Harness"
+check "a copy left behind: the locks are released" "left" none_exist "$install/.mlrtest-lock" "$logs/.mlrtest-lock" "$tests/.mlrtest-lock"
 
 setup leftover-backup
 mkdir -p "$tests/log-backup"
@@ -265,7 +265,7 @@ setup leftover-parked
 mkdir -p "$tests/parked-mods"
 stops "parked mods left behind" "parked-mods holds mods moved out of"
 
-# A save-data or settings files' folder without the mark the runner gives its own, as a folder that LR_TEST_DIR names
+# A save-data or settings files' folder without the mark the runner gives its own, as a folder that MLR_TEST_DIR names
 # could already hold: the runner would delete it.
 setup unmarked-savedata
 mkdir -p "$tests/savedata/Config"
@@ -289,7 +289,7 @@ echo "== interrupted"
 setup interrupted
 echo "main hang" >"$behaviors"
 set -m
-RIMWORLD_DIR="$install" LOG_DIR="$logs" LR_TEST_DIR="$tests" LR_TEST_TIMEOUT=60 \
+RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT=60 \
   FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
   "$RUNNER" --headless >"$out" 2>&1 </dev/null &
 pid=$!
@@ -312,39 +312,39 @@ check_put_back interrupted
 # aside and back as the same link, though in the parking folder its target can't be found.
 echo "== other mods in Mods"
 setup other-mods
-mkdir -p "$mods/LessRebuff-AddOn/About" "$mods/LessRebuff-Wrapped/About" "$install/source/LessRebuff/About"
-cat >"$mods/LessRebuff-AddOn/About/About.xml" <<'EOF'
+mkdir -p "$mods/MoreOrLessRebuff-AddOn/About" "$mods/MoreOrLessRebuff-Wrapped/About" "$install/source/MoreOrLessRebuff/About"
+cat >"$mods/MoreOrLessRebuff-AddOn/About/About.xml" <<'EOF'
 <ModMetaData>
-  <packageId>someone.LessRebuffAddOn</packageId>
+  <packageId>someone.MoreOrLessRebuffAddOn</packageId>
   <modDependencies>
     <li>
-      <packageId>githubcreaker.LessRebuffConfigurable</packageId>
-      <displayName>Less Rebuff (Configurable)</displayName>
+      <packageId>githubcreaker.MoreOrLessRebuff</packageId>
+      <displayName>More or Less Rebuff</displayName>
     </li>
   </modDependencies>
 </ModMetaData>
 EOF
 # Another case, and spaces around it, which the game ignores too.
-printf '<ModMetaData>\n  <packageId>\n    GithubCreaker.LessRebuffConfigurable\n  </packageId>\n</ModMetaData>\n' \
-  >"$mods/LessRebuff-Wrapped/About/About.xml"
-printf '<ModMetaData>\n  <packageId>githubcreaker.lessrebuffconfigurable</packageId>\n</ModMetaData>\n' \
-  >"$install/source/LessRebuff/About/About.xml"
-# Found from Mods, as $install/source/LessRebuff, but not from the parking folder, where it would be in $tests.
-ln -s ../source/LessRebuff "$mods/LessRebuff-Linked"
+printf '<ModMetaData>\n  <packageId>\n    GithubCreaker.MoreOrLessRebuff\n  </packageId>\n</ModMetaData>\n' \
+  >"$mods/MoreOrLessRebuff-Wrapped/About/About.xml"
+printf '<ModMetaData>\n  <packageId>githubcreaker.moreorlessrebuff</packageId>\n</ModMetaData>\n' \
+  >"$install/source/MoreOrLessRebuff/About/About.xml"
+# Found from Mods, as $install/source/MoreOrLessRebuff, but not from the parking folder, where it would be in $tests.
+ln -s ../source/MoreOrLessRebuff "$mods/MoreOrLessRebuff-Linked"
 runner --headless
 check "other mods: the runner passes" "status $status" same "$status" 0
 check "other mods: the copy of the mod that is a link is moved aside" "not in the output" has_line "$out" \
-  "Moving Mods/LessRebuff-Linked aside for the run; it goes back afterwards"
+  "Moving Mods/MoreOrLessRebuff-Linked aside for the run; it goes back afterwards"
 check "other mods: so is the one whose packageId is on a line of its own" "not in the output" has_line "$out" \
-  "Moving Mods/LessRebuff-Wrapped aside for the run; it goes back afterwards"
+  "Moving Mods/MoreOrLessRebuff-Wrapped aside for the run; it goes back afterwards"
 check "other mods: the add-on that depends on the mod isn't" "$(grep -F 'Moving Mods/' "$out" | tr '\n' '|')" \
-  same "$(grep -c -F 'Moving Mods/LessRebuff-AddOn' "$out")" 0
+  same "$(grep -c -F 'Moving Mods/MoreOrLessRebuff-AddOn' "$out")" 0
 check "other mods: the add-on is in Mods as it was" "$(listing "$mods"/*)" \
-  has_text "$mods/LessRebuff-AddOn/About/About.xml" "<packageId>someone.LessRebuffAddOn</packageId>"
-check "other mods: the link is back, to the same target" "$(readlink "$mods/LessRebuff-Linked" 2>&1)" \
-  same "$(readlink "$mods/LessRebuff-Linked")" "../source/LessRebuff"
+  has_text "$mods/MoreOrLessRebuff-AddOn/About/About.xml" "<packageId>someone.MoreOrLessRebuffAddOn</packageId>"
+check "other mods: the link is back, to the same target" "$(readlink "$mods/MoreOrLessRebuff-Linked" 2>&1)" \
+  same "$(readlink "$mods/MoreOrLessRebuff-Linked")" "../source/MoreOrLessRebuff"
 check "other mods: so are the other copies of the mod, and nothing else" "$(listing "$mods"/*)" \
-  same "$(listing "$mods"/*)" "LessRebuff-AddOn LessRebuff-Configurable LessRebuff-Linked LessRebuff-Wrapped "
+  same "$(listing "$mods"/*)" "MoreOrLessRebuff MoreOrLessRebuff-AddOn MoreOrLessRebuff-Linked MoreOrLessRebuff-Wrapped "
 check_logs_back "other mods"
 check_locks_gone "other mods"
 check "other mods: its parking folder is gone" "left" none_exist "$tests/parked-mods"
@@ -359,10 +359,10 @@ check "blocked: the runner exits with 1" "status $status" same "$status" 1
 check "blocked: it says where the mod is" "$(cat "$out")" has_text "$out" \
   "couldn't move every mod back to $mods; the rest are in $tests/parked-mods. Move them back, then delete it."
 check "blocked: the mod is still in parked-mods" "$(listing "$tests/parked-mods"/*)" \
-  test -f "$tests/parked-mods/LessRebuff-Configurable/About/About.xml"
+  test -f "$tests/parked-mods/MoreOrLessRebuff/About/About.xml"
 check "blocked: the folder in its place is left alone, and the runner's own copies are gone" \
-  "$(listing "$mods"/* "$mods/LessRebuff-Configurable"/*)" \
-  same "$(listing "$mods"/* "$mods/LessRebuff-Configurable"/*)" "LessRebuff-Configurable "
+  "$(listing "$mods"/* "$mods/MoreOrLessRebuff"/*)" \
+  same "$(listing "$mods"/* "$mods/MoreOrLessRebuff"/*)" "MoreOrLessRebuff "
 check_logs_back blocked
 check_locks_gone blocked
 
@@ -376,7 +376,7 @@ check "stray file: it says why" "$(cat "$out")" has_text "$out" "$tests/parked-m
 check "stray file: parked-mods is left with only that file" "$(listing "$tests/parked-mods"/*)" \
   same "$(listing "$tests/parked-mods"/*)" "stray-file "
 check "stray file: the copy of the mod is back, and the runner's own copies are gone" "$(listing "$mods"/*)" \
-  same "$(listing "$mods"/*)" "LessRebuff-Configurable "
+  same "$(listing "$mods"/*)" "MoreOrLessRebuff "
 check_logs_back "stray file"
 check_locks_gone "stray file"
 

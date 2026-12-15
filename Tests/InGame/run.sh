@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs Less Rebuff's in-game tests: builds the mod and the test harness, installs them and the test add-on in RimWorld's
+# Runs More or Less Rebuff's in-game tests: builds the mod and the test harness, installs them and the test add-on in RimWorld's
 # Mods folder, starts RimWorld once per scenario and reports each check. macOS only. See Tests/InGame/README.md.
 #   Tests/InGame/run.sh [--headless]
 set -euo pipefail
@@ -7,8 +7,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RIMWORLD_DIR=${RIMWORLD_DIR:-"$HOME/Library/Application Support/Steam/steamapps/common/RimWorld"}
 LOG_DIR=${LOG_DIR:-"$HOME/Library/Application Support/Ludeon Studios/RimWorld by Ludeon Studios/Logs"}
-WORK=${LR_TEST_DIR:-"${TMPDIR:-/tmp}/lessrebuff-ingame-tests"}
-TIMEOUT=${LR_TEST_TIMEOUT:-300}
+WORK=${MLR_TEST_DIR:-"${TMPDIR:-/tmp}/moreorlessrebuff-ingame-tests"}
+TIMEOUT=${MLR_TEST_TIMEOUT:-300}
 # Absolute: the build would read a relative path from each project's folder, and the game may not run in this one.
 case "$RIMWORLD_DIR" in /*) ;; *) RIMWORLD_DIR="$PWD/$RIMWORLD_DIR" ;; esac
 case "$LOG_DIR" in /*) ;; *) LOG_DIR="$PWD/$LOG_DIR" ;; esac
@@ -18,10 +18,10 @@ case "$WORK" in /*) ;; *) WORK="$PWD/$WORK" ;; esac
 MANAGED_DIR="$RIMWORLD_DIR/RimWorld.app/Contents/MacOS"
 GAME="$MANAGED_DIR/RimWorld"
 MODS="$RIMWORLD_DIR/Mods"
-MOD_COPY="$MODS/LRTest_LessRebuff"
-HARNESS_COPY="$MODS/LRTest_Harness"
-ADDON_COPY="$MODS/LRTest_AddOn"
-REMOVER_COPY="$MODS/LRTest_Remover"
+MOD_COPY="$MODS/MLRTest_MoreOrLessRebuff"
+HARNESS_COPY="$MODS/MLRTest_Harness"
+ADDON_COPY="$MODS/MLRTest_AddOn"
+REMOVER_COPY="$MODS/MLRTest_Remover"
 BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
@@ -29,12 +29,12 @@ SAVEDATA="$WORK/savedata"
 # The settings file each scenario left, which those that build on it start from.
 SNAPSHOTS="$WORK/settings-left"
 # Mark the save-data folder and the settings files' folder as the tests' own: a run deletes and remakes both, and won't
-# delete either without its mark, as a folder LR_TEST_DIR names could already hold one in use.
-SAVEDATA_MARK="$SAVEDATA/.lrtest-savedata"
-SNAPSHOTS_MARK="$SNAPSHOTS/.lrtest-settings-left"
+# delete either without its mark, as a folder MLR_TEST_DIR names could already hold one in use.
+SAVEDATA_MARK="$SAVEDATA/.mlrtest-savedata"
+SNAPSHOTS_MARK="$SNAPSHOTS/.mlrtest-settings-left"
 # reload, language and german check the settings file that main leaves, so main runs first. The add-on scenarios
 # follow from it too, each from the one before: with the test add-on, without it, with it again, then with it and a
-# change of language. The add-on is loaded before Less Rebuff in those, and the addon-last ones run them again with it
+# change of language. The add-on is loaded before More or Less Rebuff in those, and the addon-last ones run them again with it
 # loaded after, as a mod loaded either way must work. remove runs with the test remover, whose patch takes one of the
 # mod's own events out, and restore without it again. save saves a colony, which load loads after a restart.
 SCENARIOS=(main reload language german addon addon-off addon-on addon-language addon-last addon-last-off addon-last-on addon-last-language
@@ -79,7 +79,7 @@ done
 # The game ignores an argument such as -savedatafolder=<folder> when the folder's path has a "=" in it, and would then
 # use the player's own save data, settings included.
 case "$WORK" in
-  *=*) die "the path of the tests' folder, $WORK, has a \"=\" in it, which the game can't take; set LR_TEST_DIR to another folder." ;;
+  *=*) die "the path of the tests' folder, $WORK, has a \"=\" in it, which the game can't take; set MLR_TEST_DIR to another folder." ;;
 esac
 
 [ -x "$GAME" ] || die "RimWorld 1.7 was not found at $GAME; set RIMWORLD_DIR."
@@ -94,8 +94,8 @@ TIMEOUT_BIN=$(command -v timeout || command -v gtimeout) ||
 # back in place of the other's. Each lock is a folder, which mkdir makes only if it isn't there, holding the run's
 # process ID; the run removes it as it ends. Taken before the checks below, so that two runs started together can't
 # both pass them.
-mkdir -p "$WORK" || die "couldn't make the tests' folder, $WORK; set LR_TEST_DIR to another folder."
-LOCKS=("$RIMWORLD_DIR/.lrtest-lock" "$LOG_DIR/.lrtest-lock" "$WORK/.lrtest-lock")
+mkdir -p "$WORK" || die "couldn't make the tests' folder, $WORK; set MLR_TEST_DIR to another folder."
+LOCKS=("$RIMWORLD_DIR/.mlrtest-lock" "$LOG_DIR/.mlrtest-lock" "$WORK/.mlrtest-lock")
 held_locks=()
 # Invoked by the EXIT trap below and by cleanup, which shellcheck doesn't see.
 # shellcheck disable=SC2329
@@ -135,9 +135,9 @@ done
 [ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
 [ ! -e "$PARKED" ] || die "$PARKED holds mods moved out of $MODS by a run that didn't finish. Move them back to $MODS, then delete it."
 ours "$SAVEDATA" "$SAVEDATA_MARK" ||
-  die "$SAVEDATA isn't a save-data folder these tests made, which they delete before the run. Move it, or set LR_TEST_DIR to another folder."
+  die "$SAVEDATA isn't a save-data folder these tests made, which they delete before the run. Move it, or set MLR_TEST_DIR to another folder."
 ours "$SNAPSHOTS" "$SNAPSHOTS_MARK" ||
-  die "$SNAPSHOTS isn't a folder of settings files these tests made, which they delete before the run. Move it, or set LR_TEST_DIR to another folder."
+  die "$SNAPSHOTS isn't a folder of settings files these tests made, which they delete before the run. Move it, or set MLR_TEST_DIR to another folder."
 
 # Any other copy of the mod in Mods, such as the one the build's DeployToRimWorld option makes, has the test copy's
 # packageId: the game would load only one of the two and log an error. Those are moved aside for the run. Only a mod's
@@ -150,7 +150,7 @@ for about in "$MODS"/*/About/About.xml; do
   dir=${about%/About/About.xml}
   id=$(xmllint --xpath 'string(/ModMetaData/packageId)' "$about" 2>/dev/null) || continue
   id=$(lower "$(printf '%s' "$id" | tr -d '[:space:]')")
-  if [ "$id" = githubcreaker.lessrebuffconfigurable ]; then
+  if [ "$id" = githubcreaker.moreorlessrebuff ]; then
     to_park+=("${dir##*/}")
   fi
 done
@@ -231,14 +231,14 @@ fi
 
 # -mod= loads only mods in the Mods folder (and every installed DLC), so all four go there. The test add-on and the test
 # remover are XML only.
-rsync -a --exclude .DS_Store "$ROOT/Less Rebuff/" "$MOD_COPY/"
+rsync -a --exclude .DS_Store "$ROOT/More or Less Rebuff/" "$MOD_COPY/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/AddOn/" "$ADDON_COPY/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Remover/" "$REMOVER_COPY/"
 mkdir -p "$HARNESS_COPY/Assemblies"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/About/" "$HARNESS_COPY/About/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Patches/" "$HARNESS_COPY/Patches/"
 rsync -a --exclude .DS_Store "$ROOT/Tests/InGame/Harness/Languages/" "$HARNESS_COPY/Languages/"
-cp "$ROOT/Tests/InGame/Harness/bin/LRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
+cp "$ROOT/Tests/InGame/Harness/bin/MLRTestHarness.dll" "$HARNESS_COPY/Assemblies/"
 
 # A throwaway save-data folder: the game's own settings, mod list and saves aren't touched, and main starts with no
 # settings file for the mod. The game names that file after the mod's folder and its Mod class. Checked again here, as
@@ -248,7 +248,7 @@ ours "$SNAPSHOTS" "$SNAPSHOTS_MARK" || die "$SNAPSHOTS isn't a folder of setting
 rm -rf "$SAVEDATA" "$SNAPSHOTS"
 mkdir -p "$SNAPSHOTS"
 touch "$SNAPSHOTS_MARK"
-SETTINGS_FILE="$SAVEDATA/Config/Mod_$(basename "$MOD_COPY")_LessRebuffMod.xml"
+SETTINGS_FILE="$SAVEDATA/Config/Mod_$(basename "$MOD_COPY")_MoreOrLessRebuffMod.xml"
 
 # Before each launch: a 1280 x 800 window rather than the game's default of full screen, muted, and still running when
 # it isn't the front window (without it, a game that loses focus stops loading). No log window on the tests' warnings.
@@ -300,14 +300,14 @@ for scenario in "${SCENARIOS[@]}"; do
     cp "$SNAPSHOTS/$parent.xml" "$SETTINGS_FILE"
   fi
   # The test add-on, where a scenario has it, comes first in the list, or last for the addon-last ones: the game loads
-  # the mods in that order, and Less Rebuff must list its own events first whatever the order. The addon-last ones run
+  # the mods in that order, and More or Less Rebuff must list its own events first whatever the order. The addon-last ones run
   # the harness's scenario of the same name without "-last", and tell it the order. They save no screenshot: theirs
   # would show the same page as addon's.
-  mods="githubcreaker.LessRebuffConfigurable,lrtest.harness"
+  mods="githubcreaker.MoreOrLessRebuff,mlrtest.harness"
   case "$scenario" in
-    addon | addon-on | addon-language) mods="lrtest.addon,$mods" ;;
-    addon-last | addon-last-on | addon-last-language) mods="$mods,lrtest.addon" ;;
-    remove) mods="$mods,lrtest.remover" ;;
+    addon | addon-on | addon-language) mods="mlrtest.addon,$mods" ;;
+    addon-last | addon-last-on | addon-last-language) mods="$mods,mlrtest.addon" ;;
+    remove) mods="$mods,mlrtest.remover" ;;
   esac
   harness_scenario=${scenario/addon-last/addon}
   # -quicktest starts a game as soon as the game has loaded. language, german and addon-language start without it, at
@@ -318,10 +318,10 @@ for scenario in "${SCENARIOS[@]}"; do
     language | german | addon-language | load) start_arg=() ;;
   esac
   order_arg=()
-  shots_arg=(-lrtestshots="$RESULTS")
+  shots_arg=(-mlrtestshots="$RESULTS")
   case "$scenario" in
     addon-last*)
-      order_arg=(-lrtestaddon=last)
+      order_arg=(-mlrtestaddon=last)
       shots_arg=()
       ;;
   esac
@@ -329,7 +329,7 @@ for scenario in "${SCENARIOS[@]}"; do
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog. --foreground lets Ctrl-C
   # reach the game, which timeout otherwise starts apart from the terminal: the script would wait until it ended.
   "$TIMEOUT_BIN" --foreground -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$SAVEDATA" \
-    -mod="$mods" -lrtest="$harness_scenario" -lrtestrun="$run_id" ${order_arg[@]+"${order_arg[@]}"} ${shots_arg[@]+"${shots_arg[@]}"} \
+    -mod="$mods" -mlrtest="$harness_scenario" -mlrtestrun="$run_id" ${order_arg[@]+"${order_arg[@]}"} ${shots_arg[@]+"${shots_arg[@]}"} \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
   set -e
@@ -338,7 +338,7 @@ for scenario in "${SCENARIOS[@]}"; do
     cp "$SETTINGS_FILE" "$SNAPSHOTS/$scenario.xml"
   fi
 
-  LC_ALL=C grep -a -E '\[LRTEST\] (PASS|FAIL|SKIP) ' "$log_copy" | sed -E 's/^.*\[LRTEST\] //' || true
+  LC_ALL=C grep -a -E '\[MLRTEST\] (PASS|FAIL|SKIP) ' "$log_copy" | sed -E 's/^.*\[MLRTEST\] //' || true
   # Error records, each starting with a line like "2026-12-11 02:15:14.231 ERROR [Verse] ...". The engine sometimes
   # logs a NullReferenceException from Prefs.UIScale in its first GUI frame, before the game logs its command line and
   # loads any mod: errors before that line are reported but don't fail the run. In a log without that line, nothing
@@ -347,10 +347,10 @@ for scenario in "${SCENARIOS[@]}"; do
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ +INFO \[Verse\] Command line arguments:/ { started = 1 }
     /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:.]+ +(ERROR|FATAL|CRITICAL) \[/ { if (started) after++; else before++ }
     END { if (!started) { after += before; before = 0 } print after + 0, before + 0 }' "$log_copy")
-  result=$(LC_ALL=C grep -a -o -E '\[LRTEST\] RESULT .*' "$log_copy" | tail -n 1 || true)
+  result=$(LC_ALL=C grep -a -o -E '\[MLRTEST\] RESULT .*' "$log_copy" | tail -n 1 || true)
 
   problems=()
-  if ! LC_ALL=C grep -a -q -F "[LRTEST] start scenario=$harness_scenario run=$run_id" "$log_copy"; then
+  if ! LC_ALL=C grep -a -q -F "[MLRTEST] start scenario=$harness_scenario run=$run_id" "$log_copy"; then
     problems+=("the log isn't from this launch")
   fi
   if [ "$game_status" = 124 ] || [ "$game_status" = 137 ]; then
@@ -359,14 +359,14 @@ for scenario in "${SCENARIOS[@]}"; do
     problems+=("the game exited with status $game_status")
   fi
   case "$result" in
-    "[LRTEST] RESULT PASS "*)
+    "[MLRTEST] RESULT PASS "*)
       # A scenario that made no check tests nothing, as one whose checks were all skipped would.
       if ! [[ $result =~ \ checks=([0-9]+) ]] || [ "${BASH_REMATCH[1]}" -eq 0 ]; then
         problems+=("no checks ran")
       fi
       ;;
     "") problems+=("no RESULT line") ;;
-    *) problems+=("${result#\[LRTEST\] }") ;;
+    *) problems+=("${result#\[MLRTEST\] }") ;;
   esac
   if [ "$errors" != 0 ]; then
     problems+=("$errors error record(s) in the log")
@@ -384,7 +384,7 @@ for scenario in "${SCENARIOS[@]}"; do
 
   took="$(($(date +%s) - started)) s"
   if [ ${#problems[@]} -eq 0 ]; then
-    echo "PASSED $scenario: ${result#\[LRTEST\] RESULT PASS }"
+    echo "PASSED $scenario: ${result#\[MLRTEST\] RESULT PASS }"
     outcomes="$outcomes$scenario=PASSED "
     summary+=("  $scenario: passed in $took")
   else

@@ -1,74 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
-  <!-- Romance events for Less Rebuff's settings, as another mod would declare them. MayRequire: without Less Rebuff,
+  <!-- Romance events for More or Less Rebuff's settings, as another mod would declare them. MayRequire: without More or Less Rebuff,
        the game skips each one before it looks up its type, so it logs no error. -->
 
   <!-- With no defaults, it follows the game's own limits until the player changes them. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Jilted</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Jilted</defName>
     <label>jilted (test)</label>
-    <description>A test event from Less Rebuff's test add-on.</description>
-    <moodThought>LRTest_JiltedMood</moodThought>
-    <opinionThought>LRTest_Jilted</opinionThought>
-  </LessRebuff.RomanceEventDef>
+    <description>A test event from More or Less Rebuff's test add-on.</description>
+    <moodThought>MLRTest_JiltedMood</moodThought>
+    <opinionThought>MLRTest_Jilted</opinionThought>
+  </MoreOrLessRebuff.RomanceEventDef>
 
   <!-- Mood only, with a default of its own, and no description: its tooltip has only the thought's line. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Snubbed</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Snubbed</defName>
     <label>snubbed (test)</label>
-    <moodThought>LRTest_SnubbedMood</moodThought>
+    <moodThought>MLRTest_SnubbedMood</moodThought>
     <defaultMoodLimit>1</defaultMoodLimit>
-  </LessRebuff.RomanceEventDef>
+  </MoreOrLessRebuff.RomanceEventDef>
 
-  <!-- Mistakes Less Rebuff warns about. This one names a mood thought that BrokeUp already sets, which stays BrokeUp's,
+  <!-- Mistakes More or Less Rebuff warns about. This one names a mood thought that BrokeUp already sets, which stays BrokeUp's,
        an opinion thought the game doesn't have, which the page shows as "not in this game", and a default below -1,
        which follows the game. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Copycat</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Copycat</defName>
     <label>copycat (test)</label>
     <moodThought>BrokeUpWithMeMood</moodThought>
-    <opinionThought>LRTest_Missing</opinionThought>
+    <opinionThought>MLRTest_Missing</opinionThought>
     <defaultOpinionLimit>-5</defaultOpinionLimit>
-  </LessRebuff.RomanceEventDef>
+  </MoreOrLessRebuff.RomanceEventDef>
 
-  <!-- One thought for both sides, in two stages: see LRTest_Spurned in ThoughtDefs.xml. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Spurned</defName>
+  <!-- One thought for both sides, in two stages: see MLRTest_Spurned in ThoughtDefs.xml. -->
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Spurned</defName>
     <label>spurned (test)</label>
-    <moodThought>LRTest_Spurned</moodThought>
-    <opinionThought>LRTest_Spurned</opinionThought>
-  </LessRebuff.RomanceEventDef>
+    <moodThought>MLRTest_Spurned</moodThought>
+    <opinionThought>MLRTest_Spurned</opinionThought>
+  </MoreOrLessRebuff.RomanceEventDef>
 
-  <!-- One thought for both sides, in two stages that stack: see LRTest_Stacked in ThoughtDefs.xml. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Stacked</defName>
+  <!-- One thought for both sides, in two stages that stack: see MLRTest_Stacked in ThoughtDefs.xml. -->
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Stacked</defName>
     <label>stacked (test)</label>
-    <moodThought>LRTest_Stacked</moodThought>
-    <opinionThought>LRTest_Stacked</opinionThought>
-  </LessRebuff.RomanceEventDef>
+    <moodThought>MLRTest_Stacked</moodThought>
+    <opinionThought>MLRTest_Stacked</opinionThought>
+  </MoreOrLessRebuff.RomanceEventDef>
 
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its
        default of 0 would show if the mod set Naked's limit anyway. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_NotMemory</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_NotMemory</defName>
     <label>not a memory (test)</label>
     <moodThought>Naked</moodThought>
     <defaultMoodLimit>0</defaultMoodLimit>
-  </LessRebuff.RomanceEventDef>
+  </MoreOrLessRebuff.RomanceEventDef>
 
   <!-- Its opinion thought is a mood thought, which gives no opinion of anyone: an opinion limit there would cap the mood
        penalties about each person instead, so with this default of 0, the Snubbed event's would go. The event is
        left out, with no thought left to set. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_NotSocial</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_NotSocial</defName>
     <label>not social (test)</label>
-    <opinionThought>LRTest_SnubbedMood</opinionThought>
+    <opinionThought>MLRTest_SnubbedMood</opinionThought>
     <defaultOpinionLimit>0</defaultOpinionLimit>
-  </LessRebuff.RomanceEventDef>
+  </MoreOrLessRebuff.RomanceEventDef>
 
   <!-- Names no thought, so it's left out. -->
-  <LessRebuff.RomanceEventDef MayRequire="githubcreaker.LessRebuffConfigurable">
-    <defName>LRTest_Empty</defName>
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Empty</defName>
     <label>empty (test)</label>
-  </LessRebuff.RomanceEventDef>
+  </MoreOrLessRebuff.RomanceEventDef>
 </Defs>

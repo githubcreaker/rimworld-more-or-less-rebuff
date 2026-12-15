@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- For -lrtest=german: a German name and description for Less Rebuff's first event, which the page takes from its
+<!-- For -mlrtest=german: a German name and description for More or Less Rebuff's first event, which the page takes from its
      def. -->
 <LanguageData>
   <Rebuffed.label>beim Werben abgewiesen (Test)</Rebuffed.label>
