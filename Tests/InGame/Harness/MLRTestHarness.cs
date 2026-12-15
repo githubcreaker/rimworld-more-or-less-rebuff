@@ -1353,6 +1353,20 @@ namespace MLRTest
             ClearAll();
             Gain(RomanceThoughts.All[BrokeUp].MoodDef, b, c, d);
             Check(Memories(a, RomanceThoughts.All[BrokeUp].MoodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
+            // Opinion limits above the game's own, for the four events whose opinion penalty the game allows once per person:
+            // repeats from the same person then stack, up to the limit.
+            int[] onePerPerson = { BrokeUp, CheatedOn, Divorced, ProposalRejected };
+            foreach (int i in onePerPerson)
+            {
+                Settings.SetOpinionLimit(i, 3);
+            }
+            RomanceThoughts.Apply(Settings);
+            foreach (int i in onePerPerson)
+            {
+                Check(VanillaOpinion[i] == 1 && LiveOpinion(i).stackLimitForSameOtherPawn == 3,
+                    RomanceThoughts.All[i].key + ": a custom opinion limit of 3 is applied (the game allows 1)", "limit " + LiveOpinion(i).stackLimitForSameOtherPawn);
+                OpinionStacking("with a custom opinion limit of 3", i, 4, 3);
+            }
 
             // A limit of 0 turns the penalty off: the game adds it, then drops it at once. One the colonist had before goes
             // the next time they get the same penalty: for mood, from anyone (a repeat from the same person renews it
