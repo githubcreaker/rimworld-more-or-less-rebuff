@@ -11,7 +11,7 @@ By default, each of these mood penalties applies once at most, instead of stacki
 - Someone divorced me.
 - Someone rejected my marriage proposal.
 
-This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapTaiN_KaVerN and Dingo ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=774543761)), which does the same with an XML patch and has no settings. It replaces that mod (`Dingo.LessRebuff`). Don't run both. The game loads them together with only a warning, but this mod reads each limit after other mods' patches, so the Vanilla preset would keep that mod's limit of 1 on mood penalties instead of the game's own.
+More or Less Rebuff was inspired by [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapTaiN_KaVerN and Dingo ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=774543761)), an XML patch with no settings that sets the stack limit of each of these mood penalties to 1, as the Less Rebuff preset here does. Don't run both. The game loads that mod (`Dingo.LessRebuff`) alongside this one with only a warning, but this mod reads each limit after other mods' patches, so the Vanilla preset would keep that mod's limit of 1 on mood penalties instead of the game's own.
 
 ## Settings
 
