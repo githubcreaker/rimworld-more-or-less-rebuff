@@ -7,6 +7,7 @@ DLLs
 GitHub
 ilspycmd
 Ludeon('s)?
+MSBuild
 [Nn]erfs?
 RimWorld
 rumdl('s)?

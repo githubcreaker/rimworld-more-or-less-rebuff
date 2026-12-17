@@ -125,7 +125,7 @@ namespace MLRTest
         private static readonly string[] Scenarios = { "main", "reload", "language", "german", "addon", "addon-off", "addon-on", "addon-language", "remove", "restore", "save", "load" };
 
         // german: the name and description that the harness's German translation gives More or Less Rebuff's first event, and
-        // the two texts it translates (Languages/German in the harness).
+        // the two texts it translates (Tests/InGame/Languages/German, which run.sh copies into the harness).
         private const string GermanLabel = "Beim Werben abgewiesen (Test)", GermanDescription = "Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.";
         private const string GermanNoLimit = "keine Grenze (Test)", GermanOff = "aus (Test)";
 
@@ -166,8 +166,7 @@ namespace MLRTest
                         {
                             return;
                         }
-                        GenCommandLine.TryGetCommandLineArg("mlrtestrun", out string run);
-                        Log.Message(P + "start scenario=" + scenario + " run=" + run + (headless ? " headless" : "") + (AddOnLoaded ? addOnLast ? " add-on last" : " add-on first" : ""));
+                        Log.Message(P + "colony ready for scenario=" + scenario + (headless ? " headless" : "") + (AddOnLoaded ? addOnLast ? " add-on last" : " add-on first" : ""));
                         // Errors from here on are the tests'. run.sh also counts those the game logged as it started.
                         errorsBefore = ErrorCount();
                         StartupChecks();
@@ -2463,7 +2462,7 @@ namespace MLRTest
 
         // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
         // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
-        // settings' values (ReloadChecks follows). The harness's German translation of the mod (Languages/German) gives its
+        // settings' values (ReloadChecks follows). The harness's German translation of the mod (Tests/InGame/Languages) gives its
         // first event a German name and description, which the page takes from its def, and two of its texts; the rest are
         // English, as the game falls back to them, which in dev mode it marks with accents. The "no limit" tooltip still finds
         // the person in a German label.
@@ -3891,9 +3890,13 @@ namespace MLRTest
     }
 
     /// <summary>
-    /// An early caller, as another mod could be: it asks More or Less Rebuff for the thoughts while the game creates mods, before
-    /// it has loaded any defs. The startup checks then find the thoughts and no warnings from More or Less Rebuff. In addon-off, it
-    /// also applies settings of its own then: MLRTestComponent.ConstructorApplyChecks checks what More or Less Rebuff makes of them.
+    /// The harness's first code in a launch, and an early caller, as another mod could be. First it logs the start line,
+    /// "[MLRTEST] start scenario=... run=... mods=... moreorlessrebuff=...", with the -mlrtestrun ID, the mods the game
+    /// runs and where it loaded More or Less Rebuff's DLL from: run.sh waits for it to know that the harness started, and
+    /// checks the rest. Then it asks More or Less Rebuff for the thoughts while the game creates mods, before it has
+    /// loaded any defs. The startup checks then find the thoughts and no warnings from More or Less Rebuff. In addon-off,
+    /// it also applies settings of its own then: MLRTestComponent.ConstructorApplyChecks checks what More or Less Rebuff
+    /// makes of them.
     /// </summary>
     public class MLRTestMod : Mod
     {
@@ -3906,6 +3909,9 @@ namespace MLRTest
             {
                 return;
             }
+            GenCommandLine.TryGetCommandLineArg("mlrtestrun", out string run);
+            // The path of the mod's DLL comes last, as it may hold spaces.
+            Log.Message("[MLRTEST] start scenario=" + scenario + " run=" + run + " mods=" + ActiveMods() + " moreorlessrebuff=" + ModDll());
             Log.Message("[MLRTEST] asking More or Less Rebuff for the thoughts before the game has loaded its defs");
             RomanceThoughts.FindDefs();
             if (scenario == "addon-off")
@@ -3919,6 +3925,19 @@ namespace MLRTest
                 Log.Message("[MLRTEST] applying settings of its own before the game has loaded its defs, as another mod's constructor can");
                 RomanceThoughts.Apply(settings);
             }
+        }
+
+        /// <summary>The package IDs of the mods the game runs, in load order and lower case, separated by commas.</summary>
+        private static string ActiveMods() => string.Join(",", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId.ToLowerInvariant()));
+
+        /// <summary>
+        /// Where the game loaded More or Less Rebuff's DLL from, found by the assembly's name, for run.sh to check that it
+        /// is the test copy's: "none" when it isn't loaded, and each path, joined by "|", if more than one copy is.
+        /// </summary>
+        private static string ModDll()
+        {
+            List<string> found = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "MoreOrLessRebuff").Select(a => a.Location).ToList();
+            return found.Count == 0 ? "none" : string.Join("|", found);
         }
     }
 

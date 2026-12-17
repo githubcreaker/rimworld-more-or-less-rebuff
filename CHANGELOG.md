@@ -1,0 +1,17 @@
+# Changelog
+
+What each version of More or Less Rebuff changes for players. The newest version comes first, and its heading is the version in `About/About.xml`; [Tests/Release/RELEASE.md](Tests/Release/RELEASE.md) says how a release is checked against it.
+
+## 1.7.0
+
+The first release, for RimWorld 1.7. Needs no other mod.
+
+- Six mood penalties of failed romance apply once at most by default, instead of stacking: failed to romance someone, someone failed to romance me, someone broke up with me, someone cheated on me, someone divorced me, and someone rejected my marriage proposal.
+- In Options > Mod options > More or Less Rebuff, set how many of each event's mood penalty a colonist can have at once, and how many of its opinion penalty about the same person, where 0 turns a penalty off. Set each penalty's strength and duration too, from 10% to 200% of the game's own.
+- Presets set the limits: Vanilla, which also puts every strength and duration back to the game's own, Less Rebuff, the default, and Less Rebuff + opinion, where opinion penalties don't stack either.
+- Changes apply at once, in a game in progress too, except that opinion penalties colonists already have keep the strength they started with.
+- Other mods can add their own romance events to the settings, in XML alone.
+
+**Existing saves.** More or Less Rebuff can be added to a game in progress, or removed from one, as its settings aren't kept in the save. After it is removed, opinion penalties colonists already have keep the strength it gave them until they wear off.
+
+**Incompatible** with Less Rebuff (Dingo.LessRebuff), which inspired it. Both load, but with both, the Vanilla preset keeps Less Rebuff's limit of 1 on mood penalties instead of the game's own.

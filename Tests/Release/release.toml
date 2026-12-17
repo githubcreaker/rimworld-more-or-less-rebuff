@@ -1,0 +1,99 @@
+# More or Less Rebuff's release settings, which release.py reads from the commit it checks.
+# RELEASE.md here describes each one.
+
+[mod]
+folder = "More or Less Rebuff"
+# The download's one top folder and the start of the ZIP's name: the folder name
+# the deploy gives the mod in Mods.
+package = "MoreOrLessRebuff"
+package_id = "githubcreaker.MoreOrLessRebuff"
+manifest_identifier = "MoreOrLessRebuff"
+# No Workshop item yet: the first release makes one. After it, commit the
+# About/PublishedFileId.txt the game writes and give its ID here, as
+# workshop_id = "1234567890", so that each release updates that item.
+
+# Every file the mod ships, as paths in its folder. A file added to the folder
+# fails the check until it is reviewed and listed here, so that nothing ships,
+# or is left out of the download, unseen.
+files = [
+    "1.7/Assemblies/MoreOrLessRebuff.dll",
+    "1.7/Defs/MoreOrLessRebuff.xml",
+    "1.7/Defs/RomanceEventDefs.xml",
+    "About/About.xml",
+    "About/Manifest.xml",
+    "About/Preview.png",
+    "Languages/English/Keyed/MoreOrLessRebuff.xml",
+    "LICENSE.txt",
+]
+
+# Files in the mod's folder that must be the same as one in the repository.
+[mod.copies]
+"LICENSE.txt" = "LICENSE"
+
+# What the game reads from About.xml about the game and other mods, for every
+# supported version, as reviewed. A change, also one made only for one version
+# with a <...ByVersion> element, fails the check until it is reviewed and made
+# here too.
+[mod.declarations]
+supportedVersions = ["1.7"]
+incompatibleWith = ["Dingo.LessRebuff"]
+
+[release]
+changelog = "CHANGELOG.md"
+tag = "v{version}"
+# The docs' linters, then check.sh, which checks what About.xml and
+# Manifest.xml must say beyond what release.py checks, and the preview image.
+lint = [
+    ["rumdl", "check", "."],
+    ["{python}", ".vale/lint.py"],
+    ["bash", "Tests/Release/check.sh"],
+]
+# What a release needs that no tool checks, listed for whoever publishes it.
+manual_checks = [
+    "The preview image, About/Preview.png, reads well at the size the Workshop and the game's mod list show it.",
+    "The changelog's entry for this version says what changes for players, whether existing saves need attention, and any new requirement or incompatibility.",
+]
+
+[build]
+project = "Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj"
+dll = "1.7/Assemblies/MoreOrLessRebuff.dll"
+command = [
+    "dotnet", "build", "Source/MoreOrLessRebuff", "-c", "Release",
+    "--disable-build-servers", "--no-incremental", "-warnaserror", "-nologo",
+    "-p:DeployToRimWorld=false",
+    "-p:RimWorldManagedDir={managed}/",
+]
+
+[translations]
+key_prefix = "MoreOrLessRebuff_"
+code = ["Source"]
+
+[tests]
+runner = ["bash", "Tests/InGame/run.sh"]
+# Tests/InGame/README.md says what each scenario checks. All of them load the
+# mod: remove takes out one of its events with another mod's patch, not the mod.
+scenarios = [
+    "main", "reload", "language", "german",
+    "addon", "addon-off", "addon-on", "addon-language",
+    "addon-last", "addon-last-off", "addon-last-on", "addon-last-language",
+    "remove", "restore", "save", "load",
+]
+# The mods run.sh adds itself: the harness that runs the checks in the game, a
+# mod that adds romance events of its own, and one that removes one of the mod's
+# events with a patch.
+runner_mods = ["mlrtest.harness", "mlrtest.addon", "mlrtest.remover"]
+
+# Each configuration run.sh takes, with the expansions it loads. The mod and its
+# tests need none, so the game alone and the game with all of them are the two
+# ends to cover.
+[tests.configs]
+core = []
+all = ["Royalty", "Ideology", "Biotech", "Anomaly", "Odyssey"]
+
+# The harness skips checks only in a game run without a window (run.sh's
+# --headless), which a release never uses, so a skip fails the group.
+
+# The runs a release needs: every configuration, with no other mod.
+[[tests.groups]]
+name = "baseline"
+configs = ["core", "all"]
