@@ -38,7 +38,9 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RUNNER="$ROOT/Tests/InGame/run.sh"
 REAL_RIMWORLD=${RIMWORLD_DIR:-"$HOME/Library/Application Support/Steam/steamapps/common/RimWorld"}
 REAL_MANAGED="$REAL_RIMWORLD/RimWorld.app/Contents/MacOS"
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/moreorlessrebuff-runner-tests.XXXXXX")
+# Tidied as cd gives it, as the runner tidies RIMWORLD_DIR and WORKSHOP_DIR: TMPDIR can end with a slash, which would
+# leave two in the paths the cases expect, and none in those the runner prints.
+WORK=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/moreorlessrebuff-runner-tests.XXXXXX")" && pwd)
 trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$REAL_MANAGED/Assembly-CSharp.dll" ] || { echo "RimWorld 1.7 wasn't found at $REAL_RIMWORLD; set RIMWORLD_DIR." >&2; exit 2; }
@@ -563,6 +565,7 @@ cat >"$behaviors" <<'EOF'
 reload drop-mod
 language swap-mods
 german other-dll
+addon cr-start
 EOF
 runner --headless --config core
 check "start line: the runner exits with 1" "status $status" same "$status" 1
@@ -574,6 +577,8 @@ expect "so does another order" \
 expect "and a DLL loaded from elsewhere" \
   "FAILED core: german: More or Less Rebuff was loaded from /elsewhere/MoreOrLessRebuff.dll, not $mods/MLRTest_MoreOrLessRebuff/1.7/Assemblies/MoreOrLessRebuff.dll"
 expect "a launch with the test copy's DLL passes" "PASSED core: main: scenario=main checks=1 failed=0 errors=0"
+expect "so does one whose start line ends with a carriage return" \
+  "PASSED core: addon: scenario=addon checks=1 failed=0 errors=0"
 
 # 11. A launch that can't pass is stopped early: one whose mod list lacks the harness, at once, and one whose harness
 # hasn't started within MLR_TEST_START_TIMEOUT. Errors the game logs as it is stopped aren't counted. Until a launch of
@@ -692,6 +697,11 @@ setup with-the-mod
 mkdir -p "$area/same/About"
 cp "$mods/MoreOrLessRebuff/About/About.xml" "$area/same/About/About.xml"
 stops "--with-mod with the mod itself" "the tests already load githubcreaker.MoreOrLessRebuff" --with-mod "$area/same"
+# An expansion, which --config picks: a copy in Mods would load it in core too.
+mkdir -p "$area/royalty/About"
+printf '<ModMetaData>\n  <packageId>Ludeon.RimWorld.Royalty</packageId>\n</ModMetaData>\n' >"$area/royalty/About/About.xml"
+stops "--with-mod with an expansion" "Ludeon.RimWorld.Royalty is part of the game, whose expansions --config picks" \
+  --with-mod "$area/royalty"
 
 # 14. The versions of the game and the mods: the list each run starts with and keeps as mods.tsv, --check-mods, which
 # only lists them, and --record-mods, which records them in tested-mods.tsv after a run that passed. The case's Workshop
@@ -740,8 +750,6 @@ workshop_record "111 11 1700000000 11
 444 44 1700000000 44"
 mkdir -p "$area/local/About"
 printf '<ModMetaData>\n  <packageId>someone.local</packageId>\n</ModMetaData>\n' >"$area/local/About/About.xml"
-# The local mod's folder as the runner names it, from cd: TMPDIR can end with a slash, which leaves two in $area.
-local_dir=$(cd "$area/local" && pwd)
 game_sum=$(shasum -a 256 <"$REAL_MANAGED/Assembly-CSharp.dll" | cut -d ' ' -f 1)
 game="ludeon.rimworld|steam 294100|1.7.9999 rev1|2023-11-14 22:13|1234567|$game_sum"
 
@@ -776,7 +784,7 @@ check "versions: a Workshop item's line" "$(tsv_line "$mods_tsv" someone.ItemOne
 check "versions: an item with no modVersion has an empty version" "$(tsv_line "$mods_tsv" someone.itemtwo)" has_match \
   <(tsv_line "$mods_tsv" someone.itemtwo) "someone\.itemtwo\|workshop 222\|\|2023-11-14 22:13\|22\|[0-9a-f]{64}\|new: .*"
 check "versions: a local mod is listed, not compared" "$(tsv_line "$mods_tsv" someone.local)" has_match \
-  <(tsv_line "$mods_tsv" someone.local) "someone\.local\|folder $local_dir\|\|\|\|[0-9a-f]{64}\|not compared, as it isn't from Steam"
+  <(tsv_line "$mods_tsv" someone.local) "someone\.local\|folder $area/local\|\|\|\|[0-9a-f]{64}\|not compared, as it isn't from Steam"
 check "versions: outcomes.tsv is as before" "$(head -n 1 "$tests/results/outcomes.tsv")" \
   same "$(head -n 1 "$tests/results/outcomes.tsv")" "$header"
 expect "it says what it recorded" \
@@ -827,10 +835,18 @@ expect "a version Steam hasn't downloaded yet is named" \
 expect "an item not installed is named" "  someone.itemthree (no version), Workshop 333: not installed"
 expect "every one but the republished one warns" \
   "WARNING: these differ from the versions last tested: ludeon.rimworld, someone.itemfour, someone.ItemOne, someone.itemthree."
+# Steam's records and the Workshop items are found from the two folders' names, so a trailing slash, as tab completion
+# leaves, or a ./ in either changes nothing.
+cp "$out" "$area/check-out"
+check_status=$status
+install="$install//" workshop="${workshop%/*}/./294100/" runner --check-mods
+check "versions: folders with trailing slashes or a ./ give the same list" "$(diff "$area/check-out" "$out" | head -n 6)" \
+  cmp -s "$area/check-out" "$out"
+check "versions: and the same exit status" "status $status" same "$status" "$check_status"
 runner --check-mods --with-mod "$area/local"
 check "versions: --check-mods with --with-mod lists only that and the game" "$(cut -c 1-40 "$out" | tr '\n' '|')" \
   same "$(grep -c -e '^  someone\.' "$out" || true)" 1
-expect "a local mod isn't compared" "  someone.local (no version), folder $local_dir: not compared, as it isn't from Steam"
+expect "a local mod isn't compared" "  someone.local (no version), folder $area/local: not compared, as it isn't from Steam"
 check "versions: and exits with 1 for the game" "status $status" same "$status" 1
 
 # A run that fails records nothing, and its summary names what differs.

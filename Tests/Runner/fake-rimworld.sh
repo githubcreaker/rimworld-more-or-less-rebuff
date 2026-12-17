@@ -25,6 +25,7 @@
 #   drop-mod         a start line whose mods leave out the last one that ModsConfig.xml lists
 #   swap-mods        a start line whose mods have the first two after the game and its expansions in turn
 #   other-dll        a start line that says the mod's DLL was loaded from another folder
+#   cr-start         passes, with a start line that ends with a carriage return, as in a log with \r\n line endings
 #   change-copy      passes, and changes a file in the test copy of the mod, as another program could
 #   block-parked     passes, and makes a folder in Mods with the name of each mod the run moved aside, as installing it
 #                    again during the run would, so none of them can go back
@@ -135,6 +136,7 @@ fi
       printf '%s\n' "${mods//,/$'\n'}" | grep -v -x -F mlrtest.harness | sed 's/^/  - /'
       echo "    at Verse.Log.Message(String text) [0x19]"
       ;;
+    cr-start) info "[MLRTEST] start scenario=$scenario run=$start_run mods=$logged_mods moreorlessrebuff=$dll"$'\r' ;;
     *) info "[MLRTEST] start scenario=$scenario run=$start_run mods=$logged_mods moreorlessrebuff=$dll" ;;
   esac
   case "$behavior" in
