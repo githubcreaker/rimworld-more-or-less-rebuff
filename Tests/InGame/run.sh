@@ -24,6 +24,18 @@ case "$RIMWORLD_DIR" in /*) ;; *) RIMWORLD_DIR="$PWD/$RIMWORLD_DIR" ;; esac
 case "$WORKSHOP_DIR" in /*) ;; *) WORKSHOP_DIR="$PWD/$WORKSHOP_DIR" ;; esac
 case "$LOG_DIR" in /*) ;; *) LOG_DIR="$PWD/$LOG_DIR" ;; esac
 case "$TESTED_MODS" in /*) ;; *) TESTED_MODS="$PWD/$TESTED_MODS" ;; esac
+# Tidied, with no trailing slash, as tab completion leaves, and no ./ or ../: Steam's records are found from these two
+# folders' names (see GAME_ACF below), and a Workshop item from its folder's place in WORKSHOP_DIR. cd and pwd tidy one
+# that exists and keep its links; one that doesn't loses only its trailing slashes.
+tidy_dir() {
+  local d
+  (cd "$1" 2>/dev/null && pwd) || {
+    d=${1%"${1##*[!/]}"}
+    printf '%s' "${d:-/}"
+  }
+}
+RIMWORLD_DIR=$(tidy_dir "$RIMWORLD_DIR")
+WORKSHOP_DIR=$(tidy_dir "$WORKSHOP_DIR")
 
 # From 1.7.5031 the game on macOS keeps its Data folder and the local Mods folder inside RimWorld.app, as 1.6 did, and
 # reads no Mods folder beside it. The game's executable, and the DLLs the mod and the harness are built against, which
@@ -240,6 +252,8 @@ for i in ${extra_dirs[@]+"${!extra_dirs[@]}"}; do
   case "$(lower "$id")" in
     "" | *[!a-z0-9._]*) die "${extra_dirs[$i]}/About/About.xml has no packageId the game would take: \"$id\"" ;;
     githubcreaker.moreorlessrebuff | mlrtest.*) die "--with-mod ${extra_dirs[$i]}: the tests already load $id" ;;
+    # The game and its expansions, which --config picks: a copy in Mods would load one in core too.
+    ludeon.*) die "--with-mod ${extra_dirs[$i]}: $id is part of the game, whose expansions --config picks" ;;
   esac
   case " $(lower "${extra_ids[*]-}") " in *" $(lower "$id") "*) die "--with-mod: $id is given twice" ;; esac
   extra_ids+=("$id")
@@ -950,7 +964,10 @@ for config in "${configs[@]}"; do
     fi
     # The harness's start line, which it logs as the game creates the mods: the mods the game runs, in load order, and
     # where it loaded More or Less Rebuff's DLL from.
-    start_line=$(LC_ALL=C grep -a -o -E "\[MLRTEST\] start scenario=$harness_scenario run=$run_id( .*)?\$" "$log_copy" | tail -n 1 || true)
+    # Without a carriage return, as the other lines read from the log, so that a log written with \r\n line endings
+    # doesn't add one to the DLL's path.
+    start_line=$(LC_ALL=C grep -a -o -E "\[MLRTEST\] start scenario=$harness_scenario run=$run_id( .*)?\$" "$log_copy" |
+      tail -n 1 | tr -d '\r' || true)
     logged_mods=
     if [[ $start_line =~ \ mods=([^ ]*) ]]; then
       logged_mods=${BASH_REMATCH[1]}
