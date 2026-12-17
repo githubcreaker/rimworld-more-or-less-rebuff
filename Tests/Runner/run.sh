@@ -18,6 +18,11 @@
 #   stops the whole run with 2 when the first launch doesn't start the harness;
 # - that with --package it tests that folder, checked against its inventory before the run, before each launch and after
 #   the last, and stops when the DLL it builds isn't the package's; and that it loads --with-mod mods before the mod;
+# - that before anything else it lists the game and the mods against the versions last tested, keeps the list as
+#   mods.tsv and gives each the status it should (new, as tested, republished with the same files, changed, with a newer
+#   version Steam hasn't downloaded, not installed, or not compared); that --check-mods only lists them, writing
+#   nothing, and exits with 0, 1 or 2; and that --record-mods records them only after a run that passed, keeping the
+#   lines of mods the run didn't load;
 # - that it stops, having changed nothing, when another run holds a lock, one that didn't finish left something behind,
 #   or the tests' folder holds a save-data or settings files' folder without the runner's mark;
 # - that it moves aside only copies of the mod, by their own packageId, not an add-on that names the mod as a
@@ -102,10 +107,14 @@ BASE="githubcreaker.moreorlessrebuff,mlrtest.harness"
 # A fresh case: a throwaway install whose game is the stand-in, in 1.7.5031's layout, with the game's Data folder, every
 # expansion and a Mods folder in RimWorld.app. Mods holds another copy of the mod, which the runner must move aside and
 # back. Beside RimWorld.app is the Mods folder the game read before 1.7.5031, with another copy of the mod, which the
-# runner must leave alone. Also a log folder with both logs, and a tests' folder. Sets the paths below.
+# runner must leave alone. The install is in a steamapps folder, as in a Steam library, with Steam's record of it, its
+# Version.txt, and an empty Workshop folder. Also a log folder with both logs, and a tests' folder. Sets the paths below.
 setup() {
   area="$WORK/$1"
-  install="$area/rimworld"
+  steamapps="$area/steamapps"
+  install="$steamapps/common/RimWorld"
+  workshop="$steamapps/workshop/content/294100"
+  tested_mods="$area/tested-mods.tsv"
   app="$install/RimWorld.app"
   mods="$app/Mods"
   old_mods="$install/Mods"
@@ -115,10 +124,13 @@ setup() {
   trace="$area/trace"
   out="$area/out"
   local managed="$app/Contents/MacOS" dlc
-  mkdir -p "$managed" "$mods/MoreOrLessRebuff/About" "$old_mods/MoreOrLessRebuff/About" "$app/Data/Core" "$logs" "$tests"
+  mkdir -p "$managed" "$mods/MoreOrLessRebuff/About" "$old_mods/MoreOrLessRebuff/About" "$app/Data/Core" "$logs" "$tests" \
+    "$workshop"
   for dlc in $DLCS; do
     mkdir -p "$app/Data/$dlc"
   done
+  printf '1.7.9999 rev1\r\n' >"$app/Version.txt"
+  game_record 1234567
   ln -s "$REAL_MANAGED"/*.dll "$managed/"
   cp "$ROOT/Tests/Runner/fake-rimworld.sh" "$managed/RimWorld"
   printf '<ModMetaData>\n  <packageId>githubcreaker.MoreOrLessRebuff</packageId>\n</ModMetaData>\n' \
@@ -130,11 +142,20 @@ setup() {
   : >"$trace"
 }
 
+# Steam's record of the case's install, as Steam writes it in the steamapps folder, with build ID $1, installed at
+# 1700000000 (2023-11-14 22:13 UTC).
+game_record() {
+  printf '"AppState"\n{\n\t"appid"\t\t"294100"\n\t"LastUpdated"\t\t"1700000000"\n\t"buildid"\t\t"%s"\n}\n' "$1" \
+    >"$steamapps/appmanifest_294100.acf"
+}
+
 # Runs the runner on the case's install, with a timeout of 3 seconds for each launch, and the harness's 120 to start;
-# START and TIMEOUT give others. Its output goes to $out and its exit status to $status.
+# START and TIMEOUT give others. Its output goes to $out and its exit status to $status. The versions last tested are in
+# the case's own tested-mods.tsv, never the repository's.
 runner() {
   status=0
-  RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT="${TIMEOUT:-3}" \
+  RIMWORLD_DIR="$install" WORKSHOP_DIR="$workshop" MLR_TESTED_MODS="$tested_mods" LOG_DIR="$logs" MLR_TEST_DIR="$tests" \
+    MLR_TEST_TIMEOUT="${TIMEOUT:-3}" \
     MLR_TEST_START_TIMEOUT="${START:-120}" FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
     "$RUNNER" "$@" >"$out" 2>&1 </dev/null || status=$?
 }
@@ -386,8 +407,8 @@ echo "== interrupted"
 setup interrupted
 echo "main hang" >"$behaviors"
 set -m
-RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT=60 \
-  FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
+RIMWORLD_DIR="$install" WORKSHOP_DIR="$workshop" MLR_TESTED_MODS="$tested_mods" LOG_DIR="$logs" MLR_TEST_DIR="$tests" \
+  MLR_TEST_TIMEOUT=60 FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
   "$RUNNER" --headless --config core >"$out" 2>&1 </dev/null &
 pid=$!
 set +m
@@ -671,6 +692,174 @@ setup with-the-mod
 mkdir -p "$area/same/About"
 cp "$mods/MoreOrLessRebuff/About/About.xml" "$area/same/About/About.xml"
 stops "--with-mod with the mod itself" "the tests already load githubcreaker.MoreOrLessRebuff" --with-mod "$area/same"
+
+# 14. The versions of the game and the mods: the list each run starts with and keeps as mods.tsv, --check-mods, which
+# only lists them, and --record-mods, which records them in tested-mods.tsv after a run that passed. The case's Workshop
+# folder holds three items, each with a PublishedFileId.txt, which doesn't count, and Steam's record of them, whose
+# details section has its own manifest key, which isn't the one installed.
+echo "== versions"
+# Workshop item $1, with package ID $2 and modVersion $3, none when it is empty.
+make_item() {
+  mkdir -p "$workshop/$1/About"
+  {
+    printf '<ModMetaData>\n  <packageId>%s</packageId>\n' "$2"
+    [ -z "$3" ] || printf '  <modVersion>%s</modVersion>\n' "$3"
+    printf '</ModMetaData>\n'
+  } >"$workshop/$1/About/About.xml"
+  echo "$1" >"$workshop/$1/About/PublishedFileId.txt"
+}
+# Steam's record of the Workshop items, with a line "<item> <manifest> <timeupdated> <latest_manifest>" for each.
+workshop_record() {
+  local item manifest time latest
+  {
+    printf '"AppWorkshop"\n{\n\t"appid"\t\t"294100"\n\t"WorkshopItemsInstalled"\n\t{\n'
+    while read -r item manifest time latest; do
+      printf '\t\t"%s"\n\t\t{\n\t\t\t"size"\t\t"100"\n\t\t\t"timeupdated"\t\t"%s"\n\t\t\t"manifest"\t\t"%s"\n\t\t}\n' \
+        "$item" "$time" "$manifest"
+    done <<<"$1"
+    printf '\t}\n\t"WorkshopItemDetails"\n\t{\n'
+    while read -r item manifest time latest; do
+      printf '\t\t"%s"\n\t\t{\n\t\t\t"manifest"\t\t"999"\n\t\t\t"timeupdated"\t\t"%s"\n\t\t\t"latest_manifest"\t\t"%s"\n\t\t}\n' \
+        "$item" "$time" "$latest"
+    done <<<"$1"
+    printf '\t}\n}\n'
+  } >"$steamapps/workshop/appworkshop_294100.acf"
+}
+# The line of file $1 for package ID $2, its fields separated by "|".
+tsv_line() { awk -F '\t' -v id="$2" '$1 == id { $1 = $1; print }' OFS='|' "$1" 2>/dev/null || true; }
+# What a case left: anything in the tests' folder, the locks, a tested-mods.tsv.new, and the launches.
+left_by() { listing "$tests"/* "$tests"/.mlrtest-lock "$install/.mlrtest-lock" "$logs/.mlrtest-lock" "$tested_mods.new"; }
+expect() { check "versions: $1" "not in the output" has_line "$out" "$2"; }
+
+setup versions
+make_item 111 someone.ItemOne 1.0
+make_item 222 someone.itemtwo ""
+make_item 444 someone.itemfour 4.0
+workshop_record "111 11 1700000000 11
+222 22 1700000000 22
+444 44 1700000000 44"
+mkdir -p "$area/local/About"
+printf '<ModMetaData>\n  <packageId>someone.local</packageId>\n</ModMetaData>\n' >"$area/local/About/About.xml"
+# The local mod's folder as the runner names it, from cd: TMPDIR can end with a slash, which leaves two in $area.
+local_dir=$(cd "$area/local" && pwd)
+game_sum=$(shasum -a 256 <"$REAL_MANAGED/Assembly-CSharp.dll" | cut -d ' ' -f 1)
+game="ludeon.rimworld|steam 294100|1.7.9999 rev1|2023-11-14 22:13|1234567|$game_sum"
+
+# With no tested-mods.tsv, every line is new, --check-mods exits with 1, and it changes nothing.
+runner --check-mods
+check "versions: --check-mods with no tested-mods.tsv exits with 1" "status $status" same "$status" 1
+expect "the game's line is new" \
+  "  ludeon.rimworld 1.7.9999 rev1, Steam build 1234567, updated 2023-11-14: new: not in $tested_mods"
+expect "and warns" "WARNING: these differ from the versions last tested: ludeon.rimworld."
+check "versions: --check-mods writes nothing, takes no lock and launches nothing" "$(left_by; cat "$trace")" \
+  same "$(left_by; cat "$trace")" ""
+check "versions: --check-mods leaves the logs alone" "changed" same "$(cat "$logs/Player.log")" "the player's log"
+check "versions: and makes no tested-mods.tsv" "made" none_exist "$tested_mods"
+
+# A run that passes, with --record-mods, three Workshop items and a local mod.
+runner --headless --config core --record-mods --with-mod "$workshop/111" --with-mod "$workshop/222" \
+  --with-mod "$workshop/444" --with-mod "$area/local"
+check "versions: the run passes" "status $status" same "$status" 0
+expect "it warns about the new mods before building" \
+  "WARNING: these differ from the versions last tested: ludeon.rimworld, someone.itemfour, someone.ItemOne, someone.itemtwo. The run goes on with them; once it passes, --record-mods records them as tested."
+check "versions: the list comes before the build" "$(grep -n -e '^=== The game' -e '^Building' "$out" | tr '\n' '|')" \
+  same "$(grep -e '^=== The game' -e '^Building' "$out" | cut -c 1-12 | tr '\n' '|')" "=== The game|Building the|"
+mods_tsv="$tests/results/mods.tsv"
+check "versions: mods.tsv starts with its header" "$(head -n 1 "$mods_tsv" 2>&1)" \
+  same "$(head -n 1 "$mods_tsv" 2>/dev/null)" "package_id	source	version	updated	steam_version	sha256	status"
+check "versions: mods.tsv has the game's line first" "$(sed -n 2p "$mods_tsv" 2>&1)" \
+  same "$(sed -n 2p "$mods_tsv" | tr '\t' '|')" "$game|new: not in $tested_mods"
+check "versions: then a line for each mod, in the order of their package IDs" "$(cut -f 1 "$mods_tsv" | tr '\n' ' ')" \
+  same "$(tail -n +3 "$mods_tsv" | cut -f 1 | tr '\n' ' ')" "someone.itemfour someone.ItemOne someone.itemtwo someone.local "
+check "versions: a Workshop item's line" "$(tsv_line "$mods_tsv" someone.ItemOne)" has_match <(tsv_line "$mods_tsv" someone.ItemOne) \
+  "someone\.ItemOne\|workshop 111\|1\.0\|2023-11-14 22:13\|11\|[0-9a-f]{64}\|new: not in .*"
+check "versions: an item with no modVersion has an empty version" "$(tsv_line "$mods_tsv" someone.itemtwo)" has_match \
+  <(tsv_line "$mods_tsv" someone.itemtwo) "someone\.itemtwo\|workshop 222\|\|2023-11-14 22:13\|22\|[0-9a-f]{64}\|new: .*"
+check "versions: a local mod is listed, not compared" "$(tsv_line "$mods_tsv" someone.local)" has_match \
+  <(tsv_line "$mods_tsv" someone.local) "someone\.local\|folder $local_dir\|\|\|\|[0-9a-f]{64}\|not compared, as it isn't from Steam"
+check "versions: outcomes.tsv is as before" "$(head -n 1 "$tests/results/outcomes.tsv")" \
+  same "$(head -n 1 "$tests/results/outcomes.tsv")" "$header"
+expect "it says what it recorded" \
+  "Recorded in $tested_mods as tested: ludeon.rimworld, someone.itemfour, someone.ItemOne, someone.itemtwo."
+expect "and which are new there" \
+  "  These are new there, or recorded at another version: ludeon.rimworld, someone.itemfour, someone.ItemOne, someone.itemtwo."
+check "versions: tested-mods.tsv has the header, the game and the Workshop items, without the local mod or statuses" \
+  "$(cat "$tested_mods" 2>&1)" same "$(cut -f 1 "$tested_mods" | tr '\n' ' '; awk -F '\t' '{ print NF }' "$tested_mods" | sort -u)" \
+  "package_id ludeon.rimworld someone.itemfour someone.ItemOne someone.itemtwo 6"
+check "versions: with the game's line as listed" "$(tsv_line "$tested_mods" ludeon.rimworld)" \
+  same "$(tsv_line "$tested_mods" ludeon.rimworld)" "$game"
+check "versions: and each item's as listed" "$(tsv_line "$tested_mods" someone.ItemOne)" \
+  same "$(tsv_line "$tested_mods" someone.ItemOne)" "$(tsv_line "$mods_tsv" someone.ItemOne | cut -d '|' -f 1-6)"
+check "versions: no tested-mods.tsv.new is left" "left" none_exist "$tested_mods.new"
+
+# As recorded, --check-mods with no --with-mod lists every mod tested-mods.tsv lists, each as tested, and exits with 0.
+cp "$tested_mods" "$area/tested-before"
+cp "$mods_tsv" "$area/mods-before"
+before=$(left_by; lines "$trace")
+runner --check-mods
+check "versions: --check-mods after recording exits with 0" "status $status" same "$status" 0
+expect "the game is as tested" "  ludeon.rimworld 1.7.9999 rev1, Steam build 1234567, updated 2023-11-14: as tested"
+expect "so is each item tested-mods.tsv lists" "  someone.itemtwo (no version), Workshop 222, updated 2023-11-14: as tested"
+check "versions: and nothing warns" "$(cat "$out")" same "$(grep -c WARNING "$out" || true)" 0
+check "versions: it changed nothing" "$(left_by; lines "$trace")" \
+  same "$(left_by; lines "$trace"; cmp "$tested_mods" "$area/tested-before"; cmp "$mods_tsv" "$area/mods-before")" "$before"
+
+# Steam updates the game and an item, republishes another with the same files, and has a newer version of the third; a
+# fourth that tested-mods.tsv lists isn't installed.
+game_record 1234568
+make_item 111 someone.ItemOne 1.1
+echo "new" >"$workshop/111/About/New.txt"
+workshop_record "111 12 1700003600 12
+222 23 1700000000 23
+444 44 1700000000 45"
+printf 'someone.itemthree\tworkshop 333\t3.0\t2023-11-14 22:13\t33\t%064d\n' 0 >>"$tested_mods"
+cp "$tested_mods" "$area/tested-before"
+runner --check-mods
+check "versions: --check-mods with changes exits with 1" "status $status" same "$status" 1
+expect "a game update names the build" \
+  "  ludeon.rimworld 1.7.9999 rev1, Steam build 1234568, updated 2023-11-14: changed since tested: build 1234567 when tested, 1234568 now"
+expect "an item update names the files, the version and when it was published" \
+  "  someone.ItemOne 1.1, Workshop 111, updated 2023-11-14: changed since tested: its files differ; version 1.0 when tested, 1.1 now; published on Steam 2023-11-14 23:13, the tested one 2023-11-14 22:13"
+expect "the same files republished are as tested" \
+  "  someone.itemtwo (no version), Workshop 222, updated 2023-11-14: as tested (Steam republished it with the same files)"
+expect "a version Steam hasn't downloaded yet is named" \
+  "  someone.itemfour 4.0, Workshop 444, updated 2023-11-14: as tested; Steam has a newer version it hasn't downloaded yet"
+expect "an item not installed is named" "  someone.itemthree (no version), Workshop 333: not installed"
+expect "every one but the republished one warns" \
+  "WARNING: these differ from the versions last tested: ludeon.rimworld, someone.itemfour, someone.ItemOne, someone.itemthree."
+runner --check-mods --with-mod "$area/local"
+check "versions: --check-mods with --with-mod lists only that and the game" "$(cut -c 1-40 "$out" | tr '\n' '|')" \
+  same "$(grep -c -e '^  someone\.' "$out" || true)" 1
+expect "a local mod isn't compared" "  someone.local (no version), folder $local_dir: not compared, as it isn't from Steam"
+check "versions: and exits with 1 for the game" "status $status" same "$status" 1
+
+# A run that fails records nothing, and its summary names what differs.
+echo "main fail" >"$behaviors"
+runner --headless --config core --record-mods --with-mod "$workshop/111"
+check "versions: a failed run exits with 1" "status $status" same "$status" 1
+expect "it records nothing" "  --record-mods: nothing recorded, as the run didn't pass"
+expect "its summary names the mods that differed" \
+  "  WARNING: these differed from the versions last tested: ludeon.rimworld, someone.ItemOne (see $tests/results/mods.tsv)"
+check "versions: tested-mods.tsv is as it was" "changed" cmp -s "$tested_mods" "$area/tested-before"
+
+# A run that passes records the game and the item it loaded, and keeps the others' lines.
+: >"$behaviors"
+runner --headless --config core --record-mods --with-mod "$workshop/111"
+check "versions: the run passes again" "status $status" same "$status" 0
+expect "it records the game and the item" "Recorded in $tested_mods as tested: ludeon.rimworld, someone.ItemOne."
+check "versions: the game's line has the new build" "$(tsv_line "$tested_mods" ludeon.rimworld)" \
+  same "$(tsv_line "$tested_mods" ludeon.rimworld)" "${game%|1234567|*}|1234568|$game_sum"
+check "versions: the item's, its new version" "$(tsv_line "$tested_mods" someone.ItemOne)" has_match \
+  <(tsv_line "$tested_mods" someone.ItemOne) "someone\.ItemOne\|workshop 111\|1\.1\|2023-11-14 23:13\|12\|[0-9a-f]{64}"
+# itemthree's line, added at the end above, is put in its place.
+check "versions: the other lines stay as they were" "$(cut -f 1 "$tested_mods" | tr '\n' ' ')" \
+  same "$(grep -v -e '^ludeon' -e '^someone.ItemOne' "$tested_mods" | sort)" \
+  "$(grep -v -e '^ludeon' -e '^someone.ItemOne' "$area/tested-before" | sort)"
+check "versions: in the order of their package IDs" "$(cut -f 1 "$tested_mods" | tr '\n' ' ')" \
+  same "$(cut -f 1 "$tested_mods" | tr '\n' ' ')" "package_id ludeon.rimworld someone.itemfour someone.ItemOne someone.itemthree someone.itemtwo "
+
+setup check-and-record
+stops "--check-mods with --record-mods" "give only one" --check-mods --record-mods
 
 echo
 if [ "$failed" = 0 ]; then

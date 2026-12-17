@@ -42,6 +42,51 @@ Tests/InGame/run.sh --package DIR --inventory FILE --work DIR [--config NAME ...
 
 Before anything else, it checks that `--package` holds exactly the files `--inventory` lists, each with its size and SHA-256, and it tests that folder in place of the mod in the repository: its copy in `Mods` is checked against the inventory before each launch and after the last. The harness reads the mod's internals, so it must be built against the package's DLL: the run stops with 2 if the DLL built from this checkout isn't it. `--work` is the tests' folder, in place of `MLR_TEST_DIR`. The game draws offscreen, as by default.
 
+## The versions of the game and the mods
+
+Steam updates the game, and each Workshop mod, whenever a new version comes out, and a run that passes doesn't say which versions it tested. So before anything else, the script lists the game and the `--with-mod` mods, as installed now, and compares each with the version last tested, which `tested-mods.tsv` here lists. The tests load no Workshop mod of their own, so without `--with-mod` the list is the game alone, which still shows when Steam has updated it between two runs.
+
+A mod is the version last tested when it has the same files. The script compares a SHA-256 of a list of its files, each with its own SHA-256, which leaves out `About/PublishedFileId.txt` and the `.DS_Store` files the Finder adds. It also shows the mod's `modVersion` from `About/About.xml`, but many mods don't give one, and some don't change it. The game is the version last tested when it has the same Steam build and the same `Assembly-CSharp.dll`. A Workshop item that Steam republished with the same files is the version last tested too.
+
+These are warnings, not failures:
+
+- the game or a mod that differs from the version last tested;
+- one that `tested-mods.tsv` doesn't list;
+- a Workshop mod that isn't installed;
+- a Workshop mod that Steam has a newer version of but hasn't downloaded yet, as it downloads updates only while the game isn't running;
+- a mod that changes during the run, after the list is made and before the script copies it into `Mods`.
+
+The run goes on with what's installed, and its summary names them again. A `--with-mod` mod from outside the Workshop folder is listed, but never compared or recorded.
+
+The list is kept as `mods.tsv` in `results`, beside `outcomes.tsv`, so the results that `release.py qualify` keeps for a release say what it was tested with. It has a line for the game, then one for each mod in the order of their package IDs, with these fields, separated by tabs, then a seventh, `status`, which says how it compares:
+
+| Field | What it holds |
+| --- | --- |
+| `package_id` | The package ID; `ludeon.rimworld` for the game. |
+| `source` | `steam 294100` for the game, `workshop <item ID>` for a folder directly in the Workshop folder, or `folder <path>` for any other. |
+| `version` | The game's version, the first line of `RimWorld.app/Version.txt`, or the mod's `modVersion`. Empty when a mod gives none. |
+| `updated` | In UTC, when Steam installed the game's build, or when the Workshop item's version was published. |
+| `steam_version` | Steam's ID for that version: the game's build ID, or the Workshop item's content manifest ID. |
+| `sha256` | The SHA-256 of the game's `RimWorld.app/Contents/MacOS/Assembly-CSharp.dll`, or of the mod's files, as above. |
+
+A mod that isn't installed has only its package ID and source. `tested-mods.tsv` has the same six fields, without `status`. Mods are matched by package ID, whatever its case.
+
+To check without running anything, as after Steam has updated the game:
+
+```bash
+Tests/InGame/run.sh --check-mods
+```
+
+It lists the game and every mod that `tested-mods.tsv` lists, each from its folder in the Workshop folder, so that a mod tested earlier with `--with-mod` is still checked. With `--with-mod`, it lists only the game and those mods. It changes nothing and takes no lock, so it can run at any time. It exits with 0 when each is the version last tested, with 1 otherwise, and with 2 for an option it can't take.
+
+Once a run has passed, it can record the versions it tested:
+
+```bash
+Tests/InGame/run.sh --record-mods
+```
+
+After a run that passed (exit status 0), that writes the game's line, and the line of each Workshop mod that a launch which passed loaded, into `tested-mods.tsv`, in place of their earlier lines, and says which are new there or at another version. A mod that changed during the run isn't recorded, and the lines of mods the run didn't load stay as they were. A run that didn't pass records nothing, and says so in its summary. `--record-mods` doesn't go with `--check-mods`. Commit `tested-mods.tsv` afterward, so that its history shows when the versions tested changed.
+
 ## Scenarios
 
 | Scenario | Checks |
@@ -66,7 +111,8 @@ Before anything else, it checks that `--package` holds exactly the files `--inve
 - It builds the harness (`Harness/bin/`), which builds the mod (`More or Less Rebuff/1.7/Assemblies/MoreOrLessRebuff.dll`) first: the harness references the mod's project, not its built DLL, so an IDE also sees which of the mod's members the tests use. Both are built against the DLLs of the game the tests start, the one in `RIMWORLD_DIR`.
 - It copies the mod, the harness, the add-on and the remover into RimWorld's `Mods` folder, `RimWorld.app/Mods`, where the game looks for local mods from 1.7.5031, as `MLRTest_MoreOrLessRebuff`, `MLRTest_Harness`, `MLRTest_AddOn` and `MLRTest_Remover`, and any `--with-mod` mods as `MLRTest_Extra1` on, and removes them afterwards. The harness's German translation of the mod is kept in `Languages`, beside its folder, as the XML check takes a translation with no English beside it for a mistake, and copied into it. If any is there when it starts, from a run that didn't finish, it stops and asks you to delete it.
 - Any other copy of the mod in `Mods`, such as `MoreOrLessRebuff` from the build's `DeployToRimWorld` option, has the same `packageId` as the test copy, and the game would load only one of them. Only a mod's own `packageId` counts, not one it names as a dependency, so an add-on that depends on More or Less Rebuff stays. So does a local copy of a `--with-mod` mod. Each copy is moved into `$TMPDIR/moreorlessrebuff-ingame-tests/parked-mods` for the run and moved back afterwards, a symbolic link as the same link. If one can't go back, as when something of its name is in `Mods` by then, or that folder holds anything else afterwards, the run fails and says where it is. If a run is killed before it can move it back, the next run stops until you've moved it back to `Mods` and deleted that folder. macOS clears old files from `$TMPDIR` after a few days; if that happens, deploy the mod again. A copy subscribed to on the Steam Workshop can stay: the game gives it a `_steam` suffix, so its `packageId` no longer clashes, and runs only the mods the run names, which are taken from `Mods`.
+- With `--record-mods`, after a run that passed, it updates `tested-mods.tsv` here (see [The versions of the game and the mods](#the-versions-of-the-game-and-the-mods)). It writes the whole file as `tested-mods.tsv.new` first, then puts it in place.
 - Every launch of the game rotates `Player.log` into `Player-prev.log`. Both are backed up first and put back afterwards; a log that wasn't there before the run is deleted. If they can't be put back, the backup stays in `$TMPDIR/moreorlessrebuff-ingame-tests/log-backup`, and the next run stops until you've copied them back and deleted it.
 - The game runs with a throwaway save-data folder (`-savedatafolder`), `savedata` in the tests' folder, so your saves, mod list, settings and options aren't touched. Its `ModsConfig.xml`, written before each launch, lists the mods the launch loads. The settings file each scenario leaves is kept in `settings-left` in the tests' folder, for those that build on it. The run deletes both before the first launch and makes them again, each marked as its own with a file (`.mlrtest-savedata` and `.mlrtest-settings-left`), and stops, changing nothing, at either without its mark, as one already in a folder `MLR_TEST_DIR` names could be. The save-data folder's `Prefs.xml`, written before each launch, gives a window instead of full screen, no sound, a UI scale of 1 that ignores the display's own scaling (with a Retina display's, the UI was smaller than the 900 × 700 settings window, which the screenshots then showed cut off on every side), no learning helper (which covered part of that window), dev mode (with it, the game never resets the UI scale, with an error, for a window it finds too small) and running in the background (without it, a game window that isn't in front stops loading).
 
-Environment variables: `RIMWORLD_DIR` and `LOG_DIR` for other install places, `MLR_TEST_DIR` for the work folder, which `--work` also gives (its path can't have a `=` in it, which the game can't take in an argument), `MLR_TEST_TIMEOUT` (seconds per scenario, default 300) and `MLR_TEST_START_TIMEOUT` (seconds for the harness to start, default 120). The game itself gets `WAYLITH_FATAL_ERROR_DIALOG=0`, so an engine error that ends it prints its message instead of waiting in a dialog, and none of your own `WAYLITH_BACKEND`, which would override `--window` and `--headless`. `WAYLITH_BACKEND` is the engine's, not a RimWorld option, so a game update could change it: then the game would come up in a window again, or not start. Ctrl-C stops the game and the run, and puts everything back.
+Environment variables: `RIMWORLD_DIR`, `WORKSHOP_DIR` and `LOG_DIR` for other install places, `MLR_TESTED_MODS` for another list of the versions last tested than `tested-mods.tsv` here, as the runner's own tests use, `MLR_TEST_DIR` for the work folder, which `--work` also gives (its path can't have a `=` in it, which the game can't take in an argument), `MLR_TEST_TIMEOUT` (seconds per scenario, default 300) and `MLR_TEST_START_TIMEOUT` (seconds for the harness to start, default 120). The game itself gets `WAYLITH_FATAL_ERROR_DIALOG=0`, so an engine error that ends it prints its message instead of waiting in a dialog, and none of your own `WAYLITH_BACKEND`, which would override `--window` and `--headless`. `WAYLITH_BACKEND` is the engine's, not a RimWorld option, so a game update could change it: then the game would come up in a window again, or not start. Ctrl-C stops the game and the run, and puts everything back.

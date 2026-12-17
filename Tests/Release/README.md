@@ -63,9 +63,15 @@ The runner is [`Tests/InGame/run.sh`](../InGame/run.sh), which keeps the contrac
 
 Push `master` last: Manifest.xml's `<manifestUri>` points at it, so mod managers would offer the new version as soon as its commit is there, before it can be downloaded. The Workshop item and the GitHub release come first, from the tag.
 
-1. Set the new version in `Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj`, `About/About.xml` and `About/Manifest.xml`. Add its section to the changelog. Build the DLL, run `check --worktree`, then commit, without pushing.
+1. Set the new version in `Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj`, `About/About.xml` and `About/Manifest.xml`. Add its section to the changelog. Build the DLL and run `check --worktree`. Then check whether Steam has updated the game since the in-game tests last ran:
 
-2. Run `qualify --out DIR` on that commit, with RimWorld closed.
+   ```bash
+   Tests/InGame/run.sh --check-mods
+   ```
+
+   If anything differs, run the in-game tests with `Tests/InGame/run.sh --record-mods`, with RimWorld closed, which takes about ten minutes, and fix what fails. Once it passes, `Tests/InGame/tested-mods.tsv` lists the new versions, and goes in the commit. Then commit, without pushing.
+
+2. Run `qualify --out DIR` on that commit, with RimWorld closed. The versions of the game and the mods it tested with are in `DIR/tests/baseline/results/mods.tsv`.
 
 3. Tag the commit with an annotated tag, as `git tag -a v1.7.0 -m "More or Less Rebuff 1.7.0"`, without pushing it, then run `verify --report DIR/release-report.json`.
 
