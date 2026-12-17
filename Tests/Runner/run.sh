@@ -1,20 +1,31 @@
 #!/usr/bin/env bash
 # Tests Tests/InGame/run.sh itself, the in-game tests' runner, with a stand-in for RimWorld (fake-rimworld.sh) in a
-# throwaway install that links the real game's DLLs, which the build needs. The stand-in writes a Player.log as the game
-# would, per scenario as each case tells it, so the runner's whole run takes seconds. The cases check that the runner
-# reads each kind of log rightly (a pass, a failed check, an error record, an engine error before the game started, an
-# error in a log without the command line, by which the runner tells those apart, a log from another launch, no checks,
-# no RESULT line, no log, a nonzero exit status and a game that doesn't end) and says which scenario a failure builds
-# on; that it launches each scenario as it should, from the settings file the one it builds on left, and draws the game
-# offscreen by default, in a window with --window and not at all with --headless, whatever WAYLITH_BACKEND the caller
-# has; that it stops, having changed nothing, when another run holds a lock, one that didn't finish left something
-# behind, or the tests' folder holds a save-data or settings files' folder without the runner's mark; that it moves
-# aside only copies of the mod, by their own packageId, not an add-on that names the mod as a dependency; that
-# afterwards, also when it is interrupted, it has put back RimWorld's logs and any copy of the mod it moved aside, a
-# relative link as the same link, and removed its own copies and locks; and that it fails when a copy can't go back, or
-# the folder it moved them into holds anything else. It needs the .NET 10 SDK and RimWorld 1.7, which must not be
-# running, and touches neither the game's own folders nor its logs. It prints PASSED or FAILED for each check and exits
-# 1 if any failed.
+# throwaway install that links the real game's DLLs, which the build needs. The install has RimWorld 1.7.5031's layout,
+# with the game's Data and Mods folders in RimWorld.app, and an old Mods folder beside it that the runner must leave
+# alone. The stand-in writes a Player.log as the game would, per launch as each case tells it, so the runner's whole run
+# takes seconds. The cases check:
+# - that the runner reads each kind of log rightly (a pass, a failed check, an error record, an engine error before the
+#   game started, an error in a log without the command line, by which the runner tells those apart, a log from another
+#   launch, no checks, no RESULT line, no log, a nonzero exit status, a game that doesn't end, and a skipped check) and
+#   says which scenario a failure builds on; that it checks the harness's start line, with the mods the game runs, in
+#   their order, and where it loaded the mod's DLL from; and that it writes outcomes.tsv as Tests/Release/release.py
+#   reads it;
+# - that it launches each scenario as it should, from the settings file the one it builds on left, with the mod list of
+#   each configuration in ModsConfig.xml, and draws the game offscreen by default, in a window with --window and not at
+#   all with --headless, whatever WAYLITH_BACKEND the caller has; that a configuration whose expansions aren't installed
+#   isn't run and fails the run;
+# - that it stops a launch early when the game's mod list lacks the harness, or the harness hasn't started in time, and
+#   stops the whole run with 2 when the first launch doesn't start the harness;
+# - that with --package it tests that folder, checked against its inventory before the run, before each launch and after
+#   the last, and stops when the DLL it builds isn't the package's; and that it loads --with-mod mods before the mod;
+# - that it stops, having changed nothing, when another run holds a lock, one that didn't finish left something behind,
+#   or the tests' folder holds a save-data or settings files' folder without the runner's mark;
+# - that it moves aside only copies of the mod, by their own packageId, not an add-on that names the mod as a
+#   dependency; that afterwards, also when it is interrupted, it has put back RimWorld's logs and any copy of the mod it
+#   moved aside, a relative link as the same link, and removed its own copies and locks; and that it fails when a copy
+#   can't go back, or the folder it moved them into holds anything else.
+# It needs the .NET 10 SDK, Python 3.11 or later and RimWorld 1.7, which must not be running, and touches neither the
+# game's own folders nor its logs. It prints PASSED or FAILED for each check and exits 1 if any failed.
 #   Tests/Runner/run.sh
 set -euo pipefail
 
@@ -31,6 +42,8 @@ if pgrep -x RimWorld >/dev/null; then
   echo "RimWorld is running; quit it first." >&2
   exit 2
 fi
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
+  { echo "Python 3.11 or later is needed, for Tests/Release/release.py." >&2; exit 2; }
 
 failed=0
 check() {
@@ -76,38 +89,61 @@ files_exist() {
     [ -f "$f" ] || return 1
   done
 }
+# The number of lines in a file.
+lines() { wc -l <"$1" | tr -d ' '; }
 
-# A fresh case: a throwaway install whose game is the stand-in, with a Mods folder holding another copy of the mod
-# (which the runner must move aside and back), a log folder with both logs, and a tests' folder. Sets the paths below.
+DLCS="Royalty Ideology Biotech Anomaly Odyssey"
+# The mods a configuration's ModsConfig.xml starts with: the game, and for all its expansions.
+CORE="ludeon.rimworld"
+ALL="ludeon.rimworld,ludeon.rimworld.royalty,ludeon.rimworld.ideology,ludeon.rimworld.biotech,ludeon.rimworld.anomaly,ludeon.rimworld.odyssey"
+# The mod and the harness, as the stand-in logs them.
+BASE="githubcreaker.moreorlessrebuff,mlrtest.harness"
+
+# A fresh case: a throwaway install whose game is the stand-in, in 1.7.5031's layout, with the game's Data folder, every
+# expansion and a Mods folder in RimWorld.app. Mods holds another copy of the mod, which the runner must move aside and
+# back. Beside RimWorld.app is the Mods folder the game read before 1.7.5031, with another copy of the mod, which the
+# runner must leave alone. Also a log folder with both logs, and a tests' folder. Sets the paths below.
 setup() {
   area="$WORK/$1"
   install="$area/rimworld"
-  mods="$install/Mods"
+  app="$install/RimWorld.app"
+  mods="$app/Mods"
+  old_mods="$install/Mods"
   logs="$area/logs"
   tests="$area/tests"
   behaviors="$area/behaviors"
   trace="$area/trace"
   out="$area/out"
-  local managed="$install/RimWorld.app/Contents/MacOS"
-  mkdir -p "$managed" "$mods/MoreOrLessRebuff/About" "$logs" "$tests"
+  local managed="$app/Contents/MacOS" dlc
+  mkdir -p "$managed" "$mods/MoreOrLessRebuff/About" "$old_mods/MoreOrLessRebuff/About" "$app/Data/Core" "$logs" "$tests"
+  for dlc in $DLCS; do
+    mkdir -p "$app/Data/$dlc"
+  done
   ln -s "$REAL_MANAGED"/*.dll "$managed/"
   cp "$ROOT/Tests/Runner/fake-rimworld.sh" "$managed/RimWorld"
   printf '<ModMetaData>\n  <packageId>githubcreaker.MoreOrLessRebuff</packageId>\n</ModMetaData>\n' \
     >"$mods/MoreOrLessRebuff/About/About.xml"
+  cp "$mods/MoreOrLessRebuff/About/About.xml" "$old_mods/MoreOrLessRebuff/About/About.xml"
   echo "the player's log" >"$logs/Player.log"
   echo "the player's previous log" >"$logs/Player-prev.log"
   : >"$behaviors"
   : >"$trace"
 }
 
-# Runs the runner on the case's install, with a timeout of 3 seconds for each launch; its output goes to $out and its
-# exit status to $status.
+# Runs the runner on the case's install, with a timeout of 3 seconds for each launch, and the harness's 120 to start;
+# START and TIMEOUT give others. Its output goes to $out and its exit status to $status.
 runner() {
   status=0
-  RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT=3 \
-    FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
+  RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT="${TIMEOUT:-3}" \
+    MLR_TEST_START_TIMEOUT="${START:-120}" FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
     "$RUNNER" "$@" >"$out" 2>&1 </dev/null || status=$?
 }
+
+# The trace line of a launch, by its scenario and configuration.
+traced() { grep -E "^$1 config=$2 " "$trace" || true; }
+
+# The row of outcomes.tsv in folder $1 for a configuration and a scenario, its fields separated by "|".
+outcome() { awk -F '\t' -v c="$2" -v s="$3" '$1 == c && $2 == s { $1 = $1; print }' OFS='|' "$1/results/outcomes.tsv" 2>/dev/null || true; }
 
 # What the runner must have put back or removed once it has ended, however it ended: the player's logs, and its locks
 # and the logs' backup; check_put_back adds the mods.
@@ -127,11 +163,13 @@ check_put_back() {
     test -f "$mods/MoreOrLessRebuff/About/About.xml"
   check "$case: its own copies are gone" "$(listing "$mods"/*)" \
     same "$(listing "$mods"/*)" "MoreOrLessRebuff "
+  check "$case: the old Mods folder beside RimWorld.app is as it was" "$(listing "$old_mods"/*)" \
+    same "$(listing "$old_mods"/* "$old_mods/MoreOrLessRebuff/About"/*)" "MoreOrLessRebuff About.xml "
   check_locks_gone "$case"
   check "$case: its parking folder is gone" "left" none_exist "$tests/parked-mods"
 }
 
-# 1. A whole run, each scenario's log of another kind.
+# 1. A whole run of one configuration, each scenario's log of another kind.
 echo "== logs"
 setup logs
 cat >"$behaviors" <<'EOF'
@@ -146,90 +184,112 @@ addon-last no-result
 addon-last-off no-log
 remove no-marker-error
 restore no-marker
+save skip
 EOF
-runner --headless
+runner --headless --config core
 check "logs: the runner exits with 1" "status $status" same "$status" 1
 expect() { check "logs: $1" "not in the output" has_line "$out" "$2"; }
-expect "a pass is PASSED" "PASSED main: scenario=main checks=1 failed=0 errors=0"
-expect "a failed check is printed" "FAIL a check (what went wrong)"
-expect "a RESULT FAIL fails the scenario" "FAILED reload: RESULT FAIL scenario=reload checks=1 failed=1 errors=0"
-expect "an error record fails it" "FAILED language: 1 error record(s) in the log"
+expect "a pass is PASSED" "PASSED core: main: scenario=main checks=1 failed=0 errors=0"
+expect "a failed check is printed" "  FAIL a check (what went wrong)"
+expect "a RESULT FAIL fails the scenario" "FAILED core: reload: RESULT FAIL scenario=reload checks=1 failed=1 errors=0"
+expect "an error record fails it" "FAILED core: language: 1 error record(s) in the log"
 expect "an engine error before the game started is reported" "note: 1 error record(s) from the engine before the game started, not counted"
-expect "and doesn't fail it" "PASSED german: scenario=german checks=1 failed=0 errors=0"
-expect "a log from another launch fails it" "FAILED addon: the log isn't from this launch"
-expect "a nonzero exit status fails it, which builds on a failure" "FAILED addon-off: the game exited with status 3; it builds on addon, which failed"
-expect "no checks fails it" "FAILED addon-on: no checks ran; it builds on addon-off, which failed"
-expect "a game that doesn't end is stopped, and fails it" "FAILED addon-language: the game was stopped after 3s; it builds on addon-on, which failed"
-expect "no RESULT line fails it" "FAILED addon-last: no RESULT line"
-expect "no log fails it" "FAILED addon-last-off: the log isn't from this launch; no RESULT line; it builds on addon-last, which failed"
-expect "an error in a log without the command line fails it" "FAILED remove: 1 error record(s) in the log"
-expect "a log without the command line and with no error passes" "PASSED restore: scenario=restore checks=1 failed=0 errors=0"
-expect "a scenario after a failed one passes on its own" "PASSED addon-last-on: scenario=addon-on checks=1 failed=0 errors=0"
+expect "and doesn't fail it" "PASSED core: german: scenario=german checks=1 failed=0 errors=0"
+expect "a log from another launch fails it" "FAILED core: addon: the log isn't from this launch"
+expect "a nonzero exit status fails it, which builds on a failure" "FAILED core: addon-off: the game exited with status 3; it builds on addon, which failed"
+expect "no checks fails it" "FAILED core: addon-on: no checks ran; it builds on addon-off, which failed"
+expect "a game that doesn't end is stopped, and fails it" "FAILED core: addon-language: the game was stopped after 3s; it builds on addon-on, which failed"
+expect "no RESULT line fails it" "FAILED core: addon-last: no RESULT line"
+expect "no log fails it" "FAILED core: addon-last-off: the log isn't from this launch; no RESULT line; it builds on addon-last, which failed"
+expect "an error in a log without the command line fails it" "FAILED core: remove: 1 error record(s) in the log"
+expect "a log without the command line and with no error passes" "PASSED core: restore: scenario=restore checks=1 failed=0 errors=0"
+expect "a skipped check is printed" "  SKIP the settings window checks: a headless game draws no UI"
+expect "a scenario after a failed one passes on its own" "PASSED core: addon-last-on: scenario=addon-on checks=1 failed=0 errors=0"
 expect "another copy of the mod is moved aside" "Moving Mods/MoreOrLessRebuff aside for the run; it goes back afterwards"
 check "logs: the summary lists a failure with its reasons" "not in the output" has_match "$out" \
-  '  addon-off: FAILED in [0-9]+ s \(the game exited with status 3; it builds on addon, which failed\)'
-check "logs: and a pass" "not in the output" has_match "$out" '  main: passed in [0-9]+ s'
+  '  core: addon-off FAILED in [0-9]+ s \(the game exited with status 3; it builds on addon, which failed\)'
+check "logs: and a pass" "not in the output" has_match "$out" '  core: main passed in [0-9]+ s'
 
-# Each launch: whether the game starts a colony (-quicktest), the mods and their order, the harness's scenario, the
-# add-on's order and the screenshots' folder, and the settings file it starts with. With --headless, the engine gets no
-# WAYLITH_BACKEND, and WAYLITH_FATAL_ERROR_DIALOG=0.
+# Each launch: whether the game starts a colony (-quicktest), the mods and their order in ModsConfig.xml, the
+# harness's scenario, the add-on's order and the screenshots' folder, and the settings file it starts with. With
+# --headless, the engine gets no WAYLITH_BACKEND, and WAYLITH_FATAL_ERROR_DIALOG=0. No -mod=, which would load every
+# expansion.
 launch() {
   local name=$1 settings=$2 quicktest=$3 mod_list=$4 scenario=$5 extra=$6 line
-  line=$(grep -E "^$name settings=" "$trace" || true)
+  line=$(traced "$name" core)
   local ok=1 detail="$line"
-  case "$line" in "$name settings=$settings backend=unset dialog=0 args="*) ;; *) ok=0 ;; esac
+  case "$line" in "$name config=core settings=$settings backend=unset dialog=0 mods=$CORE,$mod_list args="*) ;; *) ok=0 ;; esac
   case "$line" in *" -quicktest "* | *"args=-quicktest "*) [ "$quicktest" = yes ] || ok=0 ;; *) [ "$quicktest" = no ] || ok=0 ;; esac
-  case "$line" in *" -mod=$mod_list "*) ;; *) ok=0 ;; esac
   case "$line" in *" -mlrtest=$scenario "*) ;; *) ok=0 ;; esac
+  case "$line" in *"-mod="*) ok=0 ;; esac
   case "$extra" in
     last) case "$line" in *" -mlrtestaddon=last"*) ;; *) ok=0 ;; esac
       case "$line" in *"-mlrtestshots="*) ok=0 ;; esac ;;
     *) case "$line" in *"-mlrtestaddon="*) ok=0 ;; esac
-      case "$line" in *"-mlrtestshots="*) ;; *) ok=0 ;; esac ;;
+      case "$line" in *" -mlrtestshots=$tests/results/core") ;; *) ok=0 ;; esac ;;
   esac
   check "launch of $name: settings from $settings, -quicktest $quicktest, mods $mod_list" "$detail" same "$ok" 1
 }
-base="githubcreaker.MoreOrLessRebuff,mlrtest.harness"
-launch main none yes "$base" main first
-launch reload main yes "$base" reload first
-launch language main no "$base" language first
-launch german main no "$base" german first
-launch addon main yes "mlrtest.addon,$base" addon first
-launch addon-off addon yes "$base" addon-off first
-launch addon-on addon-off yes "mlrtest.addon,$base" addon-on first
-launch addon-language addon-on no "mlrtest.addon,$base" addon-language first
-launch addon-last main yes "$base,mlrtest.addon" addon last
-launch addon-last-off addon-last yes "$base" addon-off last
-launch addon-last-on addon-last-off yes "$base,mlrtest.addon" addon-on last
-launch addon-last-language addon-last-on no "$base,mlrtest.addon" addon-language last
-launch remove main yes "$base,mlrtest.remover" remove first
-launch restore remove yes "$base" restore first
-launch save none yes "$base" save first
-launch load save no "$base" load first
-check "logs: one launch for each scenario" "$(wc -l <"$trace" | tr -d ' ') launches" same "$(wc -l <"$trace" | tr -d ' ')" 16
+launch main none yes "$BASE" main first
+launch reload main yes "$BASE" reload first
+launch language main no "$BASE" language first
+launch german main no "$BASE" german first
+launch addon main yes "mlrtest.addon,$BASE" addon first
+launch addon-off addon yes "$BASE" addon-off first
+launch addon-on addon-off yes "mlrtest.addon,$BASE" addon-on first
+launch addon-language addon-on no "mlrtest.addon,$BASE" addon-language first
+launch addon-last main yes "$BASE,mlrtest.addon" addon last
+launch addon-last-off addon-last yes "$BASE" addon-off last
+launch addon-last-on addon-last-off yes "$BASE,mlrtest.addon" addon-on last
+launch addon-last-language addon-last-on no "$BASE,mlrtest.addon" addon-language last
+launch remove main yes "$BASE,mlrtest.remover" remove first
+launch restore remove yes "$BASE" restore first
+launch save none yes "$BASE" save first
+launch load save no "$BASE" load first
+check "logs: one launch for each scenario" "$(lines "$trace") launches" same "$(lines "$trace")" 16
 check "logs: the save-data folder and the settings files' folder have their marks" "$(listing "$tests"/*/.mlrtest-*)" \
   files_exist "$tests/savedata/.mlrtest-savedata" "$tests/settings-left/.mlrtest-settings-left"
+check "logs: each launch's log is kept" "$(listing "$tests/results/core"/player-*.log)" \
+  files_exist "$tests/results/core/player-main.log" "$tests/results/core/player-load.log"
+
+# outcomes.tsv: its first line as release.py reads it, and a row for each launch.
+header=$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import release; print(release.OUTCOMES_HEADER)' \
+  "$ROOT/Tests/Release")
+check "logs: outcomes.tsv starts with the line release.py reads" "$(head -n 1 "$tests/results/outcomes.tsv" 2>&1)" \
+  same "$(head -n 1 "$tests/results/outcomes.tsv" 2>/dev/null)" "$header"
+check "logs: and has a row for each launch" "$(lines "$tests/results/outcomes.tsv") lines" \
+  same "$(lines "$tests/results/outcomes.tsv")" 17
+row() { check "logs: outcomes.tsv: $1" "$(outcome "$tests" core "$2")" same "$(outcome "$tests" core "$2")" "$3"; }
+row "a pass" main "core|main|PASSED|1|0|$CORE,$BASE||"
+row "a failure, with its reason" reload "core|reload|FAILED|1|0|$CORE,$BASE||RESULT FAIL scenario=reload checks=1 failed=1 errors=0"
+row "an engine error before the game started" german "core|german|PASSED|1|1|$CORE,$BASE||"
+row "a log from another launch" addon "core|addon|FAILED|1|0|||the log isn't from this launch"
+row "a skipped check, by the words before its colon" save "core|save|PASSED|1|0|$CORE,$BASE|the settings window checks|"
 check_put_back logs
 
 # 2. A log folder with no Player-prev.log: the runner deletes the one the game made.
 echo "== no previous log"
 setup no-prev-log
 rm "$logs/Player-prev.log"
-runner --headless
+runner --headless --config core
 check "no previous log: the runner passes" "status $status" same "$status" 0
 check "no previous log: the player's log is back and no Player-prev.log is left" "$(listing "$logs"/*)" \
   same "$(cat "$logs/Player.log"; listing "$logs"/*)" "the player's log
 Player.log "
 # The folders that run left are marked as the tests' own, so the next run deletes them and passes.
-runner --headless
+runner --headless --config core
 check "no previous log: a second run in the same tests' folder passes" "status $status" same "$status" 0
 
 # 3. Stops before changing anything: a lock another run holds, one a run that didn't finish left, and the copies and
-# backups such a run leaves.
+# backups such a run leaves. Options after the message go to the runner, which otherwise runs with --headless.
 stops() {
   local case=$1 message=$2 before
+  shift 2
   before=$(cat "$logs/Player.log"; listing "$mods"/*)
-  runner --headless
+  if [ $# -eq 0 ]; then
+    set -- --headless
+  fi
+  runner "$@"
   check "$case: the runner stops with 2" "status $status" same "$status" 2
   check "$case: it says why" "$(cat "$out")" has_text "$out" "$message"
   check "$case: it launched nothing" "$(cat "$trace")" same "$(cat "$trace")" ""
@@ -303,6 +363,23 @@ stops "an unmarked settings files' folder" "settings-left isn't a folder of sett
 check "an unmarked settings files' folder: it is as it was" "$(ls -AR "$tests/settings-left")" \
   same "$(ls -AR "$tests/settings-left"; cat "$tests/settings-left/main.xml")" "$before"
 
+# An install from before 1.7.5031, whose Data and Mods folders are beside RimWorld.app: the game would read no mod
+# from RimWorld.app/Mods, so the runner stops and says which version it needs.
+setup old-layout
+mv "$app/Data" "$install/Data"
+stops "no Data folder in RimWorld.app" "run.sh needs RimWorld 1.7.5031 or later, which keeps it in RimWorld.app"
+setup no-mods-folder
+rm -rf "$mods"
+stops "no Mods folder in RimWorld.app" "run.sh needs RimWorld 1.7.5031 or later, which makes it there when started once"
+
+# Options the runner can't take.
+setup bad-config
+stops "an unknown configuration" "--config needs one of: core all" --config nope
+setup twice-config
+stops "a configuration given twice" "--config core is given twice" --config core --config core
+setup bad-start-timeout
+START=soon stops "a start timeout that isn't a number" "MLR_TEST_START_TIMEOUT is soon, not a number of seconds"
+
 # 4. Interrupted, as Ctrl-C does, while the game runs: the runner and the game, in a process group of their own, get
 # SIGINT, and the runner still puts everything back.
 echo "== interrupted"
@@ -311,7 +388,7 @@ echo "main hang" >"$behaviors"
 set -m
 RIMWORLD_DIR="$install" LOG_DIR="$logs" MLR_TEST_DIR="$tests" MLR_TEST_TIMEOUT=60 \
   FAKE_BEHAVIORS="$behaviors" FAKE_TRACE="$trace" FAKE_LOG_DIR="$logs" \
-  "$RUNNER" --headless >"$out" 2>&1 </dev/null &
+  "$RUNNER" --headless --config core >"$out" 2>&1 </dev/null &
 pid=$!
 set +m
 # The build comes first, which can take a minute.
@@ -323,7 +400,7 @@ sleep 1
 kill -INT -- "-$pid" 2>/dev/null || true
 status=0
 wait "$pid" || status=$?
-check "interrupted: the game was running" "$(cat "$trace")" has_text "$trace" "main settings=none"
+check "interrupted: the game was running" "$(cat "$trace")" has_text "$trace" "main config=core settings=none"
 check "interrupted: the runner exits with 130" "status $status" same "$status" 130
 check_put_back interrupted
 
@@ -350,8 +427,8 @@ printf '<ModMetaData>\n  <packageId>\n    GithubCreaker.MoreOrLessRebuff\n  </pa
 printf '<ModMetaData>\n  <packageId>githubcreaker.moreorlessrebuff</packageId>\n</ModMetaData>\n' \
   >"$install/source/MoreOrLessRebuff/About/About.xml"
 # Found from Mods, as $install/source/MoreOrLessRebuff, but not from the parking folder, where it would be in $tests.
-ln -s ../source/MoreOrLessRebuff "$mods/MoreOrLessRebuff-Linked"
-runner --headless
+ln -s ../../source/MoreOrLessRebuff "$mods/MoreOrLessRebuff-Linked"
+runner --headless --config core
 check "other mods: the runner passes" "status $status" same "$status" 0
 check "other mods: the copy of the mod that is a link is moved aside" "not in the output" has_line "$out" \
   "Moving Mods/MoreOrLessRebuff-Linked aside for the run; it goes back afterwards"
@@ -362,9 +439,11 @@ check "other mods: the add-on that depends on the mod isn't" "$(grep -F 'Moving 
 check "other mods: the add-on is in Mods as it was" "$(listing "$mods"/*)" \
   has_text "$mods/MoreOrLessRebuff-AddOn/About/About.xml" "<packageId>someone.MoreOrLessRebuffAddOn</packageId>"
 check "other mods: the link is back, to the same target" "$(readlink "$mods/MoreOrLessRebuff-Linked" 2>&1)" \
-  same "$(readlink "$mods/MoreOrLessRebuff-Linked")" "../source/MoreOrLessRebuff"
+  same "$(readlink "$mods/MoreOrLessRebuff-Linked")" "../../source/MoreOrLessRebuff"
 check "other mods: so are the other copies of the mod, and nothing else" "$(listing "$mods"/*)" \
   same "$(listing "$mods"/*)" "MoreOrLessRebuff MoreOrLessRebuff-AddOn MoreOrLessRebuff-Linked MoreOrLessRebuff-Wrapped "
+check "other mods: the copy in the old Mods folder isn't moved" "$(grep -F 'Moving Mods/' "$out" | tr '\n' '|')" \
+  test -f "$old_mods/MoreOrLessRebuff/About/About.xml"
 check_logs_back "other mods"
 check_locks_gone "other mods"
 check "other mods: its parking folder is gone" "left" none_exist "$tests/parked-mods"
@@ -374,7 +453,7 @@ check "other mods: its parking folder is gone" "left" none_exist "$tests/parked-
 echo "== a mod that can't go back"
 setup blocked
 echo "main block-parked" >"$behaviors"
-runner --headless
+runner --headless --config core
 check "blocked: the runner exits with 1" "status $status" same "$status" 1
 check "blocked: it says where the mod is" "$(cat "$out")" has_text "$out" \
   "couldn't move every mod back to $mods; the rest are in $tests/parked-mods. Move them back, then delete it."
@@ -390,7 +469,7 @@ check_locks_gone blocked
 echo "== something else in parked-mods"
 setup stray-file
 echo "main add-to-parked" >"$behaviors"
-runner --headless
+runner --headless --config core
 check "stray file: the runner exits with 1" "status $status" same "$status" 1
 check "stray file: it says why" "$(cat "$out")" has_text "$out" "$tests/parked-mods isn't empty; check it, then delete it"
 check "stray file: parked-mods is left with only that file" "$(listing "$tests/parked-mods"/*)" \
@@ -407,22 +486,191 @@ echo "== display"
 display() {
   local case=$1 option=$2 backend=$3 headless=$4 wrong
   setup "display-$case"
-  WAYLITH_BACKEND=macos runner ${option:+"$option"}
+  WAYLITH_BACKEND=macos runner ${option:+"$option"} --config core
   check "display $case: the runner passes" "status $status" same "$status" 0
-  wrong=$(grep -v -E "^[a-z-]+ settings=[a-z-]+ backend=$backend dialog=0 args=" "$trace" || true)
+  wrong=$(grep -v -E "^[a-z-]+ config=core settings=[a-z-]+ backend=$backend dialog=0 mods=" "$trace" || true)
   check "display $case: every launch has backend=$backend and dialog=0" "$wrong" same "$wrong" ""
   wrong=$(grep -c -e " -Headless " "$trace" || true)
   check "display $case: -Headless in $headless of 16 launches" "$wrong" same "$wrong" "$headless"
-  check "display $case: 16 launches" "$(wc -l <"$trace" | tr -d ' ')" same "$(wc -l <"$trace" | tr -d ' ')" 16
+  check "display $case: 16 launches" "$(lines "$trace")" same "$(lines "$trace")" 16
 }
 display default "" offscreen 0
 display window --window unset 0
 display headless --headless unset 16
 setup display-both
-runner --window --headless
-check "display both: --window with --headless stops with 2" "status $status" same "$status" 2
-check "display both: it says why" "$(cat "$out")" has_text "$out" "give only one of --window and --headless"
-check "display both: it launched nothing" "$(cat "$trace")" same "$(cat "$trace")" ""
+stops "display both: --window with --headless" "give only one of --window and --headless" --window --headless
+
+# 9. The configurations: by default core, with no expansion, then all, with every one, each from a fresh save-data
+# folder, so that main starts with no settings file in each. One whose expansions aren't installed isn't run, and fails
+# the run.
+echo "== configurations"
+setup configs
+runner --headless
+check "configurations: the runner passes" "status $status" same "$status" 0
+check "configurations: 32 launches" "$(lines "$trace")" same "$(lines "$trace")" 32
+check "configurations: core first" "$(head -n 1 "$trace")" has_text <(head -n 1 "$trace") "main config=core "
+check "configurations: core loads no expansion" "$(traced addon core)" \
+  has_text <(traced addon core) " mods=$CORE,mlrtest.addon,$BASE args="
+check "configurations: all loads every expansion, in their order" "$(traced addon all)" \
+  has_text <(traced addon all) " mods=$ALL,mlrtest.addon,$BASE args="
+check "configurations: all's main starts with no settings file" "$(traced main all)" \
+  has_text <(traced main all) "main config=all settings=none "
+check "configurations: and its reload with all's main's" "$(traced reload all)" \
+  has_text <(traced reload all) "reload config=all settings=main "
+check "configurations: a row for each launch" "$(lines "$tests/results/outcomes.tsv") lines" \
+  same "$(lines "$tests/results/outcomes.tsv")" 33
+check "configurations: with the expansions among the mods" "$(outcome "$tests" all main)" \
+  same "$(outcome "$tests" all main)" "all|main|PASSED|1|0|$ALL,$BASE||"
+check "configurations: each one's logs in its own folder" "$(listing "$tests/results"/*)" \
+  files_exist "$tests/results/core/player-load.log" "$tests/results/all/player-load.log"
+
+setup not-installed
+rm -rf "$app/Data/Biotech"
+runner --headless --config all --config core
+check "not installed: the runner exits with 1" "status $status" same "$status" 1
+check "not installed: it says why" "not in the output" has_line "$out" \
+  "=== all: not run, as these expansions aren't installed: Biotech"
+check "not installed: it runs the other" "$(lines "$trace") launches" same "$(lines "$trace")" 16
+check "not installed: outcomes.tsv has a NOT RUN row for it" "$(outcome "$tests" all '*')" \
+  same "$(outcome "$tests" all '*')" "all|*|NOT RUN|||||not installed: Biotech"
+
+# 10. The harness's start line: the mods the game runs, as the run asked and in its order, and the mod's DLL from the
+# test copy.
+echo "== start line"
+setup start-line
+cat >"$behaviors" <<'EOF'
+reload drop-mod
+language swap-mods
+german other-dll
+EOF
+runner --headless --config core
+check "start line: the runner exits with 1" "status $status" same "$status" 1
+expect() { check "start line: $1" "not in the output" has_line "$out" "$2"; }
+expect "a mod the game didn't load fails the launch" \
+  "FAILED core: reload: active mods githubcreaker.moreorlessrebuff,ludeon.rimworld, not the githubcreaker.moreorlessrebuff,ludeon.rimworld,mlrtest.harness asked for"
+expect "so does another order" \
+  "FAILED core: language: the mods loaded in the order mlrtest.harness,githubcreaker.moreorlessrebuff, not githubcreaker.moreorlessrebuff,mlrtest.harness as asked"
+expect "and a DLL loaded from elsewhere" \
+  "FAILED core: german: More or Less Rebuff was loaded from /elsewhere/MoreOrLessRebuff.dll, not $mods/MLRTest_MoreOrLessRebuff/1.7/Assemblies/MoreOrLessRebuff.dll"
+expect "a launch with the test copy's DLL passes" "PASSED core: main: scenario=main checks=1 failed=0 errors=0"
+
+# 11. A launch that can't pass is stopped early: one whose mod list lacks the harness, at once, and one whose harness
+# hasn't started within MLR_TEST_START_TIMEOUT. Errors the game logs as it is stopped aren't counted. Until a launch of
+# the run has started the harness, one that doesn't stops the whole run with 2, as every later launch would fail too.
+echo "== stopped early"
+setup stopped-early
+cat >"$behaviors" <<'EOF'
+reload no-harness
+language no-start
+EOF
+START=6 TIMEOUT=60 runner --headless --config core
+check "stopped early: the runner exits with 1" "status $status" same "$status" 1
+expect() { check "stopped early: $1" "not in the output" has_line "$out" "$2"; }
+expect "a launch whose mod list lacks the harness is stopped, and fails" \
+  "FAILED core: reload: the harness didn't start; stopped early, as the game loaded ludeon.rimworld, githubcreaker.moreorlessrebuff, without mlrtest.harness; no RESULT line"
+expect "so is one whose harness doesn't start in time" \
+  "FAILED core: language: the harness didn't start; stopped early, as the harness didn't start within 6 s; no RESULT line"
+check "stopped early: the one without the harness, before the start timeout" "not in the output" has_match "$out" \
+  '  core: reload FAILED in [0-5] s .*'
+check "stopped early: every launch ran" "$(lines "$trace") launches" same "$(lines "$trace")" 16
+check_put_back "stopped early"
+
+setup first-launch
+echo "main no-start" >"$behaviors"
+START=4 TIMEOUT=60 runner --headless --config core
+check "first launch: the runner stops with 2" "status $status" same "$status" 2
+check "first launch: it says why" "$(cat "$out")" has_text "$out" "the harness didn't start in the run's first launch, so the run stopped there"
+check "first launch: it launched nothing more" "$(lines "$trace") launches" same "$(lines "$trace")" 1
+check "first launch: outcomes.tsv has the launch's row" "$(outcome "$tests" core main)" \
+  same "$(outcome "$tests" core main)" "core|main|FAILED||0|||the harness didn't start; stopped early, as the harness didn't start within 4 s; no RESULT line"
+check_put_back "first launch"
+
+# 12. A package, as release.py qualifies one: the run tests that folder, checked against its inventory, written by
+# release.py's own code, before anything else, before each launch and after the last, and keeps its work in --work.
+echo "== package"
+# Makes a package of the mod folder, as built, in $area/package, and its inventory in $area/inventory.txt.
+make_package() {
+  rsync -a --exclude .DS_Store "$ROOT/More or Less Rebuff/" "$area/package/"
+  write_inventory
+}
+# The package's inventory as release.py writes it.
+package_inventory() {
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import release
+from pathlib import Path
+print(release.folder_inventory(Path(sys.argv[2])), end="")' "$ROOT/Tests/Release" "$area/package"
+}
+write_inventory() { package_inventory >"$area/inventory.txt"; }
+setup package
+make_package
+runner --package "$area/package" --inventory "$area/inventory.txt" --work "$area/work" --config core
+check "package: the runner passes" "status $status" same "$status" 0
+check "package: its outcomes are in the work folder" "$(listing "$area/work/results"/* "$tests"/*)" \
+  test -f "$area/work/results/outcomes.tsv"
+check "package: and nothing is in the default one" "$(listing "$tests"/*)" none_exist "$tests/results" "$tests/savedata"
+check "package: 16 launches, each PASSED" "$(cut -f 3 "$area/work/results/outcomes.tsv" | sort | uniq -c | tr '\n' '|')" \
+  same "$(tail -n +2 "$area/work/results/outcomes.tsv" | cut -f 3 | sort | uniq -c | tr -s ' ')" " 16 PASSED"
+check "package: the package is as it was" "changed" same "$(package_inventory)" "$(cat "$area/inventory.txt")"
+check_put_back package
+check "package: the work folder's lock and log backup are gone" "$(listing "$area/work"/.mlrtest-lock "$area/work/log-backup")" \
+  none_exist "$area/work/.mlrtest-lock" "$area/work/log-backup"
+
+setup package-changed
+make_package
+echo "reload change-copy" >"$behaviors"
+runner --package "$area/package" --inventory "$area/inventory.txt" --work "$area/work" --config core
+check "copy changed: the runner exits with 1" "status $status" same "$status" 1
+check "copy changed: the launch after the change fails" "not in the output" has_line "$out" \
+  "FAILED core: language: the copy of More or Less Rebuff in Mods isn't the package's"
+check "copy changed: the launch that made it passed" "not in the output" has_line "$out" \
+  "PASSED core: reload: scenario=reload checks=1 failed=0 errors=0"
+check "copy changed: so does the check after the last launch" "not in the output" has_line "$out" \
+  "  After the last launch, the copy of More or Less Rebuff in Mods wasn't the package's."
+
+setup package-extra-file
+make_package
+echo stray >"$area/package/stray.txt"
+stops "a package that isn't its inventory's" "package isn't the package its inventory" \
+  --package "$area/package" --inventory "$area/inventory.txt" --config core
+
+setup package-other-dll
+make_package
+printf '\0' >>"$area/package/1.7/Assemblies/MoreOrLessRebuff.dll"
+write_inventory
+stops "a package whose DLL isn't the one built here" "isn't the package's" \
+  --package "$area/package" --inventory "$area/inventory.txt" --config core
+check "a package whose DLL isn't the one built here: it says to build it from this commit" "$(cat "$out")" \
+  has_text "$out" "build the package from this commit"
+
+setup package-alone
+make_package
+stops "--package without --inventory" "--package and --inventory go together" --package "$area/package" --config core
+
+# 13. Other mods, as release.py gives a group's Workshop items: each copied into Mods and loaded before the mod, and the
+# add-on where it comes first, in the order given. A local copy of one, with its packageId, goes aside for the run.
+echo "== other mods given"
+setup with-mod
+mkdir -p "$area/one/About" "$area/two/About" "$mods/OneLocal/About"
+printf '<ModMetaData>\n  <packageId>someone.ModOne</packageId>\n</ModMetaData>\n' >"$area/one/About/About.xml"
+echo 1234 >"$area/one/About/PublishedFileId.txt"
+printf '<ModMetaData>\n  <packageId>someone.modtwo</packageId>\n</ModMetaData>\n' >"$area/two/About/About.xml"
+cp "$area/one/About/About.xml" "$mods/OneLocal/About/About.xml"
+runner --headless --config core --with-mod "$area/one" --with-mod "$area/two"
+check "with mods: the runner passes" "status $status" same "$status" 0
+check "with mods: they load before the mod" "$(traced main core)" \
+  has_text <(traced main core) " mods=$CORE,someone.modone,someone.modtwo,$BASE args="
+check "with mods: and before the add-on" "$(traced addon core)" \
+  has_text <(traced addon core) " mods=$CORE,someone.modone,someone.modtwo,mlrtest.addon,$BASE args="
+check "with mods: a local copy of one is moved aside" "not in the output" has_line "$out" \
+  "Moving Mods/OneLocal aside for the run; it goes back afterwards"
+check "with mods: it is back, and the run's copies are gone" "$(listing "$mods"/*)" \
+  same "$(listing "$mods"/*)" "MoreOrLessRebuff OneLocal "
+check "with mods: outcomes.tsv lists them" "$(outcome "$tests" core main)" \
+  same "$(outcome "$tests" core main)" "core|main|PASSED|1|0|$CORE,someone.modone,someone.modtwo,$BASE||"
+
+setup with-the-mod
+mkdir -p "$area/same/About"
+cp "$mods/MoreOrLessRebuff/About/About.xml" "$area/same/About/About.xml"
+stops "--with-mod with the mod itself" "the tests already load githubcreaker.MoreOrLessRebuff" --with-mod "$area/same"
 
 echo
 if [ "$failed" = 0 ]; then

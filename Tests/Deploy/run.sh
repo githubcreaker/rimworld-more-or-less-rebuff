@@ -108,6 +108,26 @@ is_mirror "$copy" || problems+=("the copy isn't exactly the mod's files")
 [ "$(snapshot ./Mods/MoreOrLessRebuff)" = "$before" ] || problems+=("files outside the copy changed")
 finish new-copy
 
+# The default Mods folder, with no RimWorldModsDir: found from the install folder, as RimWorld.app/Mods on macOS, where
+# RimWorld 1.7.5031 and later look for local mods, and as Mods elsewhere. On macOS a Mods folder beside RimWorld.app,
+# which the game no longer reads, is left alone.
+setup default-mods-folder
+install="$area/install"
+if [ "$(uname)" = Darwin ]; then
+  default_mods="$install/RimWorld.app/Mods"
+  mkdir -p "$install/Mods"
+else
+  default_mods="$install/Mods"
+fi
+mkdir -p "$default_mods"
+before=$(snapshot "./${default_mods#"$area"/}/MoreOrLessRebuff")
+dotnet msbuild "$area/repo/Source/MoreOrLessRebuff" -nologo -nodeReuse:false -verbosity:minimal -t:DeployToRimWorld \
+  -p:Configuration=Release -p:DeployToRimWorld=true -p:RimWorldInstallDir="$install/" >>"$area.log" 2>&1 ||
+  problems+=("the deploy failed")
+is_mirror "$default_mods/MoreOrLessRebuff" || problems+=("no copy of exactly the mod's files in ${default_mods#"$area"/}")
+[ "$(snapshot "./${default_mods#"$area"/}/MoreOrLessRebuff")" = "$before" ] || problems+=("files outside the copy changed")
+finish default-mods-folder
+
 # Another folder name, with spaces and parentheses, and a Mods folder given relative to the project's folder. A second
 # deploy deletes what was added to the copy and restores what was changed.
 setup update-copy

@@ -218,7 +218,22 @@ namespace MoreOrLessRebuff
             return used;
         }
 
-        private static string PresetKey(MoreOrLessRebuffSettings.Preset preset) => "MoreOrLessRebuff_Preset_" + preset;
+        // A preset's key, to which its tooltip's key adds `_Desc`. Each is written out whole, so that the release check
+        // (Tests/Release) finds it among the keys the code names, and finds its English text.
+        private static string PresetKey(MoreOrLessRebuffSettings.Preset preset)
+        {
+            switch (preset)
+            {
+                case MoreOrLessRebuffSettings.Preset.Vanilla:
+                    return "MoreOrLessRebuff_Preset_Vanilla";
+                case MoreOrLessRebuffSettings.Preset.LessRebuff:
+                    return "MoreOrLessRebuff_Preset_LessRebuff";
+                case MoreOrLessRebuffSettings.Preset.LessRebuffOpinion:
+                    return "MoreOrLessRebuff_Preset_LessRebuffOpinion";
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(preset), preset, null);
+            }
+        }
 
         // An event's rows: one for each thought it names, which the game may not have.
         private static int Rows(RomanceThought t) => Math.Max(1, (t.moodDefName != null ? 1 : 0) + (t.opinionDefName != null ? 1 : 0));
