@@ -28,11 +28,14 @@ By default every scenario runs in two configurations of the game's expansions, o
 
 `--with-mod DIR`, given once for each, loads other mods in every launch, in the order given, before More or Less Rebuff and the add-on, from copies in `Mods` (`MLRTest_Extra1` on). Each must be a mod's folder, with `About/About.xml`, and not More or Less Rebuff, a test mod, or the game's Core or an expansion, which `--config` picks.
 
+**The Way Better Romance compatibility tests are optional.** Only Way Better Romance requires Harmony.
+More or Less Rebuff and its default tests run without either Workshop mod.
+
 With Way Better Romance active, the Vanilla preset follows that mod's patched thoughts. The harness checks against
 the values in its Workshop patches, including the one-rebuff mood limit. It raises that limit to three for the
 stacking comparison. The test add-on still supplies its own proposal mood thought in either load order.
 
-To check this combination with the shared runner, run from the mod root with Harmony and Way Better Romance installed.
+To run these optional tests with the shared runner, install both Workshop mods and run this command from the mod root.
 
 ```bash
 workshop="$HOME/Library/Application Support/Steam/steamapps/workshop/content/294100"
