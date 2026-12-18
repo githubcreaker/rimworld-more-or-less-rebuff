@@ -43,18 +43,29 @@ namespace MLRTest
             "Failed to romance someone", "Someone failed to romance me", "Someone broke up with me", "Someone cheated on me",
             "Someone divorced me", "Someone rejected my marriage proposal"
         };
-        // The game's own limits in RimWorld 1.7, indexed like BuiltIns.
-        private static readonly int[] VanillaMood = { 5, 5, 2, 2, 2, 5 };
+        // "Vanilla" follows the thoughts as loaded, including Way Better Romance's XML patches (Workshop 2877731755).
+        // Keep these expectations independent of both the live defs and the values More or Less Rebuff recorded.
+        // The test add-on redirects ProposalRejected to its own mood thought, leaving the original in the game.
+        private static readonly bool WayBetterRomance = ModLister.GetActiveModWithIdentifier("divinederivative.romance", ignorePostfix: true) != null;
+        private static readonly bool TestAddOnActive = ModsConfig.IsActive("mlrtest.addon");
+        private static readonly float GameProposalEffect = WayBetterRomance ? -20f : -18f;
+        private static readonly int[] VanillaMood = WayBetterRomance ? new[] { 1, 1, 1, 6, 1, 5 } : new[] { 5, 5, 2, 2, 2, 5 };
         private static readonly int[] VanillaOpinion = { 5, 5, 1, 1, 1, 1 };
-        // The limits main leaves in the settings file, which reload checks the game has at startup, indexed like
-        // BuiltIns.
-        private static readonly int[] MainMoodLimits = { 5, 1, 3, 1, 0, 1 }, MainOpinionLimits = { 2, 5, 0, 1, 1, 1 };
-        // The game's own values in RimWorld 1.7, indexed like BuiltIns: each thought's mood effect or opinion offset, in its
-        // one stage, and how many days it lasts.
-        internal static readonly float[] VanillaMoodEffect = { -5f, -3f, -15f, -20f, -20f, -18f };
-        internal static readonly float[] VanillaMoodDays = { 3f, 3f, 25f, 25f, 30f, 25f };
-        internal static readonly float[] VanillaOpinionOffset = { -10f, -15f, -50f, -70f, -70f, -30f };
-        internal static readonly float[] VanillaOpinionDays = { 10f, 10f, 60f, 120f, 180f, 60f };
+        private static readonly float[] VanillaMoodEffect = WayBetterRomance
+            ? new[] { -1f, -2f, -10f, -10f, -20f, TestAddOnActive ? -18f : GameProposalEffect }
+            : new[] { -5f, -3f, -15f, -20f, -20f, -18f };
+        private static readonly float[] VanillaMoodDays = WayBetterRomance
+            ? new[] { 5f, 1f, 5f, 10f, 20f, TestAddOnActive ? 25f : 10f }
+            : new[] { 3f, 3f, 25f, 25f, 30f, 25f };
+        private static readonly float[] VanillaOpinionOffset = WayBetterRomance
+            ? new[] { -10f, -5f, -30f, -30f, -50f, -30f }
+            : new[] { -10f, -15f, -50f, -70f, -70f, -30f };
+        private static readonly float[] VanillaOpinionDays = WayBetterRomance
+            ? new[] { 10f, 10f, 30f, 70f, 80f, 30f }
+            : new[] { 10f, 10f, 60f, 120f, 180f, 60f };
+        // main saves Rebuffed as -1 (follow the game). addon-off changes only BrokeUp's mood limit.
+        private static readonly int[] MainMoodLimits = { VanillaMood[Rebuffed], 1, 3, 1, 0, 1 }, MainOpinionLimits = { 2, 5, 0, 1, 1, 1 };
+        private static readonly int[] AddOnMoodLimits = { VanillaMood[Rebuffed], 1, 4, 1, 0, 1 };
         // The events the tests pick out, by their index in RomanceThoughts.All; StartupChecks checks they still match.
         internal const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2, CheatedOn = 3, Divorced = 4, ProposalRejected = 5;
         // An event's strengths and durations, in the order Percents lists them.
@@ -1314,7 +1325,15 @@ namespace MLRTest
                 Check(Memories(a, mood).Count == expected, RomanceThoughts.All[i].key + ": with Vanilla, three mood penalties from three people leave " + expected,
                     Describe(Memories(a, mood)));
             }
-            // In the game, mood penalties about different people count in full; about the same person, less.
+            OpinionStacking("with Vanilla", Rebuffed, 5, 5);
+
+            // With room for three memories, penalties about different people count in full, repeats less.
+            // Way Better Romance caps rebuffs at one. We checked that cap above, so raise it for this comparison.
+            if (VanillaMood[Rebuffed] < 3)
+            {
+                Settings.SetMoodLimit(Rebuffed, 3);
+                RomanceThoughts.Apply(Settings);
+            }
             ThoughtDef rebuffedMood = RomanceThoughts.All[Rebuffed].MoodDef;
             ClearAll();
             Gain(rebuffedMood, b);
@@ -1322,13 +1341,12 @@ namespace MLRTest
             ClearAll();
             Gain(rebuffedMood, b, c, d);
             float three = MoodOffsetOf(a, rebuffedMood);
-            Check(one < 0f && Mathf.Approximately(three, 3f * one), "with Vanilla, rebuffs by three people count in full", "one " + one + ", three " + three);
+            Check(one < 0f && Mathf.Approximately(three, 3f * one), "three stacked rebuffs by different people count in full", "one " + one + ", three " + three);
             ClearAll();
             Gain(rebuffedMood, b, b, b);
             float same = MoodOffsetOf(a, rebuffedMood);
             float m = rebuffedMood.stackedEffectMultiplier;
-            Check(Mathf.Approximately(same, one * (1f + m + m * m)), "with Vanilla, three rebuffs by the same person count less", "three " + same + ", one " + one);
-            OpinionStacking("with Vanilla", Rebuffed, 5, 5);
+            Check(Mathf.Approximately(same, one * (1f + m + m * m)), "three stacked rebuffs by the same person count less", "three " + same + ", one " + one);
 
             // Less Rebuff + opinion preset.
             Settings.ApplyPreset(MoreOrLessRebuffSettings.Preset.LessRebuffOpinion);
@@ -1354,7 +1372,7 @@ namespace MLRTest
             Check(Settings.CurrentPreset() == null, "custom settings match no preset");
             ClearAll();
             Gain(RomanceThoughts.All[BrokeUp].MoodDef, b, c, d);
-            Check(Memories(a, RomanceThoughts.All[BrokeUp].MoodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
+            Check(Memories(a, RomanceThoughts.All[BrokeUp].MoodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows " + VanillaMood[BrokeUp] + ")");
             // Opinion limits above the game's own, for the four events whose opinion penalty the game allows once per person:
             // repeats from the same person then stack, up to the limit.
             int[] onePerPerson = { BrokeUp, CheatedOn, Divorced, ProposalRejected };
@@ -1436,19 +1454,22 @@ namespace MLRTest
                 "before " + opinionBefore + ", the same one after " + opinionKept + ", a new one " + opinionNew);
             string moodTip = SettingsWindow.CellTip(rebuffed, Settings, false, SettingsWindow.Strength) ?? "";
             string opinionTip = SettingsWindow.CellTip(rebuffed, Settings, true, SettingsWindow.Strength) ?? "";
-            Check(moodTip.Contains("-2.5") && moodTip.Contains("-5") && opinionTip.Contains("-5") && opinionTip.Contains("-10"),
+            float moodEffect = VanillaMoodEffect[Rebuffed], opinionOffset = VanillaOpinionOffset[Rebuffed];
+            Check(moodTip.Contains(Number(moodEffect / 2f)) && moodTip.Contains(Number(moodEffect))
+                && opinionTip.Contains(Number(opinionOffset / 2f)) && opinionTip.Contains(Number(opinionOffset)),
                 "a strength's tooltip gives the penalty with the settings, and in the game", moodTip + " / " + opinionTip);
 
-            // Duration: the colonist has both penalties about b, 15 and 40 days old. Their thoughts then last half as long,
-            // 12.5 and 30 days, which the penalties are older than, then one and a half times as long, 37.5 and 90 days.
+            // Age both penalties past half their expected duration, but short of expiry at 100%.
+            int moodTicks = Mathf.RoundToInt(VanillaMoodDays[BrokeUp] * GenDate.TicksPerDay);
+            int opinionTicks = Mathf.RoundToInt(VanillaOpinionDays[BrokeUp] * GenDate.TicksPerDay);
             ThoughtDef brokeUpMood = brokeUp.MoodDef, brokeUpOpinion = brokeUp.OpinionDef;
             ClearAll();
             Gain(brokeUpOpinion, b);
             Thought_Memory moodMemory = Memories(a, brokeUpMood, b).FirstOrDefault(), opinionMemory = Memories(a, brokeUpOpinion, b).FirstOrDefault();
             if (Check(moodMemory != null && opinionMemory != null, "BrokeUp's opinion penalty brings its mood penalty"))
             {
-                moodMemory.age = 15 * GenDate.TicksPerDay;
-                opinionMemory.age = 40 * GenDate.TicksPerDay;
+                moodMemory.age = moodTicks * 3 / 5;
+                opinionMemory.age = opinionTicks * 2 / 3;
                 bool keptBefore = !moodMemory.ShouldDiscard && !opinionMemory.ShouldDiscard;
                 Settings.SetMoodDuration(brokeUp, 50);
                 Settings.SetOpinionDuration(brokeUp, 50);
@@ -1458,20 +1479,18 @@ namespace MLRTest
                 Settings.SetMoodDuration(brokeUp, 150);
                 Settings.SetOpinionDuration(brokeUp, 150);
                 RomanceThoughts.Apply(Settings);
-                Check(keptBefore && goneAtHalf && moodHalf == 750000 && opinionHalf == 1800000 && !moodMemory.ShouldDiscard && !opinionMemory.ShouldDiscard
-                    && moodMemory.DurationTicks == 2250000 && opinionMemory.DurationTicks == 5400000,
+                Check(keptBefore && goneAtHalf && moodHalf == moodTicks / 2 && opinionHalf == opinionTicks / 2 && !moodMemory.ShouldDiscard && !opinionMemory.ShouldDiscard
+                    && moodMemory.DurationTicks == moodTicks * 3 / 2 && opinionMemory.DurationTicks == opinionTicks * 3 / 2,
                     "a duration applies at once to the penalties colonists already have, mood and opinion: at 50% they are past it, at 150% they last longer",
                     "kept before " + keptBefore + "; at 50%: " + moodHalf + " and " + opinionHalf + " ticks, past them " + goneAtHalf + "; at 150%: " + moodMemory.DurationTicks
                         + " and " + opinionMemory.DurationTicks + ", past them " + moodMemory.ShouldDiscard + "/" + opinionMemory.ShouldDiscard);
 
-                // An opinion penalty fades over the end of its duration, from its age and the duration in effect, so a new
-                // duration also changes how much one a colonist has counts. In the game, BrokeUp's fades from 70% of its 60
-                // days, so 51 days old it counts half, at 90% (54 days) 5/27, and at 150% (90 days) in full again, which
-                // the checks after this one expect.
+                // BrokeUp fades from 70% of its duration. At 85% of its original duration, it counts half,
+                // 5/27 with the duration shortened to 90%, and in full when extended to 150%.
                 if (Check(opinionMemory is Thought_MemorySocial, "BrokeUp's opinion penalty is a social memory"))
                 {
                     Thought_MemorySocial social = (Thought_MemorySocial)opinionMemory;
-                    social.age = 51 * GenDate.TicksPerDay;
+                    social.age = opinionTicks * 85 / 100;
                     float CountsAt(int percent)
                     {
                         Settings.SetOpinionDuration(brokeUp, percent);
@@ -1481,7 +1500,7 @@ namespace MLRTest
                     float atGame = CountsAt(100), atShorter = CountsAt(90), atLonger = CountsAt(150);
                     Check(Mathf.Approximately(brokeUpOpinion.lerpOpinionToZeroAfterDurationPct, 0.7f) && Mathf.Abs(atGame - 0.5f) < 0.001f
                         && Mathf.Abs(atShorter - 5f / 27f) < 0.001f && Mathf.Abs(atLonger - 1f) < 0.001f,
-                        "an opinion penalty colonists have fades by the duration in effect, so 51 days old it counts half at 100%, less at 90% and in full at 150%",
+                        "at 85% of its original duration, an opinion penalty counts half at 100%, less at 90% and in full at 150%",
                         "at 100% " + atGame + ", at 90% " + atShorter + ", at 150% " + atLonger);
                 }
             }
@@ -1489,7 +1508,8 @@ namespace MLRTest
                 Percents((Rebuffed, MoodStrengthPart, 50), (Rebuffed, OpinionStrengthPart, 50), (BrokeUp, MoodDurationPart, 150), (BrokeUp, OpinionDurationPart, 150)));
             string durationTip = SettingsWindow.CellTip(brokeUp, Settings, false, SettingsWindow.Duration) ?? "";
             string limitTip = SettingsWindow.CellTip(brokeUp, Settings, false, SettingsWindow.Limit) ?? "";
-            Check(durationTip.Contains("37.5") && durationTip.Contains("25") && limitTip.Contains(SettingsWindow.LimitText(VanillaMood[BrokeUp])),
+            Check(durationTip.Contains(Number(VanillaMoodDays[BrokeUp] * 1.5f)) && durationTip.Contains(" " + Number(VanillaMoodDays[BrokeUp]))
+                && limitTip.Contains(SettingsWindow.LimitText(VanillaMood[BrokeUp])),
                 "a duration's tooltip gives the days with the settings, and in the game, and a limit's gives the game's own", durationTip + " / " + limitTip);
 
             // Presets: Vanilla gives the game's own values back, and the other two leave them as they are, so they are
@@ -1711,8 +1731,9 @@ namespace MLRTest
                 RestoreStored(saved);
                 RomanceThoughts.Apply(Settings);
             }
-            Check(Mathf.Approximately(changedEffect, -2.5f) && Mathf.Approximately(changedDays, 15f) && before.Length == 4 && before.SequenceEqual(after)
-                && before[2].Contains("-5") && before[3].Contains("-10"),
+            Check(Mathf.Approximately(changedEffect, VanillaMoodEffect[Rebuffed] / 2f) && Mathf.Approximately(changedDays, VanillaOpinionDays[Rebuffed] * 1.5f)
+                && before.Length == 4 && before.SequenceEqual(after) && before[2].Contains(Number(VanillaMoodEffect[Rebuffed]) + " ")
+                && before[3].Contains(Number(VanillaOpinionOffset[Rebuffed]) + " "),
                 "with other strengths and durations, the tooltip still gives the game's own values",
                 "the thoughts at " + changedEffect + " mood and " + changedDays + " days: " + string.Join(" / ", before) + ", then " + string.Join(" / ", after));
 
@@ -1720,6 +1741,8 @@ namespace MLRTest
                 && Mathf.Approximately(moodStage.baseMoodEffect, VanillaMoodEffect[Rebuffed]) && Mathf.Approximately(opinionDef.durationDays, VanillaOpinionDays[Rebuffed]),
                 "after that, the thoughts are as the game loaded them");
         }
+
+        private static string Number(float value) => value.ToString(CultureInfo.InvariantCulture);
 
         // The event's tooltip, line by line, or the exception it threw.
         private static string[] TipLines(RomanceThought t)
@@ -2319,7 +2342,7 @@ namespace MLRTest
             MoreOrLessRebuffMod mod = LoadedModManager.GetMod<MoreOrLessRebuffMod>();
             // From settings as new, so the limits set below are the only ones the player has set.
             RestoreStored(NoneStored());
-            Settings.SetMoodLimit(Rebuffed, 5);
+            Settings.SetMoodLimit(Rebuffed, VanillaMood[Rebuffed]);
             Settings.SetMoodLimit(BrokeUp, 3);
             Settings.SetOpinionLimit(BrokeUp, 0);
             Settings.SetMoodLimit(Divorced, 0);
@@ -2330,7 +2353,7 @@ namespace MLRTest
             Settings.SetMoodDuration(Divorced, 10);
             Settings.SetMoodStrength(CheatedOn, 200);
             mod.WriteSettings();
-            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
+            CheckLimits("settings applied when written", MainMoodLimits, MainOpinionLimits);
             CheckValues("settings applied when written", SavedPercents);
 
             string path = SettingsPath();
@@ -2349,7 +2372,7 @@ namespace MLRTest
                 "changed strengths and durations are saved, and those at 100% aren't");
 
             MoreOrLessRebuffSettings loaded = LoadedModManager.ReadModSettings<MoreOrLessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
-            Check(loaded.MoodLimit(Rebuffed) == 5 && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3 && loaded.MoodLimit(Divorced) == 0
+            Check(loaded.MoodLimit(Rebuffed) == VanillaMood[Rebuffed] && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3 && loaded.MoodLimit(Divorced) == 0
                 && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5 && loaded.OpinionLimit(BrokeUp) == 0,
                 "the saved settings load back, a mood and an opinion limit of 0 included",
                 "mood " + string.Join(",", RomanceThoughts.All.Select((_, i) => loaded.MoodLimit(i))) + ", opinion " + string.Join(",", RomanceThoughts.All.Select((_, i) => loaded.OpinionLimit(i))));
@@ -2892,7 +2915,7 @@ namespace MLRTest
                 Settings.SetOpinionStrength(hadToRebuff, 60);
                 string whole = Tip(hadToRebuff, true);
                 Check(half.Contains(rounded) && !whole.Contains(rounded) && !halfMood.Contains(rounded),
-                    "an opinion strength's tooltip says the game rounds the penalty where it isn't whole (-7.5 at 50% of -15), and not where it is (-9 at 60%), nor for a mood penalty (-1.5)",
+                    "the tooltip mentions rounding for the fractional opinion penalty at 50%, and omits it for the whole one at 60% and for mood",
                     "50%: " + half + " | 60%: " + whole + " | mood at 50%: " + halfMood);
             }
             finally
@@ -3192,7 +3215,7 @@ namespace MLRTest
                     "the Vanilla preset sets the events in the game, their strengths and durations included, and leaves the add-on event's settings in the file", afterPreset);
                 Check(AddOnSaved(afterChange) && afterChange.Contains("<mood_BrokeUp>4</mood_BrokeUp>"),
                     "changing another limit and saving keeps them in the file too", afterChange);
-                CheckLimits("after that", new[] { 5, 1, 4, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
+                CheckLimits("after that", AddOnMoodLimits, MainOpinionLimits);
                 CheckValues("after that", SavedPercents);
                 return;
             }
@@ -3263,7 +3286,7 @@ namespace MLRTest
                     "with the add-on back, its event has the limits saved before it was turned off, and the game has them",
                     "settings " + Settings.MoodLimit(jilted) + "/" + Settings.OpinionLimit(jilted) + ", game " + jiltedMood.stackLimit + "/" + jiltedOpinion.stackLimitForSameOtherPawn);
                 JiltedInGame("as saved before the add-on was turned off", jiltedMood, jiltedOpinion);
-                CheckLimits("More or Less Rebuff's own events, with the change made while the add-on was off", new[] { 5, 1, 4, 1, 0, 1 }, new[] { 2, 5, 0, 1, 1, 1 });
+                CheckLimits("More or Less Rebuff's own events, with the change made while the add-on was off", AddOnMoodLimits, MainOpinionLimits);
                 return;
             }
 
@@ -3290,7 +3313,7 @@ namespace MLRTest
             float addOnEffect = proposalMood.stages[0].baseMoodEffect, gameEffect = gameProposalMood.stages[0].baseMoodEffect;
             Settings.SetMoodStrength(ProposalRejected, MoreOrLessRebuffSettings.DefaultPercent);
             RomanceThoughts.Apply(Settings);
-            Check(Mathf.Approximately(addOnEffect, -9f) && Mathf.Approximately(gameEffect, -18f) && Mathf.Approximately(proposalMood.stages[0].baseMoodEffect, -18f),
+            Check(Mathf.Approximately(addOnEffect, -9f) && Mathf.Approximately(gameEffect, GameProposalEffect) && Mathf.Approximately(proposalMood.stages[0].baseMoodEffect, -18f),
                 "with the add-on's patch, ProposalRejected's mood strength applies to the add-on's thought, and the game's own keeps its effect",
                 "the add-on's " + addOnEffect + ", the game's own " + gameEffect);
 
@@ -3734,7 +3757,7 @@ namespace MLRTest
                 Describe(mood) + "; ages " + string.Join(", ", mood.Select(m => m.age)));
             float[] moodOffsets = mood.Select(m => m.MoodOffset()).ToArray();
             Check(moodOffsets.Length == 3 && moodOffsets.All(x => Mathf.Approximately(x, moodEffect)),
-                "they follow the mood strength set after the colonist gained them, 200%: -10 each",
+                "they follow the mood strength set after the colonist gained them, 200%: " + moodEffect + " each",
                 "[" + string.Join(", ", moodOffsets) + "]");
 
             List<Thought_Memory> opinion = Memories(a, opinionDef, b).OrderBy(m => m.age).ToList();
@@ -3792,7 +3815,7 @@ namespace MLRTest
             return Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + mod.Content.FolderName + "_" + mod.GetType().Name + ".xml"));
         }
 
-        private static int ErrorCount() => Log.Messages.Count(m => m.type == LogMessageType.Error);
+        internal static int ErrorCount() => Log.Messages.Count(m => m.type == LogMessageType.Error);
 
         private bool Check(bool ok, string what, string detail = null)
         {
@@ -4095,7 +4118,22 @@ namespace MLRTest
                 Switched = true;
                 Root_Play.SetupForQuickTestPlay();
                 PageUtility.InitGameStart();
-            }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+            }, "GeneratingMap", doAsynchronously: true, StartFailed);
+        }
+
+        // A failed quick start never reaches the GameComponent. The game logs the exception on the worker thread.
+        // Report the failure and quit on the main thread instead of waiting at the menu for the runner's timeout.
+        private static void StartFailed(Exception error)
+        {
+            LongEventHandler.ExecuteWhenFinished(() =>
+            {
+                MethodBase site = error.TargetSite;
+                string where = site?.DeclaringType == null ? "" : " in " + site.DeclaringType.FullName + "." + site.Name;
+                Log.Message("[MLRTEST] RESULT FAIL scenario=" + scenario + " checks=0 failed=0 errors=" + MLRTestComponent.ErrorCount()
+                    + " aborted: starting the game after the language change threw " + error.GetType().Name + where);
+                Root.Shutdown();
+            });
+            GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap(error);
         }
 
         // Whether the mod holds the thoughts the game has loaded, and has given them the settings' limits, strengths and
