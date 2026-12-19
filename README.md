@@ -154,6 +154,25 @@ dotnet build Source/MoreOrLessRebuff -c Release -p:DeployToRimWorld=true
 
 The copy mirrors the `More or Less Rebuff` folder, so a file in the copy that isn't in that folder is deleted. Keep only the mod's files there. The deploy needs `-c Release`, and with any other build it stops with an error. It also stops when the build writes the DLL anywhere but the mod folder's `1.7/Assemblies/MoreOrLessRebuff.dll`, as with `-o` or another `AssemblyName`, which would leave an older DLL there to copy. `-p:RimWorldModsDir="/path/to/Mods"` names another `Mods` folder, and `-p:RimWorldModFolderName=Name` another folder in it. Because of the mirror, the deploy stops before it copies or deletes anything unless that folder is the mod's own. The name must be a single folder name, so the folder is directly in `Mods`, and the folder must be missing, empty or a copy of this mod, whose `About/About.xml` has the same `packageId`. It must also be a real folder, not a link or a file, and hold no links, as the copy and the mirror would write and delete through them, in files outside it. It is compared with the mod folder here with every link in both paths followed, so a `Mods` folder that links to this repository can't pass for another. Each deploy copies every file, so a file in the copy that was changed is always replaced. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
 
+## Shared development tools
+
+[`rimworld-common`](https://github.com/githubcreaker/rimworld-common) supplies
+shared checks and a game test runner. Players can use the mod without these
+tools. With Git and Python 3.11 or newer, run these commands from the mod's
+repository root without starting RimWorld.
+
+```bash
+python3 Tests/run.py validate
+python3 Tests/run.py xml
+```
+
+The first run gets the commit in `Tests/Release/common.sha256`
+from a neighboring `rimworld-common` checkout or GitHub. The launcher checks
+the revision and checksums and shares the cached copy across mods. Later
+runs can use it offline. To try local framework edits, use
+`python3 Tests/run.py --dev validate` with `../rimworld-common` checked out.
+Release checks still follow the selected mod revision's pin.
+
 ## Tests
 
 `Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7.5031 or later, unattended, with no expansion and then with all five, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, a colony saved and loaded again after a restart, changes of language, to German too, dev mode's hot reload, and another mod's events, loaded before More or Less Rebuff or after it, through turning that mod off and on again, and a change of language with it loaded, and one of the mod's own events that another mod removes with a patch, whose settings are kept for when it's back. Before anything else, each run lists the versions of the game and of any other mods it loads, and warns about those that differ from the versions last tested, which `Tests/InGame/tested-mods.tsv` lists. `--check-mods` only lists them, and `--record-mods` records them after a run that passed. See [Tests/InGame/README.md](Tests/InGame/README.md).
