@@ -77,6 +77,12 @@ class RebuffProfile(unittest.TestCase):
         self.assertEqual(ids, {"mlrtest.harness", "mlrtest.remover", "mlrtest.addon"})
         self.assertEqual(ids, set(self.tests["runner_mods"]))
 
+    def test_german_switches_at_the_main_menu(self):
+        # The harness tests the change from English after the menu opens.
+        launch = self.profile["defaults"] | self.profile["scenario"]["german"]
+        self.assertFalse(launch["quick"])
+        self.assertEqual(launch.get("language", "English"), "English")
+
     def test_settings_and_launch_arguments(self):
         for name, parent, quick, mods in LAUNCHES:
             with self.subTest(launch=name):
