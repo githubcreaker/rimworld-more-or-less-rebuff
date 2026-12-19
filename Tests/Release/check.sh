@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Checks what this mod's About.xml and Manifest.xml must say, and its Workshop preview, beyond what release.py checks
+# Checks what this mod's About.xml and Manifest.xml must say, and its Workshop preview, beyond what the release tool checks
 # (see README.md here): the mod's name and address, the link to the source in its description, the Manifest's two
-# addresses and the game version its version is for, and the preview's shape and size. release.py runs it with every
+# addresses and the game version its version is for, and the preview's shape and size. The release tool runs it with every
 # check and qualify, as one of release.toml's lint commands. It changes nothing, needs only xmllint, which macOS has,
 # prints PASSED or FAILED for each check and exits 1 if any failed.
 #   Tests/Release/check.sh

@@ -34,7 +34,7 @@ into a scratch folder and say which game version and Steam build you read.
   `src/Assembly-CSharp/RimWorld/MemoryThoughtHandler.cs` and `src/Assembly-CSharp/Verse.AI/Pawn_JobTracker.cs`.
 - `src/RimWorld`, `src/Waylith*` and `src/UnityStubs`: the engine. RimWorld 1.7 runs on its own engine, Waylith, on
   .NET 10; `UnityStubs` implements the `UnityEngine` API that the game and mods still use. `src/Waylith.Windowing`
-  holds the window systems, among them the offscreen one that `Tests/InGame/run.sh` picks with `WAYLITH_BACKEND`.
+  holds the window systems, among them the offscreen one that `python3 -I Tests/run.py game` picks with `WAYLITH_BACKEND`.
 - `data/<pack>/Defs`, `data/<pack>/Patches` and `data/<pack>/Languages/English`: the XML and English text of Core and
   each DLC, as shipped. For example, the twelve thoughts this mod changes, each event's mood thought and its opinion
   thought, are all in `data/Core/Defs/ThoughtDefs/Thoughts_Memory_Social.xml`.

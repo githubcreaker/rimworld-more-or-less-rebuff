@@ -6,5 +6,5 @@
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
-  <description>Adds romance events to More or Less Rebuff's settings and changes one of its own, as another mod would, for its in-game tests (Tests/InGame in its repository). It doesn't depend on More or Less Rebuff: run.sh loads it first.</description>
+  <description>Adds romance events to More or Less Rebuff's settings and changes one of its own, as another mod would, for its in-game tests (Tests/InGame in its repository). It has no dependency on More or Less Rebuff, so the runner can test both load orders.</description>
 </ModMetaData>

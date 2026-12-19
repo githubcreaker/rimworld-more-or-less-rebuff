@@ -162,28 +162,38 @@ tools. With Git and Python 3.11 or newer, run these commands from the mod's
 repository root without starting RimWorld.
 
 ```bash
-python3 Tests/run.py validate
-python3 Tests/run.py xml
+python3 -I Tests/run.py validate
+python3 -I Tests/run.py xml
 ```
 
 The first run gets the commit in `Tests/Release/common.sha256`
 from a neighboring `rimworld-common` checkout or GitHub. The launcher checks
 the revision and checksums and shares the cached copy across mods. Later
 runs can use it offline. To try local framework edits, use
-`python3 Tests/run.py --dev validate` with `../rimworld-common` checked out.
+`python3 -I Tests/run.py --dev validate` with `../rimworld-common` checked out.
 Release checks still follow the selected mod revision's pin.
 
 ## Tests
 
-`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7.5031 or later, unattended, with no expansion and then with all five, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, a colony saved and loaded again after a restart, changes of language, to German too, dev mode's hot reload, and another mod's events, loaded before More or Less Rebuff or after it, through turning that mod off and on again, and a change of language with it loaded, and one of the mod's own events that another mod removes with a patch, whose settings are kept for when it's back. Before anything else, each run lists the versions of the game and of any other mods it loads, and warns about those that differ from the versions last tested, which `Tests/InGame/tested-mods.tsv` lists. `--check-mods` only lists them, and `--record-mods` records them after a run that passed. See [Tests/InGame/README.md](Tests/InGame/README.md).
+`python3 -I Tests/run.py game` builds the mod and runs it in RimWorld 1.7.5031 or later, unattended, with no expansion and then with all five, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, a colony saved and loaded again after a restart, changes of language, to German too, dev mode's hot reload, and another mod's events, loaded before More or Less Rebuff or after it, through turning that mod off and on again, and a change of language with it loaded, and one of the mod's own events that another mod removes with a patch, whose settings are kept for when it's back. Before anything else, each run lists the versions of the game and of any other mods it loads, and warns about those that differ from the versions last tested, which `Tests/InGame/tested-mods.tsv` lists. `--check-mods` only lists them, and `--record-mods` records them after a run that passed. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
 `Tests/Deploy/run.sh` tests the deploy option above in under a minute, with only the .NET SDK. It checks that a deploy copies exactly the mod's files and leaves the rest of `Mods` alone, and that it stops, having changed nothing, when the folder it would mirror into isn't the mod's own, is a link or holds one, or reaches the mod folder through a link in a parent folder, or when the build writes the DLL elsewhere. Each case deploys a copy of the project file and the mod folder into a throwaway `Mods` folder, so it touches neither this repository nor the game.
 
-`Tests/Release/release.py` checks a release, builds its download and runs the in-game tests on that download; publishing stays a step done by hand. See [Tests/Release/README.md](Tests/Release/README.md), which gives the steps of a release. Its first stage, the XML check, also runs alone, and on GitHub on every push.
+`python3 -I Tests/run.py release check` checks a release. Use `release qualify` to build the download and test it in the game. Publishing remains a manual step. See [Tests/Release/README.md](Tests/Release/README.md), which gives the steps of a release. Its first stage, the XML check, also runs alone, and on GitHub on every push.
 
-`Tests/Release/check.sh` checks, in a second, what `About/About.xml` and `About/Manifest.xml` must say beyond what `release.py` checks, and the preview image, and `release.py` runs it with every check. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository, and its version must be for a game version `About/About.xml` lists. `About/Preview.png` must be a 16:9 PNG of at most 1 MB, as the Workshop takes. It needs only `xmllint`, which macOS has.
+`Tests/Release/check.sh` checks, in a second, what `About/About.xml` and `About/Manifest.xml` must say beyond the shared checks. It also checks the preview image. Both `release check` and `release qualify` run it. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository, and its version must be for a game version `About/About.xml` lists. `About/Preview.png` must be a 16:9 PNG of at most 1 MB, as the Workshop takes. It needs only `xmllint`, which macOS has.
 
-`Tests/Runner/run.sh` tests `Tests/InGame/run.sh` itself, in about three minutes. It runs it on a throwaway install with RimWorld 1.7.5031's folders, whose game is a stand-in script (`Tests/Runner/fake-rimworld.sh`) that writes a log for each scenario as each case tells it. The checks cover each kind of log the runner must read: a failed check, an error record, an engine error before the game started, a log from another launch, no checks, no `RESULT` line, no log, a nonzero exit status, a game that doesn't end and a skipped check. They cover the harness's start line, with the mods the game loaded, in their order, and where it loaded the mod's DLL from, and the launches the runner stops early: one whose list of mods lacks the harness, one whose harness doesn't start in time, and a first launch that doesn't start it, which stops the run with 2. They also cover the mods, arguments and settings file each scenario starts with, in each configuration, the `outcomes.tsv` it writes, as `Tests/Release/release.py` reads it, testing a release's download against its inventory, and loading other mods with `--with-mod`. They cover the list of the game's and the mods' versions each run starts with, kept as `mods.tsv`, with each status it can give, `--check-mods`, which must write nothing, and `--record-mods`, which must record only after a run that passed, and keep the lines of mods the run didn't load. They also cover the runner stopping, having changed nothing, when another run holds a lock, one that didn't finish left something behind, or the tests' folder holds a `savedata` or `settings-left` folder the runner didn't make. The runner must move aside only copies of the mod, by their own `packageId`, not an add-on that names the mod as a dependency. Afterward, also when it is interrupted, it must have put back RimWorld's logs and any copy of the mod it moved aside, a symbolic link as the same link, and removed its own copies and locks; a copy that can't go back, or anything else left in the folder it moved them into, must fail the run. It needs the .NET SDK and RimWorld 1.7, which must not be running. Like the runner, it builds the mod and the harness, but touches neither the game's folders nor its logs.
+Run the following checks from the repository root.
+
+```bash
+python3 -I -m unittest discover -s Tests/Runner
+python3 -I Tests/run.py test-runner --all
+python3 -I Tests/run.py test-deploy
+```
+
+The [profile tests](Tests/Runner/test_profile.py) check the settings each scenario inherits, the order of the add-on and the remover, and the arguments the harness needs. The shared runner uses a stand-in for RimWorld to rehearse all 32 launches with the installed game's DLLs. Use `python3 -I Tests/run.py game` to run the actual checks in RimWorld.
+
+The shared deployment test exercises the target used by `python3 -I Tests/run.py deploy`. Keep running `Tests/Deploy/run.sh` as well because it tests this project's own `DeployToRimWorld` option.
 
 ## Checking the docs
 

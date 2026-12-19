@@ -82,7 +82,7 @@ namespace MLRTest
         private readonly string scenario;
         private readonly bool active;
         private readonly bool headless;
-        // Whether run.sh loaded the test add-on after More or Less Rebuff (-mlrtestaddon=last), not before it.
+        // Whether the runner loaded the test add-on after More or Less Rebuff (-mlrtestaddon=last), not before it.
         private readonly bool addOnLast;
         private int step, frames;
         private int checks, failures, errorsBefore;
@@ -136,7 +136,7 @@ namespace MLRTest
         private static readonly string[] Scenarios = { "main", "reload", "language", "german", "addon", "addon-off", "addon-on", "addon-language", "remove", "restore", "save", "load" };
 
         // german: the name and description that the harness's German translation gives More or Less Rebuff's first event, and
-        // the two texts it translates (Tests/InGame/Languages/German, which run.sh copies into the harness).
+        // the two texts it translates (Tests/InGame/Languages/German, which the runner copies into the harness).
         private const string GermanLabel = "Beim Werben abgewiesen (Test)", GermanDescription = "Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.";
         private const string GermanNoLimit = "keine Grenze (Test)", GermanOff = "aus (Test)";
 
@@ -178,7 +178,7 @@ namespace MLRTest
                             return;
                         }
                         Log.Message(P + "colony ready for scenario=" + scenario + (headless ? " headless" : "") + (AddOnLoaded ? addOnLast ? " add-on last" : " add-on first" : ""));
-                        // Errors from here on are the tests'. run.sh also counts those the game logged as it started.
+                        // Errors from here on are the tests'. The runner also counts those the game logged as it started.
                         errorsBefore = ErrorCount();
                         StartupChecks();
                         if (scenario == "load")
@@ -295,7 +295,7 @@ namespace MLRTest
                         return;
                     case 2:
                         // A screenshot of the window for a person to look at, such as how buttons that can't change a
-                        // limit look, which no check here can see. run.sh asks for it with -mlrtestshots=<folder>.
+                        // limit look, which no check here can see. The runner asks for it with -mlrtestshots=<folder>.
                         // A second one shows it with the texts made too long, as in LongTextChecks, for a few frames.
                         if (++frames == 20 && GenCommandLine.TryGetCommandLineArg("mlrtestshots", out string shots))
                         {
@@ -1143,7 +1143,7 @@ namespace MLRTest
             Log.Message(P + "mod root=" + mod.RootDir + " folders=" + string.Join(" | ", mod.foldersToLoadDescendingOrder)
                 + " assemblies=" + string.Join(", ", mod.assemblies.loadedAssemblies.Select(x => x.GetName().Name + " " + x.ManifestModule.ModuleVersionId)));
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "MoreOrLessRebuff"), "the game loaded MoreOrLessRebuff.dll");
-            // The game drops a dependency with no download link, with only a warning. run.sh names every mod it loads,
+            // The game drops a dependency with no download link, with only a warning. The runner names every mod it loads,
             // and the harness's `loadAfter` still puts it after More or Less Rebuff, so nothing else would show it.
             List<ModDependency> dependencies = ModLister.GetModWithIdentifier("mlrtest.harness")?.Dependencies ?? new List<ModDependency>();
             Check(dependencies.Any(d => string.Equals(d.packageId, "githubcreaker.MoreOrLessRebuff", StringComparison.OrdinalIgnoreCase)),
@@ -3222,7 +3222,7 @@ namespace MLRTest
 
             List<ModContentPack> mods = LoadedModManager.RunningModsListForReading;
             int addOn = mods.FindIndex(m => m.PackageId == "mlrtest.addon"), moreOrLessRebuff = mods.FindIndex(m => m.PackageId == "githubcreaker.moreorlessrebuff");
-            Check(addOn >= 0 && moreOrLessRebuff >= 0 && (addOnLast ? addOn > moreOrLessRebuff : addOn < moreOrLessRebuff), "the test add-on is loaded, " + (addOnLast ? "after" : "before") + " More or Less Rebuff, as run.sh asked",
+            Check(addOn >= 0 && moreOrLessRebuff >= 0 && (addOnLast ? addOn > moreOrLessRebuff : addOn < moreOrLessRebuff), "the test add-on is loaded, " + (addOnLast ? "after" : "before") + " More or Less Rebuff, as the runner asked",
                 "add-on at " + addOn + ", More or Less Rebuff at " + moreOrLessRebuff);
             if (addOn >= 0)
             {
@@ -3915,7 +3915,7 @@ namespace MLRTest
     /// <summary>
     /// The harness's first code in a launch, and an early caller, as another mod could be. First it logs the start line,
     /// "[MLRTEST] start scenario=... run=... mods=... moreorlessrebuff=...", with the -mlrtestrun ID, the mods the game
-    /// runs and where it loaded More or Less Rebuff's DLL from: run.sh waits for it to know that the harness started, and
+    /// runs and where it loaded More or Less Rebuff's DLL from: the runner waits for it to know that the harness started, and
     /// checks the rest. Then it asks More or Less Rebuff for the thoughts while the game creates mods, before it has
     /// loaded any defs. The startup checks then find the thoughts and no warnings from More or Less Rebuff. In addon-off,
     /// it also applies settings of its own then: MLRTestComponent.ConstructorApplyChecks checks what More or Less Rebuff
@@ -3954,7 +3954,7 @@ namespace MLRTest
         private static string ActiveMods() => string.Join(",", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId.ToLowerInvariant()));
 
         /// <summary>
-        /// Where the game loaded More or Less Rebuff's DLL from, found by the assembly's name, for run.sh to check that it
+        /// Where the game loaded More or Less Rebuff's DLL from, found by the assembly's name, for the runner to check that it
         /// is the test copy's: "none" when it isn't loaded, and each path, joined by "|", if more than one copy is.
         /// </summary>
         private static string ModDll()

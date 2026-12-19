@@ -1,0 +1,100 @@
+"""More or Less Rebuff's scenario contract, independent of the shared runner."""
+
+import tomllib
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parents[1]
+GAME = TESTS / "InGame"
+BASE = ["$extras", "$mod", "mlrtest.harness"]
+ADDON_FIRST = ["$extras", "mlrtest.addon", "$mod", "mlrtest.harness"]
+ADDON_LAST = [*BASE, "mlrtest.addon"]
+
+# Launch, previous settings, quick start, mod order. The harness changes language
+# at the main menu. The two add-on sequences must start from the same settings.
+LAUNCHES = (
+    ("main", None, True, BASE),
+    ("reload", "main", True, BASE),
+    ("language", "main", False, BASE),
+    ("german", "main", False, BASE),
+    ("addon", "main", True, ADDON_FIRST),
+    ("addon-off", "addon", True, BASE),
+    ("addon-on", "addon-off", True, ADDON_FIRST),
+    ("addon-language", "addon-on", False, ADDON_FIRST),
+    ("addon-last", "main", True, ADDON_LAST),
+    ("addon-last-off", "addon-last", True, BASE),
+    ("addon-last-on", "addon-last-off", True, ADDON_LAST),
+    ("addon-last-language", "addon-last-on", False, ADDON_LAST),
+    ("remove", "main", True, [*BASE, "mlrtest.remover"]),
+    ("restore", "remove", True, BASE),
+    ("save", None, True, BASE),
+    ("load", "save", False, BASE),
+)
+
+
+class RebuffProfile(unittest.TestCase):
+    def setUp(self):
+        self.profile = tomllib.loads((GAME / "runner.toml").read_text(encoding="utf-8"))
+        release = TESTS / "Release/release.toml"
+        self.tests = tomllib.loads(release.read_text(encoding="utf-8"))["tests"]
+
+    def test_release_runs_both_configurations_without_workshop_mods(self):
+        self.assertEqual(
+            self.tests["runner"], ["{python}", "-I", "{common}/run.py", "game"]
+        )
+        self.assertEqual(self.tests["scenarios"], [row[0] for row in LAUNCHES])
+        baseline = next(g for g in self.tests["groups"] if g["name"] == "baseline")
+        self.assertEqual(baseline["configs"], ["core", "all"])
+        self.assertEqual(self.tests["configs"]["core"], [])
+        self.assertEqual(
+            self.tests["configs"]["all"],
+            ["Royalty", "Ideology", "Biotech", "Anomaly", "Odyssey"],
+        )
+        self.assertFalse(baseline.get("mods"))
+        self.assertFalse(self.tests.get("base_mods"))
+        self.assertFalse(self.tests.get("skips"))
+
+    def test_harness_and_translation(self):
+        self.assertEqual(self.profile["prefix"], "MLR")
+        self.assertEqual(self.profile["settings"], "MoreOrLessRebuffMod")
+        self.assertEqual(self.profile["layout"], "per-config")
+        self.assertEqual(self.profile["dll_field"], "moreorlessrebuff")
+        self.assertEqual(self.profile["mod_folder"], "MLRTest_MoreOrLessRebuff")
+        self.assertFalse(self.profile.get("use_mod_flag"))
+        self.assertTrue(self.profile.get("check_mod_order", True))
+        self.assertEqual(
+            self.profile["overlays"]["MLRTest_Harness/Languages"], "Languages"
+        )
+        self.assertTrue(
+            (GAME / "Languages/German/Keyed/MoreOrLessRebuff.xml").is_file()
+        )
+        self.assertEqual(self.profile["local"]["MLRTest_Harness"], "Harness")
+        ids = {
+            ET.parse(GAME / folder / "About/About.xml").findtext("packageId")
+            for folder in self.profile["local"].values()
+        }
+        self.assertEqual(ids, {"mlrtest.harness", "mlrtest.remover", "mlrtest.addon"})
+        self.assertEqual(ids, set(self.tests["runner_mods"]))
+
+    def test_settings_and_launch_arguments(self):
+        for name, parent, quick, mods in LAUNCHES:
+            with self.subTest(launch=name):
+                launch = self.profile["defaults"] | self.profile["scenario"].get(
+                    name, {}
+                )
+                self.assertEqual(launch.get("parent"), parent)
+                self.assertEqual(launch.get("quick", True), quick)
+                self.assertFalse(launch.get("draw"))
+                self.assertFalse(launch.get("settings"))
+                self.assertEqual(launch["mods"], mods)
+                self.assertEqual(
+                    launch.get("harness", name), name.replace("addon-last", "addon")
+                )
+                # Repeating the screenshots in the second order would overwrite them.
+                expected = (
+                    "-mlrtestaddon=last"
+                    if name.startswith("addon-last")
+                    else "-mlrtestshots={out}"
+                )
+                self.assertEqual(launch["args"], [expected])
