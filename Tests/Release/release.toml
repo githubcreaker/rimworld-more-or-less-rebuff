@@ -1,5 +1,5 @@
-# More or Less Rebuff's release settings, which release.py reads from the commit it checks.
-# RELEASE.md here describes each one.
+# More or Less Rebuff's release settings, which the shared release tool reads from the commit it checks.
+# See the release guide in rimworld-common and README.md here.
 
 [mod]
 folder = "More or Less Rebuff"
@@ -42,7 +42,7 @@ incompatibleWith = ["Dingo.LessRebuff"]
 changelog = "CHANGELOG.md"
 tag = "v{version}"
 # The docs' linters, then check.sh, which checks what About.xml and
-# Manifest.xml must say beyond what release.py checks, and the preview image.
+# Manifest.xml must say beyond what the release tool checks, and the preview image.
 lint = [
     ["rumdl", "check", "."],
     ["{python}", ".vale/lint.py"],
@@ -69,7 +69,7 @@ key_prefix = "MoreOrLessRebuff_"
 code = ["Source"]
 
 [tests]
-runner = ["bash", "Tests/InGame/run.sh"]
+runner = ["{python}", "-I", "{common}/run.py", "game"]
 # Tests/InGame/README.md says what each scenario checks. All of them load the
 # mod: remove takes out one of its events with another mod's patch, not the mod.
 scenarios = [
@@ -78,20 +78,20 @@ scenarios = [
     "addon-last", "addon-last-off", "addon-last-on", "addon-last-language",
     "remove", "restore", "save", "load",
 ]
-# The mods run.sh adds itself: the harness that runs the checks in the game, a
+# The mods the runner adds: the harness that runs the checks in the game, a
 # mod that adds romance events of its own, and one that removes one of the mod's
 # events with a patch.
 runner_mods = ["mlrtest.harness", "mlrtest.addon", "mlrtest.remover"]
 
-# Each configuration run.sh takes, with the expansions it loads. The mod and its
+# Each configuration the runner takes, with the expansions it loads. The mod and its
 # tests need none, so the game alone and the game with all of them are the two
 # ends to cover.
 [tests.configs]
 core = []
 all = ["Royalty", "Ideology", "Biotech", "Anomaly", "Odyssey"]
 
-# The harness skips checks only in a game run without a window (run.sh's
-# --headless), which a release never uses, so a skip fails the group.
+# The harness skips checks only with --headless. A release draws offscreen,
+# so any skip fails the group.
 
 # The runs a release needs: every configuration, with no other mod.
 [[tests.groups]]
