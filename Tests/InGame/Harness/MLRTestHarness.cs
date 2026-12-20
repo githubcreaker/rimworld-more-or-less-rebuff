@@ -163,6 +163,14 @@ namespace MLRTest
             addOnLast = GenCommandLine.TryGetCommandLineArg("mlrtestaddon", out string order) && order == "last";
         }
 
+        public override void StartedNewGame()
+        {
+            if (active)
+            {
+                RimWorldTests.TestWorldIdeos.CheckRemovalQueue(P);
+            }
+        }
+
         public override void GameComponentUpdate()
         {
             if (!active)
