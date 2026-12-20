@@ -136,8 +136,9 @@ namespace MLRTest
         private static readonly string[] Scenarios = { "main", "reload", "language", "german", "addon", "addon-off", "addon-on", "addon-language", "remove", "restore", "save", "load" };
 
         // german: the name and description that the harness's German translation gives More or Less Rebuff's first event, and
-        // the two texts it translates (Tests/InGame/Languages/German, which the runner copies into the harness).
+        // the title and two values it translates (Tests/InGame/Languages/German, which the runner copies into the harness).
         private const string GermanLabel = "Beim Werben abgewiesen (Test)", GermanDescription = "Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.";
+        private const string GermanTitle = "Mehr oder weniger Abweisung (Test)";
         private const string GermanNoLimit = "keine Grenze (Test)", GermanOff = "aus (Test)";
 
         // save: the colony it saves, which load loads after a restart.
@@ -1277,22 +1278,13 @@ namespace MLRTest
                         + t.VanillaOpinionDays + " days, sets durations " + t.SetsMoodDuration + "/" + t.SetsOpinionDuration);
             }
 
-            string[] textKeys = new[]
-            {
-                "Intro", "Current", "Custom", "ColumnEvent", "ColumnLimit", "ColumnLimit_Desc", "ColumnStrength", "ColumnStrength_Desc",
-                "ColumnDuration", "ColumnDuration_Desc", "RowMood", "RowOpinion", "NoLimit", "Off", "Percent", "NotInGame", "LimitTip", "MoodStrengthTip",
-                "OpinionStrengthTip", "DurationTip", "DurationShared", "DurationShared_Desc", "LimitSharedMood_Desc", "LimitSharedOpinion_Desc", "ThoughtOffAnyone_Desc",
-                "ThoughtOffPerPerson_Desc", "LimitPerStage_Desc", "NoLimitPerPerson_Desc", "NoLimitOne_Desc", "NoLimitByLabel_Desc", "NoLimitPerStage_Desc", "FirstStage_Desc", "OpinionRounded_Desc", "OffExisting", "OffNothing", "MoodTip", "OpinionTip", "Footnote",
-                "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc"
-            }.Select(k => "MoreOrLessRebuff_" + k).ToArray();
-            // In English, the mod's language: another, as for german, may have only some of them, and the game falls
-            // back.
             LoadedLanguage english = LanguageDatabase.defaultLanguage;
-            string[] missing = textKeys.Where(k => !english.HaveTextForKey(k)).ToArray();
-            Check(missing.Length == 0, "all " + textKeys.Length + " translation keys exist", string.Join(", ", missing));
-            // The keys of the page before strength and duration, which nothing uses now.
-            string[] stale = new[] { "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc", "Vanilla" }.Select(k => "MoreOrLessRebuff_" + k).Where(k => english.HaveTextForKey(k)).ToArray();
-            Check(stale.Length == 0, "the page's old translation keys are gone", string.Join(", ", stale));
+            string[] missing = TranslationKeys.All.Where(k => !english.HaveTextForKey(k)).ToArray();
+            string[] unlisted = english.keyedReplacements.Keys.Where(k => k.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && !TranslationKeys.All.Contains(k)).ToArray();
+            Check(missing.Length == 0 && unlisted.Length == 0, "English has exactly the " + TranslationKeys.All.Length + " expected translation keys",
+                "missing in English: " + string.Join(", ", missing) + "; missing in the tests' list: " + string.Join(", ", unlisted));
+            string title = LoadedModManager.GetMod<MoreOrLessRebuffMod>().SettingsCategory();
+            Check(title == (scenario == "german" ? GermanTitle : "More or Less Rebuff"), "the settings title follows the game's language", title);
         }
 
         // The name the active language's translations give one of the mod's events, as the page shows it, or null if none does.
@@ -2609,7 +2601,7 @@ namespace MLRTest
         // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
         // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
         // settings' values (ReloadChecks follows). The harness's German translation of the mod (Tests/InGame/Languages) gives its
-        // first event a German name and description, which the page takes from its def, and two of its texts, in place of any
+        // first event a German name and description, which the page takes from its def, and a title and two values, in place of any
         // the mod's own German translation has, as the harness loads after it. A text with no translation is English, as the
         // game falls back to it, which in dev mode it marks with accents. The "no limit" tooltip still finds the person in a
         // German label.
@@ -2638,7 +2630,7 @@ namespace MLRTest
             string rowMood = null;
             WithTestGermanOnly(() => rowMood = "MoreOrLessRebuff_RowMood".Translate());
             Check(SettingsWindow.LimitText(-1) == GermanNoLimit && SettingsWindow.LimitText(0) == GermanOff && rowMood == fallback && rowMood != english,
-                "the page shows the two texts the translation has in German, and the English one for a text it doesn't have, marked as the game marks it in dev mode",
+                "the page shows the two translated values in German, and the English one for a text it doesn't have, marked as the game marks it in dev mode",
                 "no limit: " + SettingsWindow.LimitText(-1) + ", off: " + SettingsWindow.LimitText(0) + ", mood row: " + rowMood);
 
             int vanillaMood = t.VanillaMoodLimit;
@@ -2663,7 +2655,7 @@ namespace MLRTest
         {
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             KeyValuePair<string, LoadedLanguage.KeyedReplacement>[] own = keyed
-                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && text.Key != NoLimitKey && text.Key != OffKey).ToArray();
+                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && text.Key != NoLimitKey && text.Key != OffKey && text.Key != "MoreOrLessRebuff_SettingsCategory").ToArray();
             string[] labels = RomanceThoughts.All.Select(t => t.Def.label).ToArray();
             try
             {

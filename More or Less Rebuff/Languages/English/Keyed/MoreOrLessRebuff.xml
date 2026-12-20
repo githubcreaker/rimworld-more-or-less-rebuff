@@ -7,6 +7,9 @@
        the name of the mod that inspired this one, so keep it as it is. A text on one line that is too long for its
        space is cut short with "...", and its tooltip then starts with all of it. -->
 
+  <!-- The entry in Options > Mod options and the title of the settings window. -->
+  <MoreOrLessRebuff_SettingsCategory>More or Less Rebuff</MoreOrLessRebuff_SettingsCategory>
+
   <MoreOrLessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once, how strong it is and how long it lasts. The default keeps Less Rebuff's original behavior, where mood penalties don't stack and opinion penalties stack as in the game.</MoreOrLessRebuff_Intro>
 
   <!-- The preset buttons' names, each on one line, with room for about 40 letters. -->

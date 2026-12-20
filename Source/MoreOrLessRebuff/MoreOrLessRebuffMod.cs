@@ -22,7 +22,7 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>The mod's name in Options > Mod options, and the title of its settings window.</summary>
-        public override string SettingsCategory() => "More or Less Rebuff";
+        public override string SettingsCategory() => "MoreOrLessRebuff_SettingsCategory".Translate();
 
         public override void DoSettingsWindowContents(Rect inRect) => SettingsWindow.Draw(inRect, Settings);
 

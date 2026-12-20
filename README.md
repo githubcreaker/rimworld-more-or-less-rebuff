@@ -130,23 +130,7 @@ A change of language in the options reloads every def, events included. Dev mode
 
 ## Translating
 
-The game shows any text without a translation in English, so a translation can start small. A language has two files, in a folder named as the game names that language, such as `German`:
-
-- `Languages/German/Keyed/MoreOrLessRebuff.xml` has the settings page's texts. Start from a copy of the [English file](<More or Less Rebuff/Languages/English/Keyed/MoreOrLessRebuff.xml>), whose comments say what `{0}`, `{1}` and `{2}` stand for, and how much room the short texts have.
-
-- `Languages/German/DefInjected/MoreOrLessRebuff.RomanceEventDef/RomanceEventDefs.xml` has the events' names and descriptions, which are in English in [their defs](<More or Less Rebuff/1.7/Defs/RomanceEventDefs.xml>):
-
-  ```xml
-  <?xml version="1.0" encoding="utf-8"?>
-  <LanguageData>
-    <Rebuffed.label>the event's name</Rebuffed.label>
-    <Rebuffed.description>Its description.</Rebuffed.description>
-  </LanguageData>
-  ```
-
-Start a name with a small letter unless the language needs a capital, as the page capitalizes it. It has one line, with room for about 45 letters. The names of the game's thoughts in the tooltips, and the words for days, come from the game's own translation.
-
-Both files go in the mod's folder, `More or Less Rebuff`, or in a mod of your own. A file added to this mod also needs a line under `files` in `Tests/Release/release.toml`, which lists everything the mod ships.
+The settings page and its title use one language file. Event names and descriptions come from the events' defs. [TRANSLATING.md](TRANSLATING.md) shows how to translate either part, check the result and send it in.
 
 ## Building
 
