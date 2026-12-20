@@ -31,6 +31,14 @@ The six [events](More%20or%20Less%20Rebuff/1.7/Defs/RomanceEventDefs.xml) have t
 
 The other names are `HadToRebuff`, `BrokeUp`, `CheatedOn`, `Divorced` and `ProposalRejected`. Leave the defs and their names unchanged, as saved settings use those names. Start the label with a small letter unless your language needs a capital. The settings page capitalizes it and has room for about 45 letters on one line.
 
+## What changes with the language
+
+The settings, event labels and tooltips follow the game's language. RimWorld supplies thought labels and units of time. If another mod adds an event, its author supplies the label and description. An event with no label shows its `defName`.
+
+Changing languages leaves the colony's history and your saved settings alone. The mod stores settings under stable event names, so leave each `defName` unchanged.
+
+The mod's diagnostic messages in `Player.log` stay in English so players and mod authors can compare reports. The Mods screen reads the name and description from `About/About.xml` and shows a fixed preview image. Language files do not change them.
+
 ## Checking it
 
 From the repository root, with Git and Python 3.11 or later, run the XML check.
