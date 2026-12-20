@@ -10,6 +10,7 @@ using System.Threading;
 using System.Xml;
 using MoreOrLessRebuff;
 using RimWorld;
+using RimWorldTests;
 using UnityEngine;
 using Verse;
 using EngineInput = UnityEngine.InputSystem.InputSystem;
@@ -160,7 +161,7 @@ namespace MLRTest
 
         public MLRTestComponent(Game game)
         {
-            active = GenCommandLine.TryGetCommandLineArg("mlrtest", out scenario) && Scenarios.Contains(scenario);
+            active = TestBatch.Scenario("mlrtest", out scenario) && Scenarios.Contains(scenario);
             headless = GenCommandLine.CommandLineArgPassed("headless");
             addOnLast = GenCommandLine.TryGetCommandLineArg("mlrtestaddon", out string order) && order == "last";
         }
@@ -517,7 +518,7 @@ namespace MLRTest
                     case 10:
                         if (++frames == 30)
                         {
-                            Root.Shutdown();
+                            TestBatch.ExitOrContinue("mlrtest", "language", "german", MLRLanguageSwitch.BeginGerman);
                         }
                         return;
                 }
@@ -4012,7 +4013,7 @@ namespace MLRTest
         private static string Describe(List<Thought_Memory> memories) =>
             memories.Count + " left: " + string.Join(", ", memories.Select(m => "about " + (m.otherPawn?.LabelShort ?? "nobody")));
 
-        private static string SettingsPath()
+        internal static string SettingsPath()
         {
             MoreOrLessRebuffMod mod = LoadedModManager.GetMod<MoreOrLessRebuffMod>();
             return Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + mod.Content.FolderName + "_" + mod.GetType().Name + ".xml"));
@@ -4040,7 +4041,7 @@ namespace MLRTest
             int errors = ErrorCount() - errorsBefore;
             // A scenario that made no check, as one whose checks were skipped would, tests nothing, so it fails.
             bool pass = abortReason == null && failures == 0 && errors == 0 && checks > 0;
-            Log.Message(P + "RESULT " + (pass ? "PASS" : "FAIL") + " scenario=" + scenario + " checks=" + checks + " failed=" + failures
+            Log.Message(P + "RESULT " + (pass ? "PASS" : "FAIL") + " scenario=" + scenario + TestBatch.ResultId("mlrtest", pass) + " checks=" + checks + " failed=" + failures
                 + " errors=" + errors + (abortReason == null ? checks == 0 ? " no checks ran" : "" : " aborted: " + abortReason));
             step = 10;
             frames = 0;
@@ -4129,15 +4130,20 @@ namespace MLRTest
         /// <summary>The limits and mood strength of the Rebuffed event in those settings: none is the game's own or the default.</summary>
         public const int MoodLimit = 8, OpinionLimit = 3, MoodStrength = 30;
 
+        internal static void LogStart(string scenario)
+        {
+            // The DLL path comes last, as it may hold spaces.
+            Log.Message("[MLRTEST] start scenario=" + scenario + " run=" + TestBatch.RunId("mlrtest")
+                + " mods=" + ActiveMods() + " moreorlessrebuff=" + ModDll());
+        }
+
         public MLRTestMod(ModContentPack content) : base(content)
         {
             if (!GenCommandLine.TryGetCommandLineArg("mlrtest", out string scenario))
             {
                 return;
             }
-            GenCommandLine.TryGetCommandLineArg("mlrtestrun", out string run);
-            // The path of the mod's DLL comes last, as it may hold spaces.
-            Log.Message("[MLRTEST] start scenario=" + scenario + " run=" + run + " mods=" + ActiveMods() + " moreorlessrebuff=" + ModDll());
+            LogStart(scenario);
             Log.Message("[MLRTEST] asking More or Less Rebuff for the thoughts before the game has loaded its defs");
             RomanceThoughts.FindDefs();
             if (scenario == "addon-off")
@@ -4265,6 +4271,23 @@ namespace MLRTest
 
         private static int menuChecks;
 
+        private static byte[] originalSettings;
+
+        internal static void BeginGerman()
+        {
+            scenario = "german";
+            MLRTestMod.LogStart(scenario);
+            if (LanguageDatabase.activeLanguage != LanguageDatabase.defaultLanguage
+                || !File.ReadAllBytes(MLRTestComponent.SettingsPath()).SequenceEqual(originalSettings))
+                throw new InvalidOperationException("Expected English and the unchanged settings from main");
+            menuChecks = 0;
+            Switched = ReadyAtMenu = NoGameAtMenu = false;
+            DefsAtMenu = null;
+            LabelsBefore = null;
+            LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
+            LongEventHandler.QueueLongEvent(SwitchAtMenu, "LoadingLongEvent", false, null);
+        }
+
         static MLRLanguageSwitch()
         {
             if (!GenCommandLine.TryGetCommandLineArg("mlrtest", out scenario) || (scenario != "language" && scenario != "addon-language" && scenario != "german"))
@@ -4277,6 +4300,10 @@ namespace MLRTest
                 LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
                 LongEventHandler.QueueLongEvent(SwitchAtMenu, "LoadingLongEvent", false, null);
                 return;
+            }
+            if (GenCommandLine.TryGetCommandLineArg("mlrtestnext", out _))
+            {
+                originalSettings = File.ReadAllBytes(MLRTestComponent.SettingsPath());
             }
             DefsBefore = RomanceThoughts.All.Select(t => DefDatabase<ThoughtDef>.GetNamed(t.moodDefName)).ToArray();
             Log.Message("[MLRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again during startup, which reloads the game's defs");

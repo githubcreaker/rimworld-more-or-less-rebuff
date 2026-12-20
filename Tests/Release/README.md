@@ -60,7 +60,7 @@ python3 -I -m unittest discover -s Tests/Runner
 
 The shared runner uses [runner.toml](../InGame/runner.toml) for the [16 scenarios](../InGame/README.md#scenarios). Each loads More or Less Rebuff and the harness. `mlrtest.addon` supplies extra romance events in both load orders. `mlrtest.remover` removes one event with a patch.
 
-The `baseline` group runs every scenario twice, once with no expansions (`core`) and once with all five (`all`). All 32 launches must pass with no skipped checks. The game draws offscreen. Neither Harmony nor Way Better Romance is part of this group. Inspect `tests/baseline/run.txt` and `tests/baseline/results/outcomes.tsv` in the output folder.
+The `baseline` group runs every scenario twice, once with no expansions (`core`) and once with all five (`all`). All 32 scenarios must pass with no skipped checks. Pairing `language` and `german` in `core` gives 31 launches. Add `--standalone` to `release qualify` for 32 fresh starts. The game draws offscreen. Neither Harmony nor Way Better Romance is part of this group. Inspect `tests/baseline/run.txt` and `tests/baseline/results/outcomes.tsv` in the output folder.
 
 `qualify` says how to publish on the Steam Workshop, and lists what is left to check by hand: the preview image and the wording of the changelog.
 

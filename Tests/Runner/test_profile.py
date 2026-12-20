@@ -55,6 +55,22 @@ class RebuffProfile(unittest.TestCase):
         self.assertFalse(self.tests.get("base_mods"))
         self.assertFalse(self.tests.get("skips"))
 
+    def test_only_core_pairs_the_language_checks(self):
+        self.assertEqual(
+            self.profile["batch"],
+            [{"scenarios": ["language", "german"], "standalone": ["baseline/all"]}],
+        )
+
+    def test_screenshot_owners(self):
+        self.assertEqual(
+            self.profile["screenshots"],
+            {
+                "main": ["settings-window.png", "settings-window-long-texts.png"],
+                "addon": ["settings-window-addon.png"],
+                "german": ["settings-window-german.png"],
+            },
+        )
+
     def test_harness_and_translation(self):
         self.assertEqual(self.profile["prefix"], "MLR")
         self.assertEqual(self.profile["settings"], "MoreOrLessRebuffMod")

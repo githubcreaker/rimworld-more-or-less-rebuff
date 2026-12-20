@@ -213,7 +213,7 @@ python3 -I Tests/run.py test-runner --all
 python3 -I Tests/run.py test-deploy
 ```
 
-The [profile tests](Tests/Runner/test_profile.py) check the settings each scenario inherits, the order of the add-on and the remover, and the arguments the harness needs. The shared runner uses a stand-in for RimWorld to rehearse all 32 launches with the installed game's DLLs. Use `python3 -I Tests/run.py game` to run the actual checks in RimWorld.
+The [profile tests](Tests/Runner/test_profile.py) check the settings each scenario inherits, the order of the add-on and the remover, and the arguments the harness needs. The shared runner uses a stand-in for RimWorld to rehearse all 32 scenarios in 31 launches with the installed game's DLLs. Use `python3 -I Tests/run.py game` to run the actual checks in RimWorld.
 
 The shared deployment test exercises the target used by `python3 -I Tests/run.py deploy`. Keep running `Tests/Deploy/run.sh` as well because it tests this project's own `DeployToRimWorld` option.
 

@@ -5,6 +5,16 @@ settings = "MoreOrLessRebuffMod"
 layout = "per-config"
 work = "moreorlessrebuff-ingame-tests"
 
+[[batch]]
+scenarios = ["language", "german"]
+# A fourth load of all DLC assets in one process failed to decode audio in RimWorld 1.7.5041.
+standalone = ["baseline/all"]
+
+[screenshots]
+main = ["settings-window.png", "settings-window-long-texts.png"]
+addon = ["settings-window-addon.png"]
+german = ["settings-window-german.png"]
+
 [local]
 MLRTest_Harness = "Harness"
 MLRTest_AddOn = "AddOn"
