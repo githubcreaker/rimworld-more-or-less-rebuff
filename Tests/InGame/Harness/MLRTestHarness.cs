@@ -1753,6 +1753,23 @@ namespace MLRTest
             Check(endings.Length == 4 && endings[2].Quotes("... refuse(e)") && endings[3].Quotes("refused/da ... same his/her"),
                 "with an ending that depends on it, the tooltip shows each different one once, or the only one in parentheses", string.Join(" / ", endings));
 
+            // A placeholder inside another, which the game resolves from the inside out: a name in a function, also one in
+            // another, gives "...", and one in a form of a word that depends on a gender stays in that form.
+            string[] nested;
+            try
+            {
+                moodStage.label = "refused by {lookup: {replace: {0}; \"a\"-\"b\"}; Case; 1}";
+                opinionStage.labelSocial = "{1_gender ? {0} refused_m : {lookup: {0}; Case; 1} refused_f} me";
+                nested = TipLines(t);
+            }
+            finally
+            {
+                moodStage.label = moodStageLabel;
+                opinionStage.labelSocial = labelSocial;
+            }
+            Check(nested.Length == 4 && nested[2].Quotes("refused by ...") && nested[3].Quotes("... refused_m/... refused_f me"),
+                "with a placeholder inside another in a label, the tooltip shows none of the game's symbols", string.Join(" / ", nested));
+
             // "1 day", not "1 days": for a duration the settings make one day, and for a thought that lasts one in the game.
             string oneDay, twoDays;
             float opinionDays = t.VanillaOpinionDays;
@@ -2174,6 +2191,47 @@ namespace MLRTest
 
             Check(SettingsWindow.LimitText(-1) == NoLimitKey.Translate().ToString() && SettingsWindow.LimitText(0) == OffKey.Translate().ToString() && SettingsWindow.LimitText(3) == "3",
                 "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as \"" + SettingsWindow.LimitText(0) + "\"");
+            PercentChecks();
+        }
+
+        // The page has the game format a percentage, as it does every other text with a value in it, so a translation can do
+        // with it what the game allows. The page keeps the texts it made: they must change with the format, and with the
+        // language, whose worker changes them last, also when both languages have the same format.
+        private void PercentChecks()
+        {
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            LoadedLanguage.KeyedReplacement percent = language.keyedReplacements["MoreOrLessRebuff_Percent"];
+            FieldInfo workerField = typeof(LoadedLanguage).GetField("workerInt", BindingFlags.NonPublic | BindingFlags.Instance);
+            string format = percent.value;
+            LanguageWorker worker = language.Worker;
+            string Shown() => SettingsWindow.PercentText(50) + ", " + SettingsWindow.PercentText(100);
+            string before = Shown(), signFirst, replaced, otherWorker;
+            try
+            {
+                percent.value = "% {0}";
+                signFirst = Shown();
+                percent.value = "{replace: {0}; \"50\"-\"half\"}";
+                replaced = Shown();
+                percent.value = format;
+                workerField.SetValue(language, new SpacedPercentWorker());
+                otherWorker = Shown();
+            }
+            finally
+            {
+                percent.value = format;
+                workerField.SetValue(language, worker);
+            }
+            string after = Shown();
+            Check(signFirst == "% 50, % 100" && replaced == "half, 100",
+                "the game formats the percentages, so a translation can put the sign first or use one of the game's functions", signFirst + " / " + replaced);
+            Check(before == "50%, 100%" && otherWorker == "50 %, 100 %" && after == before,
+                "the percentages follow a change of language, also to one with the same format", before + " / " + otherWorker + " / " + after);
+        }
+
+        // A language that puts a space before every percent sign, whatever the format.
+        private sealed class SpacedPercentWorker : LanguageWorker
+        {
+            public override string PostProcessed(string str) => base.PostProcessed(str).Replace("%", " %");
         }
 
         // A negative mood limit, which another mod can give the game's thought and the page shows as "no limit",

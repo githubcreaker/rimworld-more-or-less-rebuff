@@ -64,10 +64,11 @@ namespace MoreOrLessRebuff
         /// </summary>
         private static readonly Dictionary<(string, float, GameFont), string> shortened = new Dictionary<(string, float, GameFont), string>();
 
-        // The percentages as the page shows them, made from the language's format, which they are kept with: the page
-        // draws two dozen several times a frame.
+        // The percentages as the page shows them, as it draws two dozen several times a frame. They are kept with what they
+        // were made from: the language's format, and its worker, which has the last word on every text the game formats.
         private static readonly Dictionary<int, string> percentTexts = new Dictionary<int, string>();
         private static string percentFormat;
+        private static LanguageWorker percentWorker;
 
         /// <summary>A limit as the page shows it: the number, "off" for 0, or "no limit" for a negative limit.</summary>
         public static string LimitText(int limit) => limit switch
@@ -80,15 +81,17 @@ namespace MoreOrLessRebuff
         /// <summary>A strength or duration as the page shows it, such as "50%".</summary>
         public static string PercentText(int percent)
         {
-            string format = "MoreOrLessRebuff_Percent".Translate();
-            if (format != percentFormat)
+            TaggedString format = "MoreOrLessRebuff_Percent".Translate();
+            LanguageWorker worker = Find.ActiveLanguageWorker;
+            if (format.RawText != percentFormat || worker != percentWorker)
             {
                 percentTexts.Clear();
-                percentFormat = format;
+                percentFormat = format.RawText;
+                percentWorker = worker;
             }
             if (!percentTexts.TryGetValue(percent, out string text))
             {
-                text = format.Replace("{0}", percent.ToString(CultureInfo.InvariantCulture));
+                text = format.Formatted(percent).Resolve();
                 percentTexts[percent] = text;
             }
             return text;
@@ -829,7 +832,8 @@ namespace MoreOrLessRebuff
         /// <summary>
         /// A label's placeholders: for the people involved, <c>{0}</c> in a label and named ones such as
         /// <c>{OTHERPAWN_labelShort}</c> in a <c>labelSocial</c>, and for words that depend on a person's gender, as many of
-        /// the game's translations have, <c>{1_gender ? his : hers}</c>.
+        /// the game's translations have, <c>{1_gender ? his : hers}</c>. The game also takes one inside another, as in
+        /// <c>{lookup: {0}; Case; 1}</c>, which gives a name in another form: this finds the innermost.
         /// </summary>
         private static readonly Regex Placeholder = new Regex(@"\{[^{}]*\}");
 
@@ -837,11 +841,21 @@ namespace MoreOrLessRebuff
         /// A label, such as "rebuffed by ...", with "..." for each person, and every form of a word that depends on a
         /// person's gender.
         /// </summary>
-        private static string StageLabel(string label) => Placeholder.Replace(label ?? "", PlaceholderText);
+        private static string StageLabel(string label)
+        {
+            // From the inside out, as the game does. Each round takes out at least one pair of braces and adds none.
+            string text = label ?? "";
+            while (Placeholder.IsMatch(text))
+            {
+                text = Placeholder.Replace(text, PlaceholderText);
+            }
+            return text;
+        }
 
-        // What a label shows for a placeholder: "..." for a person, or for a word that depends on a gender, its different
-        // forms, as "his/hers", in parentheses where one of them adds nothing, as an ending can. The game takes two, for a man
-        // and for a woman, or three, the last for someone of no gender (GrammarResolverSimple.ResolveGenderSymbol).
+        // What a label shows for a placeholder: "..." for a person, or for what one of the game's functions, such as lookup,
+        // makes of their name; or for a word that depends on a gender, its different forms, as "his/hers", in parentheses
+        // where one of them adds nothing, as an ending can. The game takes two, for a man and for a woman, or three, the last
+        // for someone of no gender (GrammarResolverSimple.ResolveGenderSymbol).
         private static string PlaceholderText(Match placeholder)
         {
             string text = placeholder.Value.Substring(1, placeholder.Length - 2);
