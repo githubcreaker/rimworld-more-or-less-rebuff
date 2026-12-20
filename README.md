@@ -128,6 +128,26 @@ A change of language in the options reloads every def, events included. Dev mode
 
 `RomanceThoughts.All` lists the events in the page's order, and `RomanceThoughts.Named(defName)` finds one; `MoreOrLessRebuffMod.Settings.MoodLimit(event)` and `OpinionLimit(event)` give its limits in effect, and `MoodStrength`, `OpinionStrength`, `MoodDuration` and `OpinionDuration` the percentages set for it. A thought lasts as long for every penalty it gives, so where one gives two penalties on the page, only the first one's duration applies. The event's `SetsMoodDuration` and `SetsOpinionDuration` say whether its penalty sets its thought's duration, and the settings' `MoodDurationInEffect(event)` and `OpinionDurationInEffect(event)` give the duration in effect. `RomanceThoughts.Apply(settings)` gives the thoughts the settings' values. Called before the game has loaded its defs, as from your mod's constructor, or while it loads them, from when it reads More or Less Rebuff's own def, before those of the mods that load after it, until More or Less Rebuff has recorded the game's values for that load, it waits and gives them then, in place of the player's, until settings are applied again, as when the player changes them or the game loads its defs again; the last settings given that way are the ones given. The game's next load of its defs makes new ones, so look an event up again rather than keep it. While a change of language loads new defs, `All` is empty, and once they are loaded it lists the new events, also before More or Less Rebuff has applied its settings.
 
+## Translating
+
+The game shows any text without a translation in English, so a translation can start small. A language has two files, in a folder named as the game names that language, such as `German`:
+
+- `Languages/German/Keyed/MoreOrLessRebuff.xml` has the settings page's texts. Start from a copy of the [English file](<More or Less Rebuff/Languages/English/Keyed/MoreOrLessRebuff.xml>), whose comments say what `{0}`, `{1}` and `{2}` stand for, and how much room the short texts have.
+
+- `Languages/German/DefInjected/MoreOrLessRebuff.RomanceEventDef/RomanceEventDefs.xml` has the events' names and descriptions, which are in English in [their defs](<More or Less Rebuff/1.7/Defs/RomanceEventDefs.xml>):
+
+  ```xml
+  <?xml version="1.0" encoding="utf-8"?>
+  <LanguageData>
+    <Rebuffed.label>the event's name</Rebuffed.label>
+    <Rebuffed.description>Its description.</Rebuffed.description>
+  </LanguageData>
+  ```
+
+Start a name with a small letter unless the language needs a capital, as the page capitalizes it. It has one line, with room for about 45 letters. The names of the game's thoughts in the tooltips, and the words for days, come from the game's own translation.
+
+Both files go in the mod's folder, `More or Less Rebuff`, or in a mod of your own. A file added to this mod also needs a line under `files` in `Tests/Release/release.toml`, which lists everything the mod ships.
+
 ## Building
 
 The mod's DLL, `More or Less Rebuff/1.7/Assemblies/MoreOrLessRebuff.dll`, is built from `Source/MoreOrLessRebuff` with the .NET 10 SDK or a later one, against RimWorld 1.7's own `Assembly-CSharp.dll` and `UnityStubs.dll`:

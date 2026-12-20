@@ -533,8 +533,16 @@ namespace MLRTest
                 if (scenario == "german")
                 {
                     germanHeight = SettingsWindow.Draw(SettingsRect, Settings);
-                    germanFitted = SettingsWindow.LastDrawFitted;
                     germanButtons = SettingsWindow.LastButtons.ToList();
+                    if (!SettingsWindow.LastDrawFitted)
+                    {
+                        Log.Message(P + "the mod's own German translation has a text too long for its space, which the page cuts short: see the screenshot");
+                    }
+                    WithTestGermanOnly(() =>
+                    {
+                        SettingsWindow.Draw(SettingsRect, Settings);
+                        germanFitted = SettingsWindow.LastDrawFitted;
+                    });
                     drawPending = false;
                     return;
                 }
@@ -1218,7 +1226,8 @@ namespace MLRTest
             Check(RomanceThoughts.All.All(t => RomanceThoughts.Named(t.key) == t) && RomanceThoughts.Named("MLRTest_NoSuchEvent") == null,
                 "RomanceThoughts.Named finds each event by its key, and gives null for a key no event has");
             string[] labels = RomanceThoughts.All.Take(BuiltIns.Length).Select(t => t.Label).ToArray();
-            string[] expectedLabels = scenario == "german" ? BuiltInLabels.Select((label, i) => i == Rebuffed ? GermanLabel : label).ToArray() : BuiltInLabels;
+            // In German, the names the game's German translations give the defs, the mod's own among them if it has one.
+            string[] expectedLabels = scenario == "german" ? BuiltInLabels.Select((label, i) => InjectedLabel(BuiltIns[i]) ?? label).ToArray() : BuiltInLabels;
             Check(labels.SequenceEqual(expectedLabels) && RomanceThoughts.All.Take(BuiltIns.Length).All(t => !t.Description.NullOrEmpty()),
                 "More or Less Rebuff's own events take their names and descriptions from their defs", "names: " + string.Join(", ", labels));
 
@@ -1284,6 +1293,14 @@ namespace MLRTest
             // The keys of the page before strength and duration, which nothing uses now.
             string[] stale = new[] { "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc", "Vanilla" }.Select(k => "MoreOrLessRebuff_" + k).Where(k => english.HaveTextForKey(k)).ToArray();
             Check(stale.Length == 0, "the page's old translation keys are gone", string.Join(", ", stale));
+        }
+
+        // The name the active language's translations give one of the mod's events, as the page shows it, or null if none does.
+        private static string InjectedLabel(string key)
+        {
+            DefInjectionPackage package = LanguageDatabase.activeLanguage.defInjections.FirstOrDefault(p => p.defType == typeof(RomanceEventDef));
+            return package != null && package.injections.TryGetValue(key + ".label", out DefInjectionPackage.DefInjection injection) && !injection.isPlaceholder
+                ? injection.injection.CapitalizeFirst() : null;
         }
 
         private void MainChecks()
@@ -1647,7 +1664,8 @@ namespace MLRTest
         /// <summary>
         /// Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
         /// <c>labelSocial</c>, which the Social tab shows in place of the label and which names people with
-        /// <c>{OTHERPAWN_...}</c>; or no mood thought at all. Each change is put back right after.
+        /// <c>{OTHERPAWN_...}</c>; labels with words that depend on a person's gender, as many of the game's translations
+        /// have; a duration of one day; or no mood thought at all. Each change is put back right after.
         /// </summary>
         private void EventTipChecks()
         {
@@ -1711,6 +1729,52 @@ namespace MLRTest
             Check(lines.Length == 4 && lines[3].Quotes("snubbed by ..."),
                 "with a labelSocial, the opinion line shows it, with \"...\" for the person", string.Join(" / ", lines));
 
+            // Words that depend on the other person's gender, as in the game's Russian, French and Polish labels: each
+            // different form, not "..." in their place, also the third the game takes, for someone of no gender. A
+            // placeholder of another kind with two texts still gives "...".
+            string moodStageLabel = moodStage.label;
+            string[] gendered, endings;
+            try
+            {
+                moodStage.label = "{0} {1_gender ? refused_m : refused_f}";
+                opinionStage.labelSocial = "{OTHERPAWN_gender ? refused_m : refused_f : refused_n} me";
+                gendered = TipLines(t);
+                moodStage.label = "{0} refuse{1_gender ? : e}";
+                opinionStage.labelSocial = "refuse{1_gender ? d : da} {1_humanlike ? one : other} {1_gender ? same : same} {1_gender ? his : her : his}";
+                endings = TipLines(t);
+            }
+            finally
+            {
+                moodStage.label = moodStageLabel;
+                opinionStage.labelSocial = labelSocial;
+            }
+            Check(gendered.Length == 4 && gendered[2].Quotes("... refused_m/refused_f") && gendered[3].Quotes("refused_m/refused_f/refused_n me"),
+                "with a word in a label that depends on the other person's gender, the tooltip shows its two or three forms", string.Join(" / ", gendered));
+            Check(endings.Length == 4 && endings[2].Quotes("... refuse(e)") && endings[3].Quotes("refused/da ... same his/her"),
+                "with an ending that depends on it, the tooltip shows each different one once, or the only one in parentheses", string.Join(" / ", endings));
+
+            // "1 day", not "1 days": for a duration the settings make one day, and for a thought that lasts one in the game.
+            string oneDay, twoDays;
+            float opinionDays = t.VanillaOpinionDays;
+            Dictionary<string, int>[] savedDays = SaveStored();
+            try
+            {
+                Settings.SetOpinionDuration(t, 10);
+                oneDay = SettingsWindow.CellTip(t, Settings, true, SettingsWindow.Duration) ?? "";
+                Settings.SetOpinionDuration(t, 20);
+                twoDays = SettingsWindow.CellTip(t, Settings, true, SettingsWindow.Duration) ?? "";
+                t.VanillaOpinionDays = 1f;
+                lines = TipLines(t);
+            }
+            finally
+            {
+                t.VanillaOpinionDays = opinionDays;
+                RestoreStored(savedDays);
+            }
+            Check(oneDay.StartsWith("1 day, where the game has 10 days.", StringComparison.Ordinal) && twoDays.StartsWith("2 days, where the game has 10 days.", StringComparison.Ordinal)
+                && lines.Length == 4 && lines[3].EndsWith(" for 1 day.", StringComparison.Ordinal),
+                "the tooltips say \"1 day\" for one day and \"days\" for more", oneDay + " / " + twoDays + " / " + lines[lines.Length - 1]);
+
             // The tooltip gives the game's own values, which the thoughts no longer have once the settings change them.
             string[] before = TipLines(t), after;
             float changedEffect, changedDays;
@@ -1738,6 +1802,7 @@ namespace MLRTest
                 "the thoughts at " + changedEffect + " mood and " + changedDays + " days: " + string.Join(" / ", before) + ", then " + string.Join(" / ", after));
 
             Check(t.MoodDef == moodDef && moodDef.stages[0] == moodStage && opinionDef.stages[0] == opinionStage && opinionStage.labelSocial == labelSocial
+                && moodStage.label == moodStageLabel && Mathf.Approximately(t.VanillaOpinionDays, VanillaOpinionDays[Rebuffed])
                 && Mathf.Approximately(moodStage.baseMoodEffect, VanillaMoodEffect[Rebuffed]) && Mathf.Approximately(opinionDef.durationDays, VanillaOpinionDays[Rebuffed]),
                 "after that, the thoughts are as the game loaded them");
         }
@@ -2486,9 +2551,10 @@ namespace MLRTest
         // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
         // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
         // settings' values (ReloadChecks follows). The harness's German translation of the mod (Tests/InGame/Languages) gives its
-        // first event a German name and description, which the page takes from its def, and two of its texts; the rest are
-        // English, as the game falls back to them, which in dev mode it marks with accents. The "no limit" tooltip still finds
-        // the person in a German label.
+        // first event a German name and description, which the page takes from its def, and two of its texts, in place of any
+        // the mod's own German translation has, as the harness loads after it. A text with no translation is English, as the
+        // game falls back to it, which in dev mode it marks with accents. The "no limit" tooltip still finds the person in a
+        // German label.
         private void GermanChecks()
         {
             Check(MLRLanguageSwitch.Switched, "the game was started after the change of language");
@@ -2511,7 +2577,8 @@ namespace MLRTest
                 t.Label + " | " + t.Description);
             string english = LanguageDatabase.defaultLanguage.keyedReplacements["MoreOrLessRebuff_RowMood"].value;
             string fallback = (string)typeof(Translator).GetMethod("PseudoTranslated", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { english });
-            string rowMood = "MoreOrLessRebuff_RowMood".Translate();
+            string rowMood = null;
+            WithTestGermanOnly(() => rowMood = "MoreOrLessRebuff_RowMood".Translate());
             Check(SettingsWindow.LimitText(-1) == GermanNoLimit && SettingsWindow.LimitText(0) == GermanOff && rowMood == fallback && rowMood != english,
                 "the page shows the two texts the translation has in German, and the English one for a text it doesn't have, marked as the game marks it in dev mode",
                 "no limit: " + SettingsWindow.LimitText(-1) + ", off: " + SettingsWindow.LimitText(0) + ", mood row: " + rowMood);
@@ -2531,13 +2598,42 @@ namespace MLRTest
             }
         }
 
-        // german, with a window: the page draws in German, with the translated texts, fits the settings window with
-        // every text in it, and has every button. The screenshot was saved.
+        // german: does something with the harness's German translation alone, as if the mod had none of its own, so that
+        // what a translator writes there can't change the result: without the mod's other German texts, and with its other
+        // events' names in English. Puts them back after.
+        private static void WithTestGermanOnly(Action action)
+        {
+            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
+            KeyValuePair<string, LoadedLanguage.KeyedReplacement>[] own = keyed
+                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && text.Key != NoLimitKey && text.Key != OffKey).ToArray();
+            string[] labels = RomanceThoughts.All.Select(t => t.Def.label).ToArray();
+            try
+            {
+                foreach (KeyValuePair<string, LoadedLanguage.KeyedReplacement> text in own)
+                {
+                    keyed.Remove(text.Key);
+                }
+                RestoreLabels(BuiltInLabels.Select((label, i) => i == Rebuffed ? labels[i] : label).ToArray());
+                action();
+            }
+            finally
+            {
+                foreach (KeyValuePair<string, LoadedLanguage.KeyedReplacement> text in own)
+                {
+                    keyed[text.Key] = text.Value;
+                }
+                RestoreLabels(labels);
+            }
+        }
+
+        // german, with a window: the page draws in German, with the translated texts, within the settings window, and has
+        // every button. Every text fits its space with the harness's translation; one in the mod's own that doesn't is cut
+        // short, as the page does with any, and the log says so. The screenshot was saved.
         private void GermanPageChecks()
         {
             int buttons = MoreOrLessRebuffSettings.AllPresets.Count + ButtonsPerEvent * RomanceThoughts.All.Count;
             Check(germanHeight > 0f && germanHeight <= SettingsRect.height && germanFitted && germanButtons != null && germanButtons.Count == buttons && germanButtons.All(r => r != default),
-                "in German, the page draws in the settings window's space, with every text in it and every button",
+                "in German, the page draws in the settings window's space, with every button, and with the test translation, every text in it",
                 "used " + germanHeight + " of " + SettingsRect.height + ", fitted " + germanFitted + ", " + (germanButtons?.Count(r => r != default) ?? 0) + " of " + buttons + " buttons");
             if (germanShot != null)
             {

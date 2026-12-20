@@ -633,7 +633,7 @@ namespace MoreOrLessRebuff
                     }
                     float days = opinion ? t.VanillaOpinionDays : t.VanillaMoodDays;
                     int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
-                    tip = "MoreOrLessRebuff_DurationTip".Translate(Number(RomanceThoughts.Scaled(days, duration)), Number(days));
+                    tip = "MoreOrLessRebuff_DurationTip".Translate(Days(RomanceThoughts.Scaled(days, duration)), Days(days));
                     break;
             }
             if (!PenaltyOff(t, settings, opinion))
@@ -796,7 +796,7 @@ namespace MoreOrLessRebuff
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("MoreOrLessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Number(t.VanillaMoodDays)));
+                tip.Append(separator).Append("MoreOrLessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
@@ -804,7 +804,7 @@ namespace MoreOrLessRebuff
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
                 tip.Append(separator).Append("MoreOrLessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label),
-                    Number(t.VanillaValue(opinion, true)), Number(t.VanillaOpinionDays)));
+                    Number(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
@@ -818,13 +818,46 @@ namespace MoreOrLessRebuff
         // A value in a tooltip. RimWorld runs in en-US, which writes these numbers as the invariant culture does.
         private static string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
+        // A number of days in a tooltip, such as "1 day" or "2.5 days", in the game's own words, which each of its languages
+        // has, with the plurals it needs.
+        private static string Days(float days)
+        {
+            string number = Number(days);
+            return (number == "1" ? "Period1Day".Translate() : "PeriodDays".Translate(number)).Resolve();
+        }
+
         /// <summary>
-        /// A label's placeholders for the people involved: <c>{0}</c> in a label, named ones such as <c>{OTHERPAWN_labelShort}</c>
-        /// in a <c>labelSocial</c>.
+        /// A label's placeholders: for the people involved, <c>{0}</c> in a label and named ones such as
+        /// <c>{OTHERPAWN_labelShort}</c> in a <c>labelSocial</c>, and for words that depend on a person's gender, as many of
+        /// the game's translations have, <c>{1_gender ? his : hers}</c>.
         /// </summary>
         private static readonly Regex Placeholder = new Regex(@"\{[^{}]*\}");
 
-        /// <summary>A label, such as "rebuffed by ...", with "..." for each person.</summary>
-        private static string StageLabel(string label) => Placeholder.Replace(label ?? "", "...");
+        /// <summary>
+        /// A label, such as "rebuffed by ...", with "..." for each person, and every form of a word that depends on a
+        /// person's gender.
+        /// </summary>
+        private static string StageLabel(string label) => Placeholder.Replace(label ?? "", PlaceholderText);
+
+        // What a label shows for a placeholder: "..." for a person, or for a word that depends on a gender, its different
+        // forms, as "his/hers", in parentheses where one of them adds nothing, as an ending can. The game takes two, for a man
+        // and for a woman, or three, the last for someone of no gender (GrammarResolverSimple.ResolveGenderSymbol).
+        private static string PlaceholderText(Match placeholder)
+        {
+            string text = placeholder.Value.Substring(1, placeholder.Length - 2);
+            int question = text.IndexOf('?');
+            if (question < 0 || !text.Substring(0, question).TrimEnd().EndsWith("_gender", StringComparison.Ordinal))
+            {
+                return "...";
+            }
+            string[] forms = text.Substring(question + 1).Split(':');
+            if (forms.Length != 2 && forms.Length != 3)
+            {
+                return "...";
+            }
+            string[] different = forms.Select(form => form.Trim()).Distinct().ToArray();
+            string shown = string.Join("/", different.Where(form => form.Length > 0));
+            return shown.Length > 0 && different.Contains("") ? "(" + shown + ")" : shown;
+        }
     }
 }
