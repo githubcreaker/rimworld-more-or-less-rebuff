@@ -108,6 +108,8 @@ namespace MLRTest
         private string stateDetail = "not drawn";
         private bool longNumberFits, offFits;
         private string longNumberDetail = "not drawn", offDetail = "not drawn";
+        private bool scaledCuts;
+        private string scaledCutsDetail = "not drawn";
         private Click[] clicks;
         private int clickIndex, clickPhase;
         private Vector2 clickAt;
@@ -390,6 +392,7 @@ namespace MLRTest
                             "height " + longHeight + " (" + longBaseHeight + " as usual), shortened " + longShortened);
                         Check(longTexts > 0 && longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
+                        Check(scaledCuts, "when the UI scale changes, at which the game measures text a little differently, the page cuts a long text short again", scaledCutsDetail);
                         Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
                         Check(offFits, "a limit of 0 shows \"" + SettingsWindow.LimitText(0) + "\", which fits also when a translation makes it wider than \"" + SettingsWindow.LimitText(-1) + "\"", offDetail);
                         Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
@@ -611,6 +614,7 @@ namespace MLRTest
                 ScrolledRowTipChecks();
                 GuiStateChecks();
                 LongTextChecks();
+                UIScaleChecks();
             }
             catch (Exception e)
             {
@@ -1076,6 +1080,51 @@ namespace MLRTest
             }
             longRestored = originals != null && keys.Select((k, i) => k.Translate() == originals[i]).All(x => x) && LabelsRestored(labels)
                 && noLimitOriginal != null && NoLimitKey.Translate() == noLimitOriginal[0] && offOriginal != null && OffKey.Translate() == offOriginal[0];
+        }
+
+        // The page keeps the texts it cut short. The game rounds each character's width to the screen's pixels, so a text is
+        // a little wider or narrower at another UI scale. At each scale the options offer, then at the first again, the page
+        // must cut a text as the game does there, not as it was cut at a scale before. Some text must be cut differently at
+        // two of them, or this would show nothing. The texts are only measured, not drawn. The UI scale is put back after.
+        private void UIScaleChecks()
+        {
+            MethodInfo fitted = typeof(SettingsWindow).GetMethod("Fitted", BindingFlags.NonPublic | BindingFlags.Static);
+            string[] texts = RomanceThoughts.All.Select(t => Repeated(t.Label, 120)).ToArray();
+            float width = SettingsWindow.ValueColumnWidth(SettingsRect.width);
+            float preference = Prefs.UIScalePreference;
+            Matrix4x4 matrix = GUI.matrix;
+            GameFont font = Text.Font;
+            HashSet<string> cuts = new HashSet<string>();
+            List<string> wrong = new List<string>();
+            try
+            {
+                Text.Font = GameFont.Small;
+                foreach (float scale in Dialog_Options.UIScales.Append(Dialog_Options.UIScales[0]))
+                {
+                    Prefs.UIScalePreference = scale;
+                    // As the game does before it draws anything, but ApplyUIScale leaves the matrix alone at a scale of 1.
+                    GUI.matrix = Matrix4x4.identity;
+                    UI.ApplyUIScale();
+                    foreach (string text in texts)
+                    {
+                        string shown = (string)fitted.Invoke(null, new object[] { text, width, null }), expected = text.Truncate(width);
+                        cuts.Add(expected);
+                        if (shown != expected)
+                        {
+                            wrong.Add("at " + scale + " \"" + shown + "\", not \"" + expected + "\"");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                Prefs.UIScalePreference = preference;
+                UI.ApplyUIScale();
+                GUI.matrix = matrix;
+                Text.Font = font;
+            }
+            scaledCuts = wrong.Count == 0 && cuts.Count > texts.Length;
+            scaledCutsDetail = texts.Length + " texts cut in " + cuts.Count + " ways; wrong: " + (wrong.Count == 0 ? "none" : string.Join(", ", wrong));
         }
 
         private const string NoLimitKey = "MoreOrLessRebuff_NoLimit";

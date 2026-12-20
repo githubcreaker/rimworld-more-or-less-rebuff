@@ -59,10 +59,11 @@ namespace MoreOrLessRebuff
         private static Vector2 scrollPosition;
 
         /// <summary>
-        /// Texts already cut short, by text, width and font: the game's Truncate measures the text again for each
-        /// character it removes, and the page is drawn several times a frame.
+        /// Texts already cut short, by text, width, font and UI scale: the game's Truncate measures the text again for each
+        /// character it removes, and the page is drawn several times a frame. The game measures a text a little differently
+        /// at each UI scale, as it rounds each character's width to the screen's pixels.
         /// </summary>
-        private static readonly Dictionary<(string, float, GameFont), string> shortened = new Dictionary<(string, float, GameFont), string>();
+        private static readonly Dictionary<(string, float, GameFont, float), string> shortened = new Dictionary<(string, float, GameFont, float), string>();
 
         // The percentages as the page shows them, as it draws two dozen several times a frame. They are kept with what they
         // were made from: the language's format, and its worker, which has the last word on every text the game formats.
@@ -727,7 +728,7 @@ namespace MoreOrLessRebuff
                 return text;
             }
             LastDrawFitted = false;
-            (string, float, GameFont) key = (text, width, Text.Font);
+            (string, float, GameFont, float) key = (text, width, Text.Font, Prefs.UIScale);
             if (!shortened.TryGetValue(key, out string result))
             {
                 // Only a few texts are ever cut short, but a new language brings new ones.
