@@ -173,13 +173,31 @@ runs can use it offline. To try local framework edits, use
 `python3 -I Tests/run.py --dev validate` with `../rimworld-common` checked out.
 Release checks still follow the selected mod revision's pin.
 
+### Development workflow
+
+Before the first release, add player-facing changes to the existing
+`## 1.7.0` entry in [CHANGELOG.md](CHANGELOG.md). After that release,
+keep the published version while fixes accumulate. Start a single
+`## Unreleased` section above the numbered entries with the first change
+players need to know about.
+
+Run the development check from the repository root to include local edits.
+
+```bash
+python3 -I Tests/run.py release check --development --worktree
+```
+
+Rebuild the DLL after code changes and run the relevant [tests](#tests).
+When ready to publish, follow the [release guide](Tests/Release/README.md#development-and-release-checks)
+to check the version and prepare the download.
+
 ## Tests
 
 `python3 -I Tests/run.py game` builds the mod and runs it in RimWorld 1.7.5031 or later, unattended, with no expansion and then with all five, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, a colony saved and loaded again after a restart, changes of language, to German too, dev mode's hot reload, and another mod's events, loaded before More or Less Rebuff or after it, through turning that mod off and on again, and a change of language with it loaded, and one of the mod's own events that another mod removes with a patch, whose settings are kept for when it's back. Before anything else, each run lists the versions of the game and of any other mods it loads, and warns about those that differ from the versions last tested, which `Tests/InGame/tested-mods.tsv` lists. `--check-mods` only lists them, and `--record-mods` records them after a run that passed. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
 `Tests/Deploy/run.sh` tests the deploy option above in under a minute, with only the .NET SDK. It checks that a deploy copies exactly the mod's files and leaves the rest of `Mods` alone, and that it stops, having changed nothing, when the folder it would mirror into isn't the mod's own, is a link or holds one, or reaches the mod folder through a link in a parent folder, or when the build writes the DLL elsewhere. Each case deploys a copy of the project file and the mod folder into a throwaway `Mods` folder, so it touches neither this repository nor the game.
 
-`python3 -I Tests/run.py release check` checks a release. Use `release qualify` to build the download and test it in the game. Publishing remains a manual step. See [Tests/Release/README.md](Tests/Release/README.md), which gives the steps of a release. Its first stage, the XML check, also runs alone, and on GitHub on every push.
+For a release, run `python3 -I Tests/run.py release check --worktree` before committing. Use `release qualify` to build the download from the commit and test it in the game. Publishing remains a manual step. See [Tests/Release/README.md](Tests/Release/README.md). The XML check also runs alone and on GitHub on every push.
 
 `Tests/Release/check.sh` checks, in a second, what `About/About.xml` and `About/Manifest.xml` must say beyond the shared checks. It also checks the preview image. Both `release check` and `release qualify` run it. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository, and its version must be for a game version `About/About.xml` lists. `About/Preview.png` must be a 16:9 PNG of at most 1 MB, as the Workshop takes. It needs only `xmllint`, which macOS has.
 

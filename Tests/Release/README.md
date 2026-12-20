@@ -4,15 +4,29 @@ The [shared release tool](https://github.com/githubcreaker/rimworld-common/blob/
 
 [Tests/run.py](../run.py) checks the shared revision and file hashes in `Tests/Release/common.sha256`. Keep this mod's [release settings](release.toml), [game profile](../InGame/runner.toml) and [metadata checks](check.sh) here. The [shared tools guide](https://github.com/githubcreaker/rimworld-common#readme) covers updating the pin.
 
-Run each command from the repository root at the appropriate step below.
+## Development and release checks
+
+Run the development check from the repository root as you work.
 
 ```bash
-python3 -I Tests/run.py release check
+python3 -I Tests/run.py release check --development --worktree
+```
+
+- **Before the first release**, keep the `## 1.7.0` heading in [CHANGELOG.md](../../CHANGELOG.md) and update its notes as you go. Keep the project, About.xml and Manifest.xml at `1.7.0`.
+- **Between releases**, leave the published version and tag in place. Add player-facing notes under one nonempty `## Unreleased` heading above the numbered entries. Commit and push fixes as usual while the manifest version stays the same.
+- **When preparing an update**, choose the new version, rename the draft to `## X.Y.Z` using that number and update the project and both XML files. Keep the version change local until the download is available, as [the publishing steps](#releasing-by-hand) explain.
+
+`--worktree` includes local edits and uses the working tree's pin. Omit it to check the latest commit and its pin. With `--development`, the newest numbered entry still matches the mod version. An existing version tag must be annotated and point to the selected commit or an ancestor. For the working tree, the check uses HEAD. The launcher's separate `--dev` option selects local tools.
+
+For the first release and every update, run the strict check without `--development` before committing. It requires the numbered entry first and rejects a working tree whose version already has a tag. Run `qualify` on the release commit and `verify` after tagging it. Only `check` accepts `--development`.
+
+```bash
+python3 -I Tests/run.py release check --worktree
 python3 -I Tests/run.py release qualify --out ~/MoreOrLessRebuff-release/1.7.0
 python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.7.0/release-report.json
 ```
 
-By default, `check` and `qualify` read the last commit. Add `--worktree` to include local changes. A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
+A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
 
 To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
 
@@ -54,7 +68,7 @@ The `baseline` group runs every scenario twice, once with no expansions (`core`)
 
 Push `master` last: Manifest.xml's `<manifestUri>` points at it, so mod managers would offer the new version as soon as its commit is there, before it can be downloaded. The Workshop item and the GitHub release come first, from the tag.
 
-1. Set the new version in `Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj`, `About/About.xml` and `About/Manifest.xml`. Add its section to the changelog. Build the DLL and run `check --worktree`. Then check whether Steam has updated the game since the in-game tests last ran:
+1. Confirm that the first changelog heading matches the version in `Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj`, `About/About.xml` and `About/Manifest.xml`. Build the DLL and run `python3 -I Tests/run.py release check --worktree`. Then check whether Steam has updated the game since the in-game tests last ran.
 
    ```bash
    python3 -I Tests/run.py game --check-mods
