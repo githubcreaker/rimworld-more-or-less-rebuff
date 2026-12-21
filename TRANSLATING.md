@@ -41,7 +41,7 @@ The mod's diagnostic messages in `Player.log` stay in English so players and mod
 
 ## Checking it
 
-From the repository root, with Git and Python 3.11 or later, run the XML check.
+From the repository root, with Git and Python 3.14 or later, run the XML check.
 
 ```bash
 python3 -I Tests/run.py xml

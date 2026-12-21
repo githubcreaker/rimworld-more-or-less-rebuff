@@ -6,7 +6,7 @@ World generation can queue an `Ideo` for removal and then give it to a faction. 
 
 ## Running them
 
-Use macOS, Git, Python 3.11 or later, the .NET 10 SDK or later and RimWorld 1.7.5031 or later from Steam. The `all` configuration needs every expansion. Set `RIMWORLD_DIR` if the game is outside the default Steam folder. Close RimWorld first and run one suite at a time.
+Use macOS, Git, Python 3.14 or later, the .NET 10 SDK or later and RimWorld 1.7.5031 or later from Steam. The `all` configuration needs every expansion. Set `RIMWORLD_DIR` if the game is outside the default Steam folder. Close RimWorld first and run one suite at a time.
 
 The [launcher](../run.py) gets the pinned version of `rimworld-common` on first use. Run `python3 -I Tests/run.py game --plan` to see the planned launches without starting the game.
 

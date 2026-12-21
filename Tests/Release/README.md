@@ -1,6 +1,6 @@
 # Releasing More or Less Rebuff
 
-The [shared release tool](https://github.com/githubcreaker/rimworld-common/blob/main/Tests/Release/RELEASE.md) builds the download and runs the in-game tests on its extracted files. Publishing remains a manual step. Use Git and Python 3.11 or later. The [in-game tests](../InGame/README.md) also need RimWorld and the .NET SDK.
+The [shared release tool](https://github.com/githubcreaker/rimworld-common/blob/main/Tests/Release/RELEASE.md) builds the download and runs the in-game tests on its extracted files. Publishing remains a manual step. Use Git and Python 3.14 or later. The [in-game tests](../InGame/README.md) also need RimWorld and the .NET SDK.
 
 [Tests/run.py](../run.py) checks the shared revision and file hashes in `Tests/Release/common.sha256`. Keep this mod's [release settings](release.toml), [game profile](../InGame/runner.toml) and [metadata checks](check.sh) here. The [shared tools guide](https://github.com/githubcreaker/rimworld-common#readme) covers updating the pin.
 
