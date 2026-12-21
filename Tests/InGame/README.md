@@ -20,6 +20,8 @@ By default, `language` and `german` share one process with Core alone. After bot
 
 Use `python3 -I Tests/run.py game --standalone` for a fresh process per scenario (32 launches for the full run). Explicit `--batch` still selects the default behavior.
 
+Both `--window` and `--headless` start a separate process for each scenario. With `--with-mod`, sharing requires the extra mods to match exactly one release group in both membership and load order. Use `--plan-json` with the same options to check the launch count.
+
 Preview the process boundaries with `python3 -I Tests/run.py game --plan-json --config core language german`. Omit `--plan-json` to run that selection. Each scenario keeps its log, standard output and result row. The complete process logs and timing index are in `results/batch-*`. For a pair, each scenario has its own timeout and the game has 15 seconds to quit after `BATCH END`.
 
 With `--standalone`, the game starts sixteen times per configuration. On RimWorld 1.7.5041, these 32 launches took about nine minutes. Each took about 10 to 35 seconds, with all five expansions adding about half again as much time. `language`, `german`, `addon-language` and `addon-last-language`, which load the game's data three or two times, take the longest. It draws offscreen, in a 1280 × 800 window that never comes up, through the engine's own offscreen window system (`WAYLITH_BACKEND=offscreen`). Every check runs and the screenshots are taken, but the game never comes to the front or takes your keyboard or mouse while you work. To watch it, add `--window`, and it opens in that window at each launch, which comes to the front:
