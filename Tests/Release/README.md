@@ -4,6 +4,30 @@ The [shared release tool](https://github.com/githubcreaker/rimworld-common/blob/
 
 [Tests/run.py](../run.py) checks the shared revision and file hashes in `Tests/Release/common.sha256`. Keep this mod's [release settings](release.toml), [game profile](../InGame/runner.toml) and [metadata checks](check.sh) here. The [shared tools guide](https://github.com/githubcreaker/rimworld-common#readme) covers updating the pin.
 
+## Workshop images and descriptions
+
+Run `python3 -I Tests/run.py --dev xml` to test the Workshop checks in the
+neighboring `rimworld-common` checkout before updating the pin. CI and
+release commands use the pinned revision.
+
+Keep `About/Preview.png` below 1 MiB (1,048,576 bytes). RimWorld uses it
+on the Mods page and uploads it to the Workshop.
+
+Copy `Assets/Icons/ModIcon-GreenSigns.png` to `About/ModIcon.png`
+when updating the icon. The release check uses `[mod.copies]` to compare
+the two files byte for byte. Only the copy under `About/` ships.
+Check that the icon is clear in the loading screen's mod list and in
+**Options > Mod options**.
+
+To use a texture instead, set `<modIconPath>`
+to its key under `Textures/`, without the extension. Include each image
+in `mod.files`. The checker verifies PNG structure and checks that each
+supported game version loads the named texture.
+
+Keep each Workshop description within 8,000 UTF-8 bytes, including spaces.
+The checker counts each line break as two bytes (`CRLF`), even when the
+XML file uses `LF`. RimWorld sends the description only on the first upload.
+
 ## Development and release checks
 
 Run the development check from the repository root as you work.
@@ -28,7 +52,7 @@ python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.7.0
 
 A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
 
-To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
+The preview tests run `check.sh` with `xmllint`, which comes with macOS. To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
 
 ```bash
 python3 -I Tests/run.py xml
@@ -40,7 +64,7 @@ python3 -I -m unittest discover -s Tests/Runner
 
 - **The metadata.** The package ID is `githubcreaker.MoreOrLessRebuff` and the Manifest's identifier `MoreOrLessRebuff`. The version is in three places, which must agree: `<modVersion>` in `More or Less Rebuff/About/About.xml`, `<version>` in `About/Manifest.xml` and `<Version>` in `Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj`. About.xml declares support for 1.7 and is incompatible with Less Rebuff (`Dingo.LessRebuff`), with no `<...ByVersion>` element to change either for a version.
 
-- **The files.** The DLL, the two Defs files, About.xml, Manifest.xml, the preview image, the English text and `LICENSE.txt`, which is the repository's `LICENSE`. The download's folder is `MoreOrLessRebuff`, the folder name a deploy gives the mod in `Mods`. More or Less Rebuff isn't on the Steam Workshop yet, so `release.toml` gives no `workshop_id`, and there is no `About/PublishedFileId.txt`: the first release makes the item.
+- **The files.** The DLL, the two Defs files, About.xml, Manifest.xml, `About/ModIcon.png`, `About/Preview.png`, the English text and `LICENSE.txt`, which is the repository's `LICENSE`. The download's folder is `MoreOrLessRebuff`, the folder name a deploy gives the mod in `Mods`. More or Less Rebuff isn't on the Steam Workshop yet, so `release.toml` gives no `workshop_id`, and there is no `About/PublishedFileId.txt`: the first release makes the item.
 
 - **The changelog**, [CHANGELOG.md](../../CHANGELOG.md), and the tag, `v<version>`.
 
@@ -48,7 +72,7 @@ python3 -I -m unittest discover -s Tests/Runner
 
 - **The docs**, with rumdl and `.vale/lint.py`, as the [main README](../../README.md#checking-the-docs) says.
 
-- **The rest of the metadata**, with `check.sh`, run as the last of the lint commands: About.xml's name is "More or Less Rebuff" and its `<url>` the repository, and its description has a "Source:" line with that address. Manifest.xml's `<manifestUri>` is its own address on `master` and its `<downloadUri>` the repository, and its version is for a game version About.xml lists, as 1.7.0 is for 1.7. `About/Preview.png` is a 16:9 PNG of at most 1 MB, as the Workshop takes.
+- **The rest of the metadata**, with `check.sh`, run as the last of the lint commands: About.xml's name is "More or Less Rebuff" and its `<url>` the repository, and its description has a "Source:" line with that address. Manifest.xml's `<manifestUri>` is its own address on `master` and its `<downloadUri>` the repository, and its version is for a game version About.xml lists, as 1.7.0 is for 1.7. The script checks that `About/Preview.png` has 16:9 dimensions and is smaller than 1 MiB. The shared XML check validates the PNG data.
 
 - **The build**, run again by `qualify` to compare the DLL with the committed one, against the game's DLLs, and never deploying:
 
@@ -62,7 +86,7 @@ The shared runner uses [runner.toml](../InGame/runner.toml) for the [16 scenario
 
 The `baseline` group runs every scenario twice, once with no expansions (`core`) and once with all five (`all`). All 32 scenarios must pass with no skipped checks. Pairing `language` and `german` in `core` gives 31 launches. Add `--standalone` to `release qualify` for 32 fresh starts. The game draws offscreen. Neither Harmony nor Way Better Romance is part of this group. Inspect `tests/baseline/run.txt` and `tests/baseline/results/outcomes.tsv` in the output folder.
 
-`qualify` says how to publish on the Steam Workshop, and lists what is left to check by hand: the preview image and the wording of the changelog.
+`qualify` lists the steps for publishing on the Steam Workshop. Check the preview image, the mod icon and the wording of the changelog by hand.
 
 ## Releasing, by hand
 

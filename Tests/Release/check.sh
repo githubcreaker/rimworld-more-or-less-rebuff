@@ -59,22 +59,22 @@ check "Manifest.xml's downloadUri is the repository" "$download_uri" same "$down
 check "Manifest.xml's version is for a game version About.xml lists" "$manifest_version; listed: $supported" \
   grep -q -w -F "${manifest_version%.*}" <<<"$supported"
 
-# The Workshop takes a preview of at most 1 MB, and shows it at 16:9.
-preview_ok() {
+# Read the signature and complete IHDR chunk. The shared XML check validates the PNG data.
+preview_dimensions_and_size_ok() {
   local header width height size
-  header=$(head -c 24 "$PREVIEW" | od -An -tx1 | tr -d ' \n')
-  [ "${header:0:16}" = 89504e470d0a1a0a ] || return 1
+  header=$(head -c 33 "$PREVIEW" | od -An -v -tx1 | tr -d ' \n')
+  [ "${#header}" -eq 66 ] && [ "${header:0:32}" = 89504e470d0a1a0a0000000d49484452 ] || return 1
   width=$((16#${header:32:8}))
   height=$((16#${header:40:8}))
   size=$(wc -c <"$PREVIEW" | tr -d ' ')
   preview_detail="${width} x ${height}, $size bytes"
-  [ $((width * 9)) -eq $((height * 16)) ] && [ "$size" -le 1048576 ]
+  (( width > 0 && height > 0 && width * 9 == height * 16 && size < 1048576 ))
 }
-preview_detail="not a PNG"
-if [ -f "$PREVIEW" ] && preview_ok; then
-  echo "PASSED Preview.png is a 16:9 PNG of at most 1 MB ($preview_detail)"
+preview_detail="missing or invalid PNG header"
+if [ -f "$PREVIEW" ] && preview_dimensions_and_size_ok; then
+  echo "PASSED Preview.png has 16:9 dimensions and is smaller than 1 MiB ($preview_detail)"
 else
-  echo "FAILED Preview.png is a 16:9 PNG of at most 1 MB ($preview_detail)"
+  echo "FAILED Preview.png has 16:9 dimensions and is smaller than 1 MiB ($preview_detail)"
   failed=1
 fi
 
