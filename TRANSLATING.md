@@ -86,5 +86,6 @@ This part is for anyone who changes the mod's own texts, the code that shows the
 ### Tests
 
 - **Never count on a text staying untranslated.** A real German translation would then fail the tests. Put a check that needs a text in English inside `WithTestGermanOnly`, which sets aside any German text that isn't the tests' own.
-- **Check the game's language first,** as `GermanChecks` does. If the game can't find the language it was asked for, it uses English and logs no error. A test that accepts whichever language loaded would still pass.
+- **Check the game's language first.** If the game can't find the language it was asked for, it uses English and logs no error. A test that accepts whichever language loaded would still pass. The startup checks compare the language in every scenario. A new scenario that changes it also needs `switch_language` in [runner.toml](Tests/InGame/runner.toml).
+- **Look for old defs after a change of language,** with `StaleDefChecks`. It names each field of the mod that still holds a def from before.
 - **Keep rules for English away from translations.** `.vale/lint.py` skips the files that match `TRANSLATION`, and `.vale.ini` turns the rules off for plain `vale`. Give any new spelling or wording check the same exception. The XML check still covers every language.

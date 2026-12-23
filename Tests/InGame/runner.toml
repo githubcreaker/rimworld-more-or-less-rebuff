@@ -4,6 +4,7 @@ mod_folder = "MLRTest_MoreOrLessRebuff"
 settings = "MoreOrLessRebuffMod"
 layout = "per-config"
 work = "moreorlessrebuff-ingame-tests"
+check_language = true
 
 [[batch]]
 scenarios = ["language", "german"]
@@ -30,7 +31,7 @@ args = ["-mlrtestshots={out}"]
 [scenario]
 reload = { parent = "main" }
 language = { parent = "main", quick = false }
-german = { parent = "main", quick = false }
+german = { parent = "main", quick = false, switch_language = "German (Deutsch)" }
 addon = { parent = "main", mods = ["$extras", "mlrtest.addon", "$mod", "mlrtest.harness"] }
 addon-off = { parent = "addon" }
 addon-on = { parent = "addon-off", mods = ["$extras", "mlrtest.addon", "$mod", "mlrtest.harness"] }

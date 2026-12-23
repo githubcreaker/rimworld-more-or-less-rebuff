@@ -1288,6 +1288,8 @@ namespace MLRTest
             Log.Message(P + "mod root=" + mod.RootDir + " folders=" + string.Join(" | ", mod.foldersToLoadDescendingOrder)
                 + " assemblies=" + string.Join(", ", mod.assemblies.loadedAssemblies.Select(x => x.GetName().Name + " " + x.ManifestModule.ModuleVersionId)));
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "MoreOrLessRebuff"), "the game loaded MoreOrLessRebuff.dll");
+            CheckNone(TestLanguage.Active(P, TestBatch.RunId("mlrtest"), scenario == "german" ? "German (Deutsch)" : "English"),
+                "the game runs in the scenario's language, with its own texts in it");
             // The game drops a dependency with no download link, with only a warning. The runner names every mod it loads,
             // and the harness's `loadAfter` still puts it after More or Less Rebuff, so nothing else would show it.
             List<ModDependency> dependencies = ModLister.GetModWithIdentifier("mlrtest.harness")?.Dependencies ?? new List<ModDependency>();
@@ -1416,11 +1418,7 @@ namespace MLRTest
                         + t.VanillaOpinionDays + " days, sets durations " + t.SetsMoodDuration + "/" + t.SetsOpinionDuration);
             }
 
-            LoadedLanguage english = LanguageDatabase.defaultLanguage;
-            string[] missing = TranslationKeys.All.Where(k => !english.HaveTextForKey(k)).ToArray();
-            string[] unlisted = english.keyedReplacements.Keys.Where(k => k.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && !TranslationKeys.All.Contains(k)).ToArray();
-            Check(missing.Length == 0 && unlisted.Length == 0, "English has exactly the " + TranslationKeys.All.Length + " expected translation keys",
-                "missing in English: " + string.Join(", ", missing) + "; missing in the tests' list: " + string.Join(", ", unlisted));
+            CheckNone(TestLanguage.Keys("MoreOrLessRebuff_", TranslationKeys.All), "English has exactly the " + TranslationKeys.All.Length + " expected translation keys");
             string title = LoadedModManager.GetMod<MoreOrLessRebuffMod>().SettingsCategory();
             Check(title == (scenario == "german" ? GermanTitle : "More or Less Rebuff"), "the settings title follows the game's language", title);
         }
@@ -2947,7 +2945,13 @@ namespace MLRTest
             Check(RomanceThoughts.All.Select((t, i) => t.VanillaMoodLimit == VanillaMood[i] && t.VanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
                 "the game's own limits are recorded again from the new thoughts, not from the ones the mod changed",
                 string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.VanillaMoodLimit + "/" + t.VanillaOpinionLimit)));
+            StaleDefChecks();
         }
+
+        // After a change of language, which loads every def again without running startup code: whatever field of the mod
+        // still holds one from before, not only those the other checks look at.
+        private void StaleDefChecks() =>
+            CheckNone(TestLanguage.StaleDefs(typeof(MoreOrLessRebuffMod).Assembly), "the mod holds no def from before the change of language");
 
         // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
         // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
@@ -2964,6 +2968,8 @@ namespace MLRTest
             LoadedLanguage language = LanguageDatabase.activeLanguage;
             Check(language.LegacyFolderName == "German" && Prefs.LangFolderName == language.folderName && language != LanguageDatabase.defaultLanguage,
                 "the game runs in German, as a player who chose it would", "language " + language.folderName + ", preferences " + Prefs.LangFolderName);
+            StaleDefChecks();
+            CheckNone(TestLanguage.Injected(HarnessRoot), "each of the test translation's names and descriptions reached its def");
 
             string[] before = MLRLanguageSwitch.LabelsBefore ?? Array.Empty<string>();
             string[] now = RomanceThoughts.All.Take(BuiltIns.Length).Select(t => t.MoodDef?.stages[0]?.label).ToArray();
@@ -2997,13 +3003,11 @@ namespace MLRTest
             }
             Check(wrongLabels.Count == 0 && goOn > 0, "each event's tooltip gives its two German labels as they are, also those that go on in lower case after the person's name",
                 goOn + " go on after it; not as they are: " + string.Join("; ", wrongLabels));
-            string english = LanguageDatabase.defaultLanguage.keyedReplacements["MoreOrLessRebuff_RowMood"].value;
-            string fallback = (string)typeof(Translator).GetMethod("PseudoTranslated", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { english });
-            string rowMood = null;
-            WithTestGermanOnly(() => rowMood = "MoreOrLessRebuff_RowMood".Translate());
-            Check(SettingsWindow.LimitText(-1) == GermanNoLimit && SettingsWindow.LimitText(0) == GermanOff && rowMood == fallback && rowMood != english,
-                "the page shows the two translated values in German, and the English one for a text it doesn't have, marked as the game marks it in dev mode",
-                "no limit: " + SettingsWindow.LimitText(-1) + ", off: " + SettingsWindow.LimitText(0) + ", mood row: " + rowMood);
+            Check(SettingsWindow.LimitText(-1) == GermanNoLimit && SettingsWindow.LimitText(0) == GermanOff, "the page shows the two translated values in German",
+                "no limit: " + SettingsWindow.LimitText(-1) + ", off: " + SettingsWindow.LimitText(0));
+            List<string> fallback = null;
+            WithTestGermanOnly(() => fallback = TestLanguage.Fallback("MoreOrLessRebuff_RowMood"));
+            CheckNone(fallback, "a text with no German shows in English, marked as the game marks it in dev mode");
 
             int vanillaMood = t.VanillaMoodLimit;
             try
@@ -3025,29 +3029,19 @@ namespace MLRTest
         // events' names in English. Puts them back after.
         private static void WithTestGermanOnly(Action action)
         {
-            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
-            KeyValuePair<string, LoadedLanguage.KeyedReplacement>[] own = keyed
-                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal)
-                    && text.Key is not (NoLimitKey or OffKey or "MoreOrLessRebuff_SettingsCategory" or "MoreOrLessRebuff_MoodTip" or "MoreOrLessRebuff_OpinionTip")).ToArray();
             string[] labels = RomanceThoughts.All.Select(t => t.Def.label).ToArray();
             try
             {
-                foreach (KeyValuePair<string, LoadedLanguage.KeyedReplacement> text in own)
-                {
-                    keyed.Remove(text.Key);
-                }
                 RestoreLabels(BuiltInLabels.Select((label, i) => i == Rebuffed ? labels[i] : label).ToArray());
-                action();
+                TestLanguage.WithOnly(HarnessRoot, "MoreOrLessRebuff_", action);
             }
             finally
             {
-                foreach (KeyValuePair<string, LoadedLanguage.KeyedReplacement> text in own)
-                {
-                    keyed[text.Key] = text.Value;
-                }
                 RestoreLabels(labels);
             }
         }
+
+        private static string HarnessRoot => LoadedModManager.GetMod<MLRTestMod>().Content.RootDir;
 
         // german, with a window: the page draws in German, with the translated texts, within the settings window, and has
         // every button. Every text fits its space with the harness's translation; one in the mod's own that doesn't is cut
@@ -3782,6 +3776,7 @@ namespace MLRTest
             Check(running != null && running != kept,
                 "the game made new content packs for the mods, and More or Less Rebuff's mod object kept the one it was made with",
                 "running " + running + ", the mod object's " + kept);
+            StaleDefChecks();
         }
 
         // The test add-on's events, through a round trip. With the add-on (addon), they follow the mod's own events, with
@@ -4457,6 +4452,9 @@ namespace MLRTest
             }
             return ok;
         }
+
+        // For the shared checks, which return what is wrong.
+        private void CheckNone(List<string> problems, string what) => Check(problems.Count == 0, what, string.Join("; ", problems));
 
         private void Finish(string abortReason)
         {

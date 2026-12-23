@@ -4,6 +4,8 @@ These tests run the mod in RimWorld 1.7 itself. The game starts a quick-test col
 
 World generation can queue an `Ideo` for removal and then give it to a faction. Before the first tick of a new test game, the harness calls `TestWorldIdeos.CheckRemovalQueue` from `rimworld-common`. It removes only entries a faction holds and logs each correction with `[MLRTEST]`. Loading a save leaves its queue untouched.
 
+The language checks come from `rimworld-common` too, in `TestLanguage`. Each scenario logs the language the game really runs in, and the runner fails it if that isn't the one [runner.toml](runner.toml) names. With a name it doesn't know, the game would start in English without a warning.
+
 ## Running them
 
 Use macOS, Git, Python 3.14 or later, the .NET 10 SDK or later and RimWorld 1.7.5031 or later from Steam. The `all` configuration needs every expansion. Set `RIMWORLD_DIR` if the game is outside the default Steam folder. Close RimWorld first and run one suite at a time.
@@ -123,22 +125,22 @@ Each scenario starts the game in one state and checks it from there. Its setting
 
 | Scenario | Starts with | Checks | Headless |
 | --- | --- | --- | --- |
-| [`main`](#main) | No settings file | 210 | 170 |
-| [`reload`](#reload) | The settings from `main` | 42 | 42 |
-| [`language`](#language) | The settings from `main`, at the main menu | 47 | 47 |
-| [`german`](#german) | The settings from `main`, at the main menu | 52 | 49 |
-| [`addon`](#addon) | The settings from `main`, with the add-on | 100 | 79 |
-| [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 41 | 41 |
-| [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 45 | 45 |
-| [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 51 | 51 |
-| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 99 | 79 |
-| [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 41 | 41 |
-| [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 45 | 45 |
-| [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 51 | 51 |
-| [`remove`](#remove) | The settings from `main`, with the remover | 10 | 10 |
-| [`restore`](#restore) | The settings from `remove`, without the remover | 40 | 40 |
-| [`save`](#save) | No settings file | 34 | 34 |
-| [`load`](#load) | The settings and the colony from `save`, at the main menu | 39 | 39 |
+| [`main`](#main) | No settings file | 211 | 171 |
+| [`reload`](#reload) | The settings from `main` | 43 | 43 |
+| [`language`](#language) | The settings from `main`, at the main menu | 49 | 49 |
+| [`german`](#german) | The settings from `main`, at the main menu | 56 | 53 |
+| [`addon`](#addon) | The settings from `main`, with the add-on | 101 | 80 |
+| [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 42 | 42 |
+| [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 46 | 46 |
+| [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 53 | 53 |
+| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 100 | 80 |
+| [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 42 | 42 |
+| [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 46 | 46 |
+| [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 53 | 53 |
+| [`remove`](#remove) | The settings from `main`, with the remover | 11 | 11 |
+| [`restore`](#restore) | The settings from `remove`, without the remover | 41 | 41 |
+| [`save`](#save) | No settings file | 35 | 35 |
+| [`load`](#load) | The settings and the colony from `save`, at the main menu | 40 | 40 |
 
 ### `main`
 
@@ -148,6 +150,7 @@ The startup checks, which other scenarios repeat:
 - The mod lists its own six events, from its defs, with their names and descriptions, and no others. It finds each by its key.
 - It found their twelve thoughts, with the game's limits, effects and durations, and each event sets both its thoughts' durations.
 - It logged no warnings, though the harness asked it for the events while the game was still creating mods, before any defs were loaded.
+- The game runs in the scenario's language and has its own texts in it.
 - English has exactly the expected keys, and the settings title is in English.
 - None of the mod's public types exposes state that other code can change. That covers a public field that can be written, a public setter, a public array, and an array, list or dictionary that a cast would give back from behind a read-only type such as `IReadOnlyList`. The harness itself sets a thought's recorded game limits through the mod's `InternalsVisibleTo`, to act as another mod changing them.
 
@@ -236,6 +239,7 @@ The settings file:
 - The harness changes the language to English again twice, as choosing it in the options would, so the game clears every def and loads new ones without restarting. The first change comes as the game finishes loading, before the mod has applied its settings for the first time. The second comes at the main menu once it has, with no game running, as a player can.
 - A few seconds later the harness starts a quick-test colony. Starting it the moment the reload ended once stopped the engine with a fatal error ("stalled cross-thread pipe"), which a player can't do.
 - The game loaded new thoughts each time. The mod's events, which its settings page shows, hold the last ones, and the mod recorded the game's own values from them again.
+- No field of the mod, its settings or its own objects still holds a def from before.
 - The `reload` checks pass on them.
 
 ### `german`
@@ -244,7 +248,7 @@ The settings file:
 - The mod holds the game's six romance mood thoughts as the game loaded them then, each label translated and still naming the person.
 - Each event's tooltip keeps the German labels in their original case, including lower case after the person's name. The test translation uses German quotation marks around the mood label and leaves the opinion label unquoted.
 - With a game limit of "no limit", the tooltip still finds the person in a German label.
-- The harness's partial German translation of the mod gives its first event a German name and description, which the page takes from its def, and the page shows the translated settings title and two translated values. For a text with no translation, the game falls back to English, which in dev mode it marks with accents.
+- The harness's partial German translation of the mod gives its first event a German name and description, which the page takes from its def, and the page shows the translated settings title and two translated values. Each name and description in the test translation reached its def, and the mod holds no def from before the change. For a text with no translation, the game falls back to English, which in dev mode it marks with accents.
 - The harness loads after the mod, so its German texts replace the mod's own, and the checks of the fallback and of every text's fit set the mod's other German texts aside. A German translation of the mod, whole or in part, can't fail these checks.
 - The startup checks and the `reload` checks pass.
 - When the game draws, the settings window opens in German and is saved as a screenshot, and the page draws in its space with every button and, with the harness's translation, every text.
@@ -321,6 +325,7 @@ Dev mode's hot reload, only when the game draws, as it waits for its loading scr
 - The game made new content packs for the mods and loaded new thoughts, while it kept More or Less Rebuff's mod object, made with the first packs.
 - As that load ended, before the mod applied its settings, the events it gave held the thoughts the game had just loaded, not the last load's, as another mod's code run then would see them.
 - More or Less Rebuff's own events still come first, with their thoughts. The mod warned twice about each of the add-on's mistakes, once a load.
+- The mod holds no def from before the change.
 - The `addon-on` checks pass.
 
 ### The `addon-last` scenarios
