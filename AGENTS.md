@@ -3,6 +3,11 @@
 Instructions for AI coding agents working in this repository. Claude Code reads them through `CLAUDE.md`, which
 imports this file; other agents read this file directly.
 
+## Text players see
+
+Before changing text players see, the code that shows it or a test that depends on the language, read
+[Changing the mod's text](TRANSLATING.md#changing-the-mods-text).
+
 ## RimWorld's own code
 
 To see how the game does something, read the local decompile in `~/Developer/rimworld-decompiled`. Don't decompile the
