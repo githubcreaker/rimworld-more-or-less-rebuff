@@ -36,7 +36,7 @@ Run the development check from the repository root as you work.
 python3 -I Tests/run.py release check --development --worktree
 ```
 
-- **Before the first release**, keep the `## 1.7.0` heading in [CHANGELOG.md](../../CHANGELOG.md) and update its notes as you go. Keep the project, About.xml and Manifest.xml at `1.7.0`.
+- **Before the first release**, keep the `## 1.0.0` heading in [CHANGELOG.md](../../CHANGELOG.md) and update its notes as you go. Keep the project, About.xml and Manifest.xml at `1.0.0`.
 - **Between releases**, leave the published version and tag in place. Add player-facing notes under one nonempty `## Unreleased` heading above the numbered entries. Commit and push fixes as usual while the manifest version stays the same.
 - **When preparing an update**, choose the new version, rename the draft to `## X.Y.Z` using that number and update the project and both XML files. Keep the version change local until the download is available, as [the publishing steps](#releasing-by-hand) explain.
 
@@ -46,8 +46,8 @@ For the first release and every update, run the strict check without `--developm
 
 ```bash
 python3 -I Tests/run.py release check --worktree
-python3 -I Tests/run.py release qualify --out ~/MoreOrLessRebuff-release/1.7.0
-python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.7.0/release-report.json
+python3 -I Tests/run.py release qualify --out ~/MoreOrLessRebuff-release/1.0.0
+python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.0.0/release-report.json
 ```
 
 A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
@@ -72,7 +72,7 @@ python3 -I -m unittest discover -s Tests/Runner
 
 - **The docs**, with rumdl and `.vale/lint.py`, as the [main README](../../README.md#checking-the-docs) says.
 
-- **The rest of the metadata**, with `check.sh`, run as the last of the lint commands: About.xml's name is "More or Less Rebuff" and its `<url>` the repository, and its description has a "Source:" line with that address. Manifest.xml's `<manifestUri>` is its own address on `master` and its `<downloadUri>` the repository, and its version is for a game version About.xml lists, as 1.7.0 is for 1.7. The script checks that `About/Preview.png` has 16:9 dimensions and is smaller than 1 MiB. The shared XML check validates the PNG data.
+- **The rest of the metadata**, with `check.sh`, run as the last of the lint commands: About.xml's name is "More or Less Rebuff" and its `<url>` the repository, and its description has a "Source:" line with that address. Manifest.xml's `<manifestUri>` is its own address on `master` and its `<downloadUri>` the repository. The script checks that `About/Preview.png` has 16:9 dimensions and is smaller than 1 MiB. The shared XML check validates the PNG data.
 
 - **The build**, run again by `qualify` to compare the DLL with the committed one, against the game's DLLs, and never deploying:
 
@@ -102,7 +102,7 @@ Push `master` last: Manifest.xml's `<manifestUri>` points at it, so mod managers
 
 2. Run `qualify --out DIR` on that commit, with RimWorld closed. The versions of the game and the mods it tested with are in `DIR/tests/baseline/results/mods.tsv`.
 
-3. Tag the commit with an annotated tag, as `git tag -a v1.7.0 -m "More or Less Rebuff 1.7.0"`, without pushing it, then run `verify --report DIR/release-report.json`.
+3. Tag the commit with an annotated tag, as `git tag -a v1.0.0 -m "More or Less Rebuff 1.0.0"`, without pushing it, then run `verify --report DIR/release-report.json`.
 
 4. Copy `DIR/extracted/MoreOrLessRebuff` into RimWorld's `Mods` folder, `RimWorld.app/Mods` in the game's folder on macOS, in place of the copy a deploy put there. For an update, copy the committed `About/PublishedFileId.txt` into it too, or the game makes a new Workshop item. Then check that folder, here with Steam's folder for the game on macOS:
 
@@ -112,7 +112,7 @@ Push `master` last: Manifest.xml's `<manifestUri>` points at it, so mod managers
 
 5. Upload that folder from the game's mod list, in developer mode.
 
-6. Push the tag alone, as `git push origin v1.7.0`, and make a GitHub release for it with the ZIP and its `.sha256` file, as `gh release create v1.7.0 DIR/MoreOrLessRebuff-1.7.0.zip DIR/MoreOrLessRebuff-1.7.0.zip.sha256 --verify-tag`.
+6. Push the tag alone, as `git push origin v1.0.0`, and make a GitHub release for it with the ZIP and its `.sha256` file, as `gh release create v1.0.0 DIR/MoreOrLessRebuff-1.0.0.zip DIR/MoreOrLessRebuff-1.0.0.zip.sha256 --verify-tag`.
 
 7. Push `master`.
 

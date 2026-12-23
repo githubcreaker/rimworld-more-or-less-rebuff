@@ -2,7 +2,7 @@
 
 What each version of More or Less Rebuff changes for players. The newest version comes first, and its heading is the version in `About/About.xml`. The [release guide](Tests/Release/README.md) explains how to check the version before publishing.
 
-## 1.7.0
+## 1.0.0
 
 The first release, for RimWorld 1.7. Needs no other mod.
 

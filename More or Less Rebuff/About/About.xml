@@ -5,7 +5,7 @@
 		<li>githubcreaker</li>
 	</authors>
 	<packageId>githubcreaker.MoreOrLessRebuff</packageId>
-	<modVersion>1.7.0</modVersion>
+	<modVersion>1.0.0</modVersion>
 	<url>https://github.com/githubcreaker/rimworld-more-or-less-rebuff</url>
 	<supportedVersions>
 		<li>1.7</li>

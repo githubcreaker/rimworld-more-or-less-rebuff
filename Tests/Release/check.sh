@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks what this mod's About.xml and Manifest.xml must say, and its Workshop preview, beyond what the release tool checks
 # (see README.md here): the mod's name and address, the link to the source in its description, the Manifest's two
-# addresses and the game version its version is for, and the preview's shape and size. The release tool runs it with every
-# check and qualify, as one of release.toml's lint commands. It changes nothing, needs only xmllint, which macOS has,
-# prints PASSED or FAILED for each check and exits 1 if any failed.
+# addresses, and the preview's shape and size. The release tool runs it with every check and qualify, as one of
+# release.toml's lint commands. It changes nothing, needs only xmllint, which macOS has, prints PASSED or FAILED for
+# each check and exits 1 if any failed.
 #   Tests/Release/check.sh
 set -euo pipefail
 
@@ -47,17 +47,12 @@ description=$(xpath "$ABOUT" 'string(/ModMetaData/description)')
 check "About.xml's description links to the source" "no \"Source: $REPOSITORY\" line" \
   grep -q -x -F "Source: $REPOSITORY" <<<"$description"
 
-# Manifest.xml, for mod managers: its address is this file on the default branch, and its version is for a game version
-# the mod supports.
+# Manifest.xml, for mod managers: its address is this file on the default branch.
 manifest_uri=$(xpath "$MANIFEST" 'string(/Manifest/manifestUri)')
 download_uri=$(xpath "$MANIFEST" 'string(/Manifest/downloadUri)')
-manifest_version=$(xpath "$MANIFEST" 'string(/Manifest/version)')
-supported=$(xpath "$ABOUT" '/ModMetaData/supportedVersions/li/text()' | LC_ALL=C sort | tr '\n' ' ')
 expected_uri="https://raw.githubusercontent.com/githubcreaker/rimworld-more-or-less-rebuff/master/More%20or%20Less%20Rebuff/About/Manifest.xml"
 check "Manifest.xml's manifestUri is this file on the default branch" "$manifest_uri" same "$manifest_uri" "$expected_uri"
 check "Manifest.xml's downloadUri is the repository" "$download_uri" same "$download_uri" "$REPOSITORY"
-check "Manifest.xml's version is for a game version About.xml lists" "$manifest_version; listed: $supported" \
-  grep -q -w -F "${manifest_version%.*}" <<<"$supported"
 
 # Read the signature and complete IHDR chunk. The shared XML check validates the PNG data.
 preview_dimensions_and_size_ok() {
