@@ -19,13 +19,14 @@ using EngineMouse = UnityEngine.InputSystem.Mouse;
 namespace MLRTest
 {
     /// <summary>
-    /// In-game tests for More or Less Rebuff. Inert unless the game is started with -mlrtest=main, reload, language, addon,
-    /// addon-off, addon-on or addon-language. main starts with no settings file and leaves one for reload, which checks
-    /// that the game applied it at startup. language checks the same after a change of language, which makes the game
-    /// load all its defs again (see <see cref="MLRLanguageSwitch"/>). The add-on scenarios run with the test add-on
-    /// (Tests/InGame/AddOn), which declares events of its own and changes one of the mod's, then without it, then with
-    /// it again, and last with it after a change of language: the add-on's settings must come back (see <see
-    /// cref="AddOnChecks"/>).
+    /// In-game tests for More or Less Rebuff. Inert unless the game is started with -mlrtest and one of the names in
+    /// Scenarios. main starts with no settings file and leaves one for reload, which checks that the game applied it at
+    /// startup. language and german check the same after a change of language, which makes the game load all its defs
+    /// again (see <see cref="MLRLanguageSwitch"/>). The add-on scenarios run with the test add-on (Tests/InGame/AddOn),
+    /// which declares events of its own and changes one of the mod's, then without it, then with it again, and last with
+    /// it after a change of language: the add-on's settings must come back (see <see cref="AddOnChecks"/>). remove runs
+    /// with a mod that takes one of the mod's events out, and restore without it again. save saves a colony, which load
+    /// loads after a restart. Tests/InGame/README.md lists what each scenario checks.
     /// Each check is logged as "[MLRTEST] PASS ..." or, as a warning, "[MLRTEST] FAIL ...", then one "[MLRTEST] RESULT"
     /// line, and the game quits. Started with -Headless, the game draws no UI, so main skips the settings window
     /// checks, and addon the page checks with the add-on's events and dev mode's hot reload, which waits for its
@@ -109,6 +110,8 @@ namespace MLRTest
         private string stateDetail = "not drawn";
         private bool longNumberFits, offFits;
         private string longNumberDetail = "not drawn", offDetail = "not drawn";
+        private bool longValueCut;
+        private string longValueDetail = "not drawn";
         private bool scaledCuts;
         private string scaledCutsDetail = "not drawn";
         private Click[] clicks;
@@ -139,7 +142,8 @@ namespace MLRTest
         private static readonly string[] Scenarios = { "main", "reload", "language", "german", "addon", "addon-off", "addon-on", "addon-language", "remove", "restore", "save", "load" };
 
         // german: the name and description that the harness's German translation gives More or Less Rebuff's first event, and
-        // the title and two values it translates (Tests/InGame/Languages/German, which the runner copies into the harness).
+        // the title and two values it translates, beside two tooltip lines (Tests/InGame/Languages/German, which the runner
+        // copies into the harness).
         private const string GermanLabel = "Beim Werben abgewiesen (Test)", GermanDescription = "Test: Der Kolonist hat jemanden umworben und wurde abgewiesen.";
         private const string GermanTitle = "Mehr oder weniger Abweisung (Test)";
         private const string GermanNoLimit = "keine Grenze (Test)", GermanOff = "aus (Test)";
@@ -239,6 +243,7 @@ namespace MLRTest
                             if (scenario == "addon")
                             {
                                 SharedThoughtChecks();
+                                TwoEventsOneThoughtChecks();
                                 StageLimitChecks();
                                 StackedStageChecks();
                                 OwnLimitChecks();
@@ -353,8 +358,8 @@ namespace MLRTest
                         {
                             return;
                         }
-                        // The mouse leaves the game's window, as the engine has it when the real one does, so the page
-                        // checks that follow don't have it over a cell.
+                        // main and addon: the mouse leaves the game's window, as the engine has it when the real one does,
+                        // so the page checks that follow don't have it over a cell.
                         mainThread?.Post(_ => EngineInput.QueueMouseMove(new Vector2(-1f, -1f)), null);
                         frames = 0;
                         step = 6;
@@ -365,8 +370,9 @@ namespace MLRTest
                             return;
                         }
                         dialog.Close(doCloseSound: false);
+                        PageScroll = Vector2.zero;
                         drawPending = true;
-                        step = 3;
+                        step = scenario == "addon" ? 22 : 3;
                         return;
                     case 3:
                         if (drawPending)
@@ -396,7 +402,8 @@ namespace MLRTest
                         Check(scaledCuts, "when the UI scale changes, at which the game measures text a little differently, the page cuts a long text short again", scaledCutsDetail);
                         Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
                         Check(offFits, "a limit of 0 shows \"" + SettingsWindow.LimitText(0) + "\", which fits also when a translation makes it wider than \"" + SettingsWindow.LimitText(-1) + "\"", offDetail);
-                        Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
+                        Check(longValueCut, "a value far too long for its column is cut short there, with its [+] clear of the next column, and its tooltip starts with the full text", longValueDetail);
+                        Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page draws with the game's defaults, at the same height, and puts all four back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Count + 3, "the page still offers each event's tooltip, with its text, the first preset's, and two values'", tipsDetail);
                         Check(rowTipInSight, "in a page too short for every row, the first row's mood strength offers its tooltip with the mouse over it", scrolledTipsDetail);
                         Check(!rowTipOutOfSight && headerTipOverRow,
@@ -431,11 +438,12 @@ namespace MLRTest
                             return;
                         }
                         Check(Find.WindowStack.IsOpen(dialog), "with the add-on's events, the settings window opened and stayed open for 30 frames");
-                        Check(PageScroll.y > 0f, "with the add-on's events, the settings window's rows scrolled", "scrolled to " + PageScroll);
-                        dialog.Close(doCloseSound: false);
-                        PageScroll = Vector2.zero;
-                        drawPending = true;
-                        step = 22;
+                        // The page itself keeps the position within its rows, so one that didn't scroll would leave it as set.
+                        Check(PageScroll.y > 0f && PageScroll.y < 100000f, "with the add-on's events, the settings window's rows scrolled to their end", "scrolled to " + PageScroll);
+                        clicks = AddOnClicks();
+                        clickIndex = clickPhase = 0;
+                        mainThread = SynchronizationContext.Current;
+                        step = 5;
                         return;
                     case 22:
                         if (drawPending)
@@ -637,15 +645,19 @@ namespace MLRTest
         }
 
         /// <summary>
-        /// A click on the open settings window, and the limits and the strengths and durations (see <see cref="Percents"/>)
-        /// it should leave in the settings and the game.
+        /// A click on the open settings window, and what tells whether the settings and the game then have what it should
+        /// give them, with what they have.
         /// </summary>
-        private sealed record Click(int Button, string What, int[] Mood, int[] Opinion, int[][] Values);
+        private sealed record Click(int Button, string What, Func<(bool Right, string Detail)> Result);
 
-        // A [-] and a [+] for each kind of value, a button that can't change its value, and every preset, from the
-        // screenshots' settings: the defaults, but the mood and opinion limits of Rebuffed at 0 (off), the mood limit of
-        // BrokeUp at 10, BrokeUp's mood strength at 50% and the opinion duration of Divorced at 150%. The last click gives
-        // the defaults again.
+        // A click after which the mod's own events should have these limits, and these strengths and durations (see
+        // Percents), in the settings and the game.
+        private static Click OwnClick(int button, string what, int[] mood, int[] opinion, int[][] values) => new Click(button, what, () => OwnValues(mood, opinion, values));
+
+        // [-] and [+] buttons of each kind of value, for mood and for opinion, a button that can't change its value, and every
+        // preset, from the screenshots' settings: the defaults, but the mood and opinion limits of Rebuffed at 0 (off), the
+        // mood limit of BrokeUp at 10, BrokeUp's mood strength at 50% and the opinion duration of Divorced at 150%. The last
+        // click gives the defaults again.
         private static Click[] Clicks()
         {
             int[] ones = Enumerable.Repeat(1, RomanceThoughts.All.Count).ToArray();
@@ -654,26 +666,51 @@ namespace MLRTest
             int[][] start = Percents((BrokeUp, MoodStrengthPart, 50), (Divorced, OpinionDurationPart, 150));
             return new[]
             {
-                new Click(ValueButton(Rebuffed, true, SettingsWindow.Strength, true), "Rebuffed's opinion strength [+], which does nothing while its limit is off",
+                OwnClick(ValueButton(Rebuffed, true, SettingsWindow.Strength, true), "Rebuffed's opinion strength [+], which does nothing while its limit is off",
                     offMood, offOpinion, start),
-                new Click(ValueButton(Rebuffed, false, SettingsWindow.Strength, true),
+                OwnClick(ValueButton(Rebuffed, false, SettingsWindow.Strength, true),
                     "Rebuffed's mood strength [+], which still applies to the penalties colonists have while its limit is off", offMood, offOpinion,
                     Percents((Rebuffed, MoodStrengthPart, 110), (BrokeUp, MoodStrengthPart, 50), (Divorced, OpinionDurationPart, 150))),
-                new Click(ValueButton(Rebuffed, false, SettingsWindow.Strength, false), "Rebuffed's mood strength [-], back to 100%", offMood, offOpinion, start),
-                new Click(LimitButton(Rebuffed, false, true), "Rebuffed's mood [+], from off", new[] { 1, 1, 10, 1, 1, 1 }, offOpinion, start),
-                new Click(LimitButton(HadToRebuff, true, false), "HadToRebuff's opinion [-]", new[] { 1, 1, 10, 1, 1, 1 }, new[] { 0, 4, 1, 1, 1, 1 }, start),
-                new Click(LimitButton(BrokeUp, false, false), "BrokeUp's mood [-], from 10", mood, new[] { 0, 4, 1, 1, 1, 1 }, start),
-                new Click(LimitButton(Divorced, true, true), "Divorced's opinion [+]", mood, opinion, start),
-                new Click(ValueButton(BrokeUp, false, SettingsWindow.Strength, false), "BrokeUp's mood strength [-], from 50%", mood, opinion,
+                OwnClick(ValueButton(Rebuffed, false, SettingsWindow.Strength, false), "Rebuffed's mood strength [-], back to 100%", offMood, offOpinion, start),
+                OwnClick(ValueButton(Rebuffed, false, SettingsWindow.Duration, true),
+                    "Rebuffed's mood duration [+], which still applies to the penalties colonists have while its limit is off", offMood, offOpinion,
+                    Percents((Rebuffed, MoodDurationPart, 110), (BrokeUp, MoodStrengthPart, 50), (Divorced, OpinionDurationPart, 150))),
+                OwnClick(ValueButton(Rebuffed, true, SettingsWindow.Duration, true),
+                    "Rebuffed's opinion duration [+], which still applies to the penalties colonists have while its limit is off", offMood, offOpinion,
+                    Percents((Rebuffed, MoodDurationPart, 110), (Rebuffed, OpinionDurationPart, 110), (BrokeUp, MoodStrengthPart, 50), (Divorced, OpinionDurationPart, 150))),
+                OwnClick(ValueButton(Rebuffed, false, SettingsWindow.Duration, false), "Rebuffed's mood duration [-], back to 100%", offMood, offOpinion,
+                    Percents((Rebuffed, OpinionDurationPart, 110), (BrokeUp, MoodStrengthPart, 50), (Divorced, OpinionDurationPart, 150))),
+                OwnClick(ValueButton(Rebuffed, true, SettingsWindow.Duration, false), "Rebuffed's opinion duration [-], back to 100%", offMood, offOpinion, start),
+                OwnClick(LimitButton(Rebuffed, false, true), "Rebuffed's mood [+], from off", new[] { 1, 1, 10, 1, 1, 1 }, offOpinion, start),
+                OwnClick(LimitButton(HadToRebuff, true, false), "HadToRebuff's opinion [-]", new[] { 1, 1, 10, 1, 1, 1 }, new[] { 0, 4, 1, 1, 1, 1 }, start),
+                OwnClick(LimitButton(BrokeUp, false, false), "BrokeUp's mood [-], from 10", mood, new[] { 0, 4, 1, 1, 1, 1 }, start),
+                OwnClick(LimitButton(Divorced, true, true), "Divorced's opinion [+]", mood, opinion, start),
+                OwnClick(ValueButton(BrokeUp, false, SettingsWindow.Strength, false), "BrokeUp's mood strength [-], from 50%", mood, opinion,
                     Percents((BrokeUp, MoodStrengthPart, 40), (Divorced, OpinionDurationPart, 150))),
-                new Click(ValueButton(Divorced, true, SettingsWindow.Duration, true), "Divorced's opinion duration [+], from 150%", mood, opinion,
+                OwnClick(ValueButton(Divorced, true, SettingsWindow.Duration, true), "Divorced's opinion duration [+], from 150%", mood, opinion,
                     Percents((BrokeUp, MoodStrengthPart, 40), (Divorced, OpinionDurationPart, 160))),
-                new Click(ValueButton(ProposalRejected, true, SettingsWindow.Strength, true), "ProposalRejected's opinion strength [+]", mood, opinion,
+                OwnClick(ValueButton(ProposalRejected, true, SettingsWindow.Strength, true), "ProposalRejected's opinion strength [+]", mood, opinion,
                     Percents((BrokeUp, MoodStrengthPart, 40), (Divorced, OpinionDurationPart, 160), (ProposalRejected, OpinionStrengthPart, 110))),
-                new Click(PresetButton(MoreOrLessRebuffSettings.Preset.Vanilla), "the Vanilla preset", VanillaMood, VanillaOpinion, Percents()),
-                new Click(PresetButton(MoreOrLessRebuffSettings.Preset.LessRebuffOpinion), "the Less Rebuff + opinion preset", ones, ones, Percents()),
-                new Click(PresetButton(MoreOrLessRebuffSettings.Preset.LessRebuff), "the Less Rebuff preset", ones, VanillaOpinion, Percents())
+                OwnClick(PresetButton(MoreOrLessRebuffSettings.Preset.Vanilla), "the Vanilla preset", VanillaMood, VanillaOpinion, Percents()),
+                OwnClick(PresetButton(MoreOrLessRebuffSettings.Preset.LessRebuffOpinion), "the Less Rebuff + opinion preset", ones, ones, Percents()),
+                OwnClick(PresetButton(MoreOrLessRebuffSettings.Preset.LessRebuff), "the Less Rebuff preset", ones, VanillaOpinion, Percents())
             };
+        }
+
+        // addon: in rows scrolled to their end, a [-] and a [+] of one of the add-on's events there, which put its value back.
+        private static Click[] AddOnClicks()
+        {
+            RomanceThought stacked = RomanceThoughts.Named("MLRTest_Stacked");
+            int row = RomanceThoughts.All.ToList().IndexOf(stacked);
+            Click MoodStrength(bool plus, int percent) => new Click(ValueButton(row, false, SettingsWindow.Strength, plus),
+                "MLRTest_Stacked's mood strength " + (plus ? "[+]" : "[-]") + ", in rows that scroll,", () =>
+                {
+                    float[] game = stacked.MoodDef.stages.Select(s => s.baseMoodEffect).ToArray();
+                    float[] expected = { -4f * percent / 100f, -10f * percent / 100f };
+                    return (Settings.MoodStrength(stacked) == percent && game.Zip(expected, Mathf.Approximately).All(same => same),
+                        "setting " + Settings.MoodStrength(stacked) + "%, expected " + percent + "%; game [" + string.Join(", ", game) + "], expected [" + string.Join(", ", expected) + "]");
+                });
+            return new[] { MoodStrength(false, 90), MoodStrength(true, 100) };
         }
 
         // A button's index in SettingsWindow.LastButtons. `column` is SettingsWindow.Limit, Strength or Duration.
@@ -748,17 +785,23 @@ namespace MLRTest
 
         private void CheckClick(Click click)
         {
+            (bool right, string detail) = click.Result();
+            bool open = Find.WindowStack.IsOpen(dialog);
+            Check(open && right, "clicking " + click.What + " in the settings window gives the settings expected, and the game has them, while the window is open",
+                detail + (open ? "" : "; the window closed"));
+        }
+
+        private static (bool Right, string Detail) OwnValues(int[] expectedMood, int[] expectedOpinion, int[][] values)
+        {
             int[] all = Enumerable.Range(0, RomanceThoughts.All.Count).ToArray();
             int[] mood = all.Select(Settings.MoodLimit).ToArray(), opinion = all.Select(Settings.OpinionLimit).ToArray();
             int[] gameMood = all.Select(i => LiveMood(i).stackLimit).ToArray(), gameOpinion = all.Select(i => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
             int[][] percents = SettingsPercents(Settings);
-            string gameValues = GameValuesWrong(click.Values);
-            bool open = Find.WindowStack.IsOpen(dialog);
-            Check(open && mood.SequenceEqual(click.Mood) && opinion.SequenceEqual(click.Opinion) && gameMood.SequenceEqual(click.Mood) && gameOpinion.SequenceEqual(click.Opinion)
-                && SamePercents(percents, click.Values) && gameValues.Length == 0,
-                "clicking " + click.What + " in the settings window gives the settings expected, and the game has them, while the window is open",
+            string gameValues = GameValuesWrong(values);
+            return (mood.SequenceEqual(expectedMood) && opinion.SequenceEqual(expectedOpinion) && gameMood.SequenceEqual(expectedMood) && gameOpinion.SequenceEqual(expectedOpinion)
+                && SamePercents(percents, values) && gameValues.Length == 0,
                 "settings " + LimitsText(mood, opinion) + ", " + PercentsText(percents) + "; game " + LimitsText(gameMood, gameOpinion) + (gameValues.Length > 0 ? ", " + gameValues : "")
-                    + "; expected " + LimitsText(click.Mood, click.Opinion) + ", " + PercentsText(click.Values) + (open ? "" : "; the window closed"));
+                    + "; expected " + LimitsText(expectedMood, expectedOpinion) + ", " + PercentsText(values));
         }
 
         private static string LimitsText(int[] mood, int[] opinion) => "mood [" + string.Join(",", mood) + "] opinion [" + string.Join(",", opinion) + "]";
@@ -961,10 +1004,15 @@ namespace MLRTest
         }
 
         // The page is drawn with the caller's text alignment, color and font set to others than the game's defaults, and word
-        // wrap off: it must look the same, so take the same height, and put all four back as they were. The real ones are
-        // put back after.
+        // wrap off: it must draw with the defaults all the same, so take the same height, and put all four back as they were.
+        // The game's language worker, which sees each text the game fills in, tells what the page draws with: the first
+        // such text is the line with the current preset. The real ones, and the worker, are put back after.
         private void GuiStateChecks()
         {
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            FieldInfo workerField = typeof(LoadedLanguage).GetField("workerInt", BindingFlags.NonPublic | BindingFlags.Instance);
+            LanguageWorker worker = language.Worker;
+            GuiStateWorker seen = new GuiStateWorker();
             TextAnchor anchor = Text.Anchor;
             Color color = GUI.color;
             GameFont font = Text.Font;
@@ -976,17 +1024,32 @@ namespace MLRTest
                 GUI.color = tint;
                 Text.Font = GameFont.Tiny;
                 Text.WordWrap = false;
+                workerField.SetValue(language, seen);
                 float height = SettingsWindow.Draw(SettingsRect, Settings);
-                stateKept = height == drawnHeight && Text.Anchor == TextAnchor.LowerRight && GUI.color == tint && Text.Font == GameFont.Tiny && !Text.WordWrap;
-                stateDetail = "height " + height + " (" + drawnHeight + " as usual), then " + Text.Anchor + ", " + GUI.color + ", " + Text.Font
-                    + ", word wrap " + Text.WordWrap;
+                stateKept = height == drawnHeight && seen.First == (TextAnchor.UpperLeft, Color.white, GameFont.Small, true)
+                    && Text.Anchor == TextAnchor.LowerRight && GUI.color == tint && Text.Font == GameFont.Tiny && !Text.WordWrap;
+                stateDetail = "height " + height + " (" + drawnHeight + " as usual), drawn with " + (seen.First?.ToString() ?? "nothing seen") + ", then " + Text.Anchor + ", "
+                    + GUI.color + ", " + Text.Font + ", word wrap " + Text.WordWrap;
             }
             finally
             {
+                workerField.SetValue(language, worker);
                 Text.Anchor = anchor;
                 GUI.color = color;
                 Text.Font = font;
                 Text.WordWrap = wrap;
+            }
+        }
+
+        // The text alignment, color, font and word wrap in use when the game first fills in a text.
+        private sealed class GuiStateWorker : LanguageWorker_English
+        {
+            public (TextAnchor Anchor, Color Color, GameFont Font, bool Wrap)? First { get; private set; }
+
+            public override string PostProcessed(string str)
+            {
+                First ??= (Text.Anchor, GUI.color, Text.Font, Text.WordWrap);
+                return base.PostProcessed(str);
             }
         }
 
@@ -1020,6 +1083,21 @@ namespace MLRTest
                 offFits = offDrawFitted && Settings.MoodLimit(Rebuffed) == 0 && SettingsWindow.LimitText(0) == keyed[OffKey].value && offWidth > noLimitWidth;
                 offDetail = "fitted " + offDrawFitted + ", mood limit " + Settings.MoodLimit(Rebuffed) + ", shown as \"" + SettingsWindow.LimitText(0) + "\", "
                     + offWidth + " wide, \"" + SettingsWindow.LimitText(-1) + "\" " + noLimitWidth;
+                RestoreTexts(new[] { OffKey }, offOriginal);
+
+                // Far wider than the column, the value is cut short there, with its [+] 8 pixels clear of the next column, and
+                // its tooltip starts with the full text.
+                offOriginal = MakeTextsLong(new[] { OffKey });
+                string longTip = SettingsWindow.LimitText(0) + "\n\n" + SettingsWindow.CellTip(RomanceThoughts.All[Rebuffed], Settings, false, SettingsWindow.Limit);
+                int longTipId = new TipSignal(longTip).uniqueId;
+                ActiveTips().Remove(longTipId);
+                DebugViewSettings.drawTooltipEdges = true;
+                SettingsWindow.Draw(SettingsRect, Settings);
+                float plusEnd = SettingsWindow.LastButtons[LimitButton(Rebuffed, false, true)].xMax;
+                float nextColumn = SettingsWindow.LastButtons[ValueButton(Rebuffed, false, SettingsWindow.Strength, false)].xMin;
+                longValueCut = !SettingsWindow.LastDrawFitted && plusEnd <= nextColumn - 7.99f && ActiveTips().Contains(longTipId);
+                longValueDetail = "fitted " + SettingsWindow.LastDrawFitted + ", [+] ends at " + plusEnd + ", the next column starts at " + nextColumn + ", tooltip with the full text "
+                    + ActiveTips().Contains(longTipId);
                 RestoreTexts(new[] { OffKey }, offOriginal);
 
                 Settings.SetMoodLimit(Rebuffed, 3);
@@ -1232,7 +1310,8 @@ namespace MLRTest
                     new[] { "MLRTest_NotMemory", "left out" },
                     new[] { "MLRTest_NotSocial", "MLRTest_SnubbedMood", "social" },
                     new[] { "MLRTest_NotSocial", "left out" },
-                    new[] { "MLRTest_Empty", "left out" }
+                    new[] { "MLRTest_Empty", "left out" },
+                    new[] { "MLRTest Bad Name", "settings file can't hold", "left out" }
                 };
                 string[] unmatched = expected.Where(words => warnings.Count(w => words.All(w.Contains)) != loads).Select(words => string.Join(" ", words)).ToArray();
                 Check(warnings.Length == expected.Length * loads && unmatched.Length == 0,
@@ -1246,20 +1325,21 @@ namespace MLRTest
             }
 
             // Another mod can't change the mod's state by accident: no public type declares a public field that can be
-            // written, a public setter, or a public array, whose items could be replaced. That includes an array behind a
-            // read-only type such as IReadOnlyList, which a cast gets back: for static fields and properties, their value
-            // is checked too. Enums are left out, as their value field is public. The harness itself sets some of these
-            // through InternalsVisibleTo.
+            // written, a public setter, or a public array, whose items could be replaced. That includes an array, or a list or
+            // dictionary that can be changed, behind a read-only type such as IReadOnlyList, which a cast gets back: for
+            // static fields and properties, their value is checked too. Enums are left out, as their value field is public.
+            // The harness itself sets some of these through InternalsVisibleTo.
+            static bool Changeable(object value) => value is IList { IsReadOnly: false } or IDictionary { IsReadOnly: false };
             Assembly moreOrLessRebuff = mod.assemblies.loadedAssemblies.First(x => x.GetName().Name == "MoreOrLessRebuff");
             const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             string[] writable = moreOrLessRebuff.GetExportedTypes().Where(type => !type.IsEnum).SelectMany(type =>
-                type.GetFields(declared).Where(f => (!f.IsInitOnly && !f.IsLiteral) || f.FieldType.IsArray || (f.IsStatic && !f.IsLiteral && f.GetValue(null) is Array))
+                type.GetFields(declared).Where(f => (!f.IsInitOnly && !f.IsLiteral) || f.FieldType.IsArray || (f.IsStatic && !f.IsLiteral && Changeable(f.GetValue(null))))
                     .Select(f => type.Name + "." + f.Name)
                     .Concat(type.GetProperties(declared).Where(p => (p.SetMethod != null && p.SetMethod.IsPublic) || p.PropertyType.IsArray
-                            || (p.GetMethod != null && p.GetMethod.IsPublic && p.GetMethod.IsStatic && p.GetIndexParameters().Length == 0 && p.GetValue(null) is Array))
+                            || (p.GetMethod != null && p.GetMethod.IsPublic && p.GetMethod.IsStatic && p.GetIndexParameters().Length == 0 && Changeable(p.GetValue(null))))
                         .Select(p => type.Name + "." + p.Name)))
                 .ToArray();
-            Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array, even behind a read-only type",
+            Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array, nor an array, list or dictionary behind a read-only type",
                 "writable: " + string.Join(", ", writable));
 
             // remove: the test remover's patch took out one of the mod's own events, so the checks below, which name
@@ -1491,6 +1571,7 @@ namespace MLRTest
             LimitStepChecks();
             NoLimitChecks();
             EventTipChecks();
+            TipTextChecks();
             NullArgumentChecks();
         }
 
@@ -1522,9 +1603,9 @@ namespace MLRTest
             string moodTip = SettingsWindow.CellTip(rebuffed, Settings, false, SettingsWindow.Strength) ?? "";
             string opinionTip = SettingsWindow.CellTip(rebuffed, Settings, true, SettingsWindow.Strength) ?? "";
             float moodEffect = VanillaMoodEffect[Rebuffed], opinionOffset = VanillaOpinionOffset[Rebuffed];
-            Check(moodTip.Contains(Number(moodEffect / 2f)) && moodTip.Contains(Number(moodEffect))
-                && opinionTip.Contains(Number(opinionOffset / 2f)) && opinionTip.Contains(Number(opinionOffset)),
-                "a strength's tooltip gives the penalty with the settings, and in the game", moodTip + " / " + opinionTip);
+            Check(moodTip.StartsWith(Number(moodEffect / 2f) + " mood, where the game has " + Number(moodEffect) + ".", StringComparison.Ordinal)
+                && opinionTip.StartsWith(Number(opinionOffset / 2f) + " opinion, where the game has " + Number(opinionOffset) + ".", StringComparison.Ordinal),
+                "a strength's tooltip gives the penalty with the settings, then in the game", moodTip + " / " + opinionTip);
 
             // Age both penalties past half their expected duration, but short of expiry at 100%.
             int moodTicks = Mathf.RoundToInt(VanillaMoodDays[BrokeUp] * GenDate.TicksPerDay);
@@ -1700,6 +1781,7 @@ namespace MLRTest
                 Thrown(() => Settings.SetMoodLimit(null, 1)), Thrown(() => Settings.SetOpinionLimit(null, 1)),
                 Thrown(() => Settings.MoodStrength(null)), Thrown(() => Settings.OpinionStrength(null)),
                 Thrown(() => Settings.MoodDuration(null)), Thrown(() => Settings.OpinionDuration(null)),
+                Thrown(() => Settings.MoodDurationInEffect(null)), Thrown(() => Settings.OpinionDurationInEffect(null)),
                 Thrown(() => Settings.SetMoodStrength(null, 50)), Thrown(() => Settings.SetOpinionStrength(null, 50)),
                 Thrown(() => Settings.SetMoodDuration(null, 50)), Thrown(() => Settings.SetOpinionDuration(null, 50))
             };
@@ -1820,6 +1902,64 @@ namespace MLRTest
             Check(nested.Length == 4 && nested[2].Quotes("refused by ...") && nested[3].Quotes("... refused_m/... refused_f me"),
                 "with a placeholder inside another in a label, the tooltip shows none of the game's symbols", string.Join(" / ", nested));
 
+            // The game starts a sentence, with a capital, after ". ", "!", "?" or ":" in a text it fills in. The tooltip must give
+            // a label as it is, also after a colon in the translated text, with "..." for the person before a word.
+            LoadedLanguage.KeyedReplacement moodTip = LanguageDatabase.activeLanguage.keyedReplacements["MoreOrLessRebuff_MoodTip"];
+            string moodTipText = moodTip.value;
+            string asIs, withReplacement;
+            try
+            {
+                moodTip.value = "In the game: {0} gives {1} mood for {2}.";
+                moodStage.label = "{0} left me. why? oh: well! so";
+                asIs = TipLines(t).ElementAtOrDefault(2);
+
+                // The same label can also be an argument to a function. It must reach the game with all three dots together.
+                moodTip.value = "{2} / {replace: {0}; \"...\"-\"…\"} / {1}: {0}";
+                moodStage.label = "{0} left me";
+                withReplacement = TipLines(t).ElementAtOrDefault(2);
+            }
+            finally
+            {
+                moodTip.value = moodTipText;
+                moodStage.label = moodStageLabel;
+            }
+            string asIsExpected = "In the game: ... left me. why? oh: well! so gives " + Number(VanillaMoodEffect[Rebuffed]) + " mood for " + Number(VanillaMoodDays[Rebuffed]) + " days.";
+            Check(asIs == asIsExpected, "the tooltip gives a label as it is, with no capital after \"...\", or after a colon or the end of a sentence", asIs + " | expected: " + asIsExpected);
+            string replacedExpected = Number(VanillaMoodDays[Rebuffed]) + " days / … left me / " + Number(VanillaMoodEffect[Rebuffed]) + ": ... left me";
+            Check(withReplacement == replacedExpected, "a translation can replace the three dots in a label and also show the original label as written",
+                withReplacement + " | expected: " + replacedExpected);
+
+            // The game's worker for a language changes words by the letters beside them, so it must see the label itself. Korean
+            // picks a particle by the label's last letter, whether it ends in a consonant or not, also past a quotation mark.
+            // French shortens "de" before a vowel.
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            FieldInfo workerField = typeof(LoadedLanguage).GetField("workerInt", BindingFlags.NonPublic | BindingFlags.Instance);
+            LanguageWorker ownWorker = language.Worker;
+            string consonant, vowel, french;
+            try
+            {
+                workerField.SetValue(language, new LanguageWorker_Korean());
+                moodTip.value = "\"{0}\"(은)는 {1}";
+                moodStage.label = "{0}에게 차임";
+                consonant = TipLines(t).ElementAtOrDefault(2);
+                moodStage.label = "{0}의 거부";
+                vowel = TipLines(t).ElementAtOrDefault(2);
+                workerField.SetValue(language, new LanguageWorker_French());
+                moodTip.value = "Effet de {0} : {1}";
+                moodStage.label = "abandon par {0}";
+                french = TipLines(t).ElementAtOrDefault(2);
+            }
+            finally
+            {
+                workerField.SetValue(language, ownWorker);
+                moodTip.value = moodTipText;
+                moodStage.label = moodStageLabel;
+            }
+            string moodNumber = Number(VanillaMoodEffect[Rebuffed]);
+            Check(consonant == "\"...에게 차임\"은 " + moodNumber && vowel == "\"...의 거부\"는 " + moodNumber,
+                "in Korean, the game picks the particle after a label by the label's last letter", consonant + " / " + vowel);
+            Check(french == "Effet d'abandon par ... : " + moodNumber, "in French, the game shortens \"de\" before a label that starts with a vowel", french);
+
             // "1 day", not "1 days": for a duration the settings make one day, and for a thought that lasts one in the game.
             string oneDay, twoDays;
             float opinionDays = t.VanillaOpinionDays;
@@ -1872,6 +2012,110 @@ namespace MLRTest
                 && moodStage.label == moodStageLabel && Mathf.Approximately(t.VanillaOpinionDays, VanillaOpinionDays[Rebuffed])
                 && Mathf.Approximately(moodStage.baseMoodEffect, VanillaMoodEffect[Rebuffed]) && Mathf.Approximately(opinionDef.durationDays, VanillaOpinionDays[Rebuffed]),
                 "after that, the thoughts are as the game loaded them");
+        }
+
+        /// <summary>
+        /// The mood and opinion lines of an event's tooltip, for many translated texts and labels, with the rules of each of the
+        /// game's languages. They must be what the game makes of them, but without the capitals it adds. The expected text
+        /// comes from the game's own steps, not from the mod's way around the capitals. The game fills the text in, then adds
+        /// capitals, then applies the language's rules. This leaves the second step out, or, where the text has a closing
+        /// brace, does it only for what follows the brace, where the mod can't keep the game from adding them.
+        /// </summary>
+        private void TipTextChecks()
+        {
+            string[] formats =
+            {
+                "In the game, \"{0}\" gives {1} mood for {2}.", "In the game: {0} ({1}, {2})", "{2} — {0} ({1})", "({1}). ({0}) {2}", "{1}! {0}? {0}",
+                "Mood\n{0}\n{1}", "Mood: <color=#FF0000>{0}</color> {1}", "{0}'s {1}", "\"{0}\"(은)는 {1}", "{0}(이)가 {1}", "Effet de {0} : {1}",
+                "{replace: {0}; \"...\"-\"…\"} / {1}", "Mood: {replace: {0}; \"...\"-\"…\"} / {1}: {0}",
+                "{{Mood}}: {0} ({1})", "mood: {0} ({1}}. {0}"
+            };
+            string[] labels =
+            {
+                "{0} left me", "turned down", "why? oh: well! so. and", "left me\nwithout a word", "left me\r\nwithout a word", "jilted (badly)", "hans",
+                "abandon par {0}", "rejet de élan", "{0}에게 차임", "{0}의 거부", "left} me. for good"
+            };
+            Type[] workers = typeof(LanguageWorker).Assembly.GetTypes().Where(type => type.IsSubclassOf(typeof(LanguageWorker)) && !type.IsAbstract).ToArray();
+            MethodInfo fillIn = typeof(GrammarResolverSimple).GetMethod("TryResolveInner", BindingFlags.NonPublic | BindingFlags.Static);
+            FieldInfo workerField = typeof(LoadedLanguage).GetField("workerInt", BindingFlags.NonPublic | BindingFlags.Instance);
+            if (fillIn == null || workerField == null)
+            {
+                Check(false, "the harness can fill in a text as the game does, with any language's rules", "GrammarResolverSimple.TryResolveInner or LoadedLanguage.workerInt is gone");
+                return;
+            }
+
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            ThoughtStage moodStage = t.MoodDef.stages[0], opinionStage = t.OpinionDef.stages[0];
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            LanguageWorker ownWorker = language.Worker;
+            LoadedLanguage.KeyedReplacement moodTip = language.keyedReplacements["MoreOrLessRebuff_MoodTip"];
+            LoadedLanguage.KeyedReplacement opinionTip = language.keyedReplacements["MoreOrLessRebuff_OpinionTip"];
+            LoadedLanguage.KeyedReplacement period = language.keyedReplacements["PeriodDays"];
+            string moodTipText = moodTip.value, opinionTipText = opinionTip.value, periodText = period.value;
+            string moodLabel = moodStage.label, labelSocial = opinionStage.labelSocial;
+
+            // What the game makes of a text without its capitals, or with those after a closing brace alone.
+            string Expected(string format, bool capitalsAfterBrace, params object[] args)
+            {
+                StringBuilder filled = new StringBuilder();
+                fillIn.Invoke(null, new object[] { new TaggedString(format), 0, filled, args.Select(_ => (string)null).ToList(), args.ToList(), false });
+                string text = filled.ToString();
+                int brace = text.IndexOf('}') + 1;
+                if (capitalsAfterBrace && brace > 0)
+                {
+                    text = string.Concat(text.AsSpan(0, brace), GenText.CapitalizeSentences(text.Substring(brace), capitalizeFirstSentence: false));
+                }
+                return new TaggedString(language.Worker.PostProcessed(text));
+            }
+
+            // Each first without a closing brace in the text, then with one.
+            int[] texts = new int[2], capitalized = new int[2], wrong = new int[2];
+            string[] firstWrong = new string[2];
+            try
+            {
+                // Some of the game's translations shorten "days" with a period, after which a sentence would start.
+                period.value = "{0} d.";
+                foreach (Type type in workers)
+                {
+                    workerField.SetValue(language, Activator.CreateInstance(type));
+                    string moodDays = "PeriodDays".Translate(Number(VanillaMoodDays[Rebuffed])), opinionDays = "PeriodDays".Translate(Number(VanillaOpinionDays[Rebuffed]));
+                    foreach (string format in formats)
+                    {
+                        moodTip.value = opinionTip.value = format;
+                        foreach (string label in labels)
+                        {
+                            moodStage.label = opinionStage.labelSocial = label;
+                            string shown = label.Replace("{0}", "..."), mood = Number(VanillaMoodEffect[Rebuffed]), opinion = Number(VanillaOpinionOffset[Rebuffed]);
+                            string Lines(bool capitalsAfterBrace) => t.Description + "\n\n" + Expected(format, capitalsAfterBrace, shown, mood, moodDays) + "\n"
+                                + Expected(format, capitalsAfterBrace, shown, opinion, opinionDays);
+                            string plain = Lines(false), expected = Lines(true), tip = SettingsWindow.EventTip(t);
+                            string game = new TaggedString(format).Formatted(shown, mood, moodDays);
+                            int kind = Expected(format, false, shown, mood, moodDays).Contains('}') ? 1 : 0;
+                            texts[kind]++;
+                            capitalized[kind] += (kind == 0 ? game != Expected(format, false, shown, mood, moodDays) : plain != expected) ? 1 : 0;
+                            if (tip != expected)
+                            {
+                                wrong[kind]++;
+                                firstWrong[kind] = firstWrong[kind] ?? type.Name + ", \"" + format + "\" with \"" + label + "\": " + tip + " | expected: " + expected;
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                workerField.SetValue(language, ownWorker);
+                period.value = periodText;
+                moodTip.value = moodTipText;
+                opinionTip.value = opinionTipText;
+                moodStage.label = moodLabel;
+                opinionStage.labelSocial = labelSocial;
+            }
+            string Counts(int kind) => wrong[kind] + " of " + texts[kind] + " wrong, with " + workers.Length + " languages' rules, and capitals to tell apart in " + capitalized[kind]
+                + (firstWrong[kind] == null ? "" : "; first, " + firstWrong[kind]);
+            Check(workers.Contains(typeof(LanguageWorker_Korean)) && workers.Contains(typeof(LanguageWorker_French)) && capitalized[0] > 0 && wrong[0] == 0,
+                "with every language's rules, the tooltip gives a translated text and label as the game does, without the capitals it adds", Counts(0));
+            Check(capitalized[1] > 0 && wrong[1] == 0, "after a closing brace in the text itself, the tooltip has the game's capitals again, and nothing else changes", Counts(1));
         }
 
         private static string Number(float value) => value.ToString(CultureInfo.InvariantCulture);
@@ -1940,6 +2184,25 @@ namespace MLRTest
             }
             Check(moodAfter == 1, "Less Rebuff preset: a mood limit of 1 picked while the game's own was also 1 stays 1 when the game's own changes", "got " + moodAfter);
 
+            // Set to the game's own value one at a time, as with the page's buttons, both limits follow the game too.
+            int moodFollows, opinionFollows;
+            Settings.SetMoodLimit(BrokeUp, vanillaMood);
+            Settings.SetOpinionLimit(BrokeUp, vanillaOpinion);
+            try
+            {
+                t.VanillaMoodLimit = newMood;
+                t.VanillaOpinionLimit = newOpinion;
+                moodFollows = Settings.MoodLimit(BrokeUp);
+                opinionFollows = Settings.OpinionLimit(BrokeUp);
+            }
+            finally
+            {
+                t.VanillaMoodLimit = vanillaMood;
+                t.VanillaOpinionLimit = vanillaOpinion;
+            }
+            Check(moodFollows == newMood && opinionFollows == newOpinion, "a mood and an opinion limit set to the game's own value follow the game when that changes",
+                "got " + moodFollows + " and " + opinionFollows + ", not " + newMood + " and " + newOpinion);
+
             // The settings file keeps the preset's 1s, and they load back as 1s.
             MoreOrLessRebuffMod mod = LoadedModManager.GetMod<MoreOrLessRebuffMod>();
             Settings.ApplyPreset(MoreOrLessRebuffSettings.Preset.LessRebuffOpinion);
@@ -1981,8 +2244,6 @@ namespace MLRTest
             Check(t.VanillaMoodLimit == VanillaMood[BrokeUp] && t.VanillaOpinionLimit == VanillaOpinion[BrokeUp], "after that, the recorded game limits are as the game loaded them");
         }
 
-        // The settings page's [-] and [+] buttons: 0 (off) to 10, or to the game's own limit if that is higher, and also
-        // a negative game limit (no limit), which only another mod would set, above the highest.
         // A limit of 0 stops new penalties, but those colonists have stay until they wear off or the colonist gets the same
         // penalty again. The game reads a mood penalty's strength, and every penalty's duration, from the thought each
         // time, so those settings still change them, and the page keeps their buttons, with a tooltip that says so. An
@@ -2204,6 +2465,8 @@ namespace MLRTest
             }
         }
 
+        // The settings page's [-] and [+] buttons: 0 (off) to 10, or to the game's own limit if that is higher, and also
+        // a negative game limit (no limit), which only another mod would set, above the highest.
         private void LimitStepChecks()
         {
             // { the game's own limit, the event's default (-1: the game's), the limit now, [-] gives, [+] gives }. A direction
@@ -2241,6 +2504,36 @@ namespace MLRTest
 
             Check(SettingsWindow.LimitText(-1) == NoLimitKey.Translate().ToString() && SettingsWindow.LimitText(0) == OffKey.Translate().ToString() && SettingsWindow.LimitText(3) == "3",
                 "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as \"" + SettingsWindow.LimitText(0) + "\"");
+
+            // The tooltip shows them the same way, though they follow a colon, after which the game starts a sentence.
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            int own = t.VanillaMoodLimit;
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            LoadedLanguage.KeyedReplacement limitTip = language.keyedReplacements["MoreOrLessRebuff_LimitTip"];
+            string limitFormat = limitTip.value;
+            int? forms = language.info.totalNumCaseCount;
+            string offTip, noLimitTip, counted;
+            try
+            {
+                t.VanillaMoodLimit = 0;
+                offTip = SettingsWindow.CellTip(t, Settings, false, SettingsWindow.Limit) ?? "";
+                t.VanillaMoodLimit = -1;
+                noLimitTip = SettingsWindow.CellTip(t, Settings, false, SettingsWindow.Limit) ?? "";
+                // Give the game's number function three word forms, as a language with two plurals would.
+                language.info.totalNumCaseCount = 3;
+                limitTip.value = "Limit: {0_numCase ? one : few : many}.";
+                t.VanillaMoodLimit = 5;
+                counted = SettingsWindow.CellTip(t, Settings, false, SettingsWindow.Limit);
+            }
+            finally
+            {
+                t.VanillaMoodLimit = own;
+                limitTip.value = limitFormat;
+                language.info.totalNumCaseCount = forms;
+            }
+            Check(offTip == "In the game: off." && noLimitTip.StartsWith("In the game: no limit.\n", StringComparison.Ordinal),
+                "a limit's tooltip gives a game limit of 0 as \"off\" and a negative one as \"no limit\", as the page does", offTip + " / " + noLimitTip);
+            Check(counted == "Limit: 5 many.", "the game's number function can read a numeric limit and choose its word form", counted);
             PercentChecks();
         }
 
@@ -2650,7 +2943,7 @@ namespace MLRTest
             Check(MLRLanguageSwitch.DefsAtMenu != null && RomanceThoughts.All.Select((_, i) => LiveMood(i)).All(def => !MLRLanguageSwitch.DefsAtMenu.Contains(def)),
                 "the change of language at the main menu made the game load new thoughts again");
             string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.MoodDef != LiveMood(i) || t.OpinionDef != LiveOpinion(i)).Select(t => t.key));
-            Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change at the main menu", "still the old ones: " + stale);
+            Check(stale.Length == 0, "the mod's events, which its settings page shows, hold the thoughts the game loaded after the change at the main menu", "still the old ones: " + stale);
             Check(RomanceThoughts.All.Select((t, i) => t.VanillaMoodLimit == VanillaMood[i] && t.VanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
                 "the game's own limits are recorded again from the new thoughts, not from the ones the mod changed",
                 string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.VanillaMoodLimit + "/" + t.VanillaOpinionLimit)));
@@ -2658,11 +2951,10 @@ namespace MLRTest
 
         // german: at the main menu, the language was changed to German, one of the game's own translations, as a player can,
         // which loads every def again, with German names. The mod must hold the thoughts the game loaded then, with the
-        // settings' values (ReloadChecks follows). The harness's German translation of the mod (Tests/InGame/Languages) gives its
-        // first event a German name and description, which the page takes from its def, and a title and two values, in place of any
-        // the mod's own German translation has, as the harness loads after it. A text with no translation is English, as the
-        // game falls back to it, which in dev mode it marks with accents. The "no limit" tooltip still finds the person in a
-        // German label.
+        // settings' values (ReloadChecks follows). The harness loads after the mod, so its German translation in
+        // Tests/InGame/Languages supplies the first event's name and description, the title, two values and both
+        // tooltip lines. The game falls back to English for missing texts, marking them with accents in dev mode.
+        // The "no limit" tooltip still finds the person in a German label.
         private void GermanChecks()
         {
             Check(MLRLanguageSwitch.Switched, "the game was started after the change of language");
@@ -2683,6 +2975,28 @@ namespace MLRTest
             RomanceThought t = RomanceThoughts.All[Rebuffed];
             Check(t.Label == GermanLabel && t.Description == GermanDescription, "the first event's name and description come from its def's German translation",
                 t.Label + " | " + t.Description);
+            // German labels often continue in lower case after the person's name. Check each label in its own line,
+            // whatever punctuation the translation puts around it. The test translation quotes only the mood label.
+            List<string> wrongLabels = new List<string>();
+            int goOn = 0;
+            foreach (RomanceThought own in RomanceThoughts.All.Take(BuiltIns.Length))
+            {
+                ThoughtStage moodStage = own.MoodDef.stages[0], opinionStage = own.OpinionDef.stages[0];
+                string[] lines = TipLines(own);
+                void CheckLabel(string label, string line)
+                {
+                    int after = label.IndexOf("{0} ", StringComparison.Ordinal) + 4;
+                    goOn += after >= 4 && after < label.Length && char.IsLower(label[after]) ? 1 : 0;
+                    if (line == null || !line.Contains(label.Replace("{0}", "..."), StringComparison.Ordinal))
+                    {
+                        wrongLabels.Add(label + ", in: " + string.Join(" / ", lines));
+                    }
+                }
+                CheckLabel(moodStage.label, lines.ElementAtOrDefault(^2));
+                CheckLabel(opinionStage.labelSocial ?? opinionStage.label, lines.ElementAtOrDefault(^1));
+            }
+            Check(wrongLabels.Count == 0 && goOn > 0, "each event's tooltip gives its two German labels as they are, also those that go on in lower case after the person's name",
+                goOn + " go on after it; not as they are: " + string.Join("; ", wrongLabels));
             string english = LanguageDatabase.defaultLanguage.keyedReplacements["MoreOrLessRebuff_RowMood"].value;
             string fallback = (string)typeof(Translator).GetMethod("PseudoTranslated", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { english });
             string rowMood = null;
@@ -2713,7 +3027,8 @@ namespace MLRTest
         {
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             KeyValuePair<string, LoadedLanguage.KeyedReplacement>[] own = keyed
-                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal) && text.Key != NoLimitKey && text.Key != OffKey && text.Key != "MoreOrLessRebuff_SettingsCategory").ToArray();
+                .Where(text => text.Key.StartsWith("MoreOrLessRebuff_", StringComparison.Ordinal)
+                    && text.Key is not (NoLimitKey or OffKey or "MoreOrLessRebuff_SettingsCategory" or "MoreOrLessRebuff_MoodTip" or "MoreOrLessRebuff_OpinionTip")).ToArray();
             string[] labels = RomanceThoughts.All.Select(t => t.Def.label).ToArray();
             try
             {
@@ -2742,7 +3057,8 @@ namespace MLRTest
             int buttons = MoreOrLessRebuffSettings.AllPresets.Count + ButtonsPerEvent * RomanceThoughts.All.Count;
             Check(germanHeight > 0f && germanHeight <= SettingsRect.height && germanFitted && germanButtons != null && germanButtons.Count == buttons && germanButtons.All(r => r != default),
                 "in German, the page draws in the settings window's space, with every button, and with the test translation, every text in it",
-                "used " + germanHeight + " of " + SettingsRect.height + ", fitted " + germanFitted + ", " + (germanButtons?.Count(r => r != default) ?? 0) + " of " + buttons + " buttons");
+                "used " + germanHeight + " of " + SettingsRect.height + ", fitted " + germanFitted + ", " + (germanButtons?.Count(r => r != default) ?? 0) + " of " + buttons + " buttons"
+                    + (drawException == null ? "" : "; threw " + drawException));
             if (germanShot != null)
             {
                 Check(File.Exists(germanShot), "the screenshot of the settings window in German was saved", germanShot);
@@ -2896,6 +3212,49 @@ namespace MLRTest
                 string[] jiltedShared = { "MoreOrLessRebuff_LimitSharedMood_Desc".Translate(jilted.Label).Resolve(), "MoreOrLessRebuff_LimitSharedOpinion_Desc".Translate(jilted.Label).Resolve() };
                 Check(neither && !jiltedShared.Any(jiltedTips.Contains),
                     "with both limits above 0, neither penalty shows as off, and the limits of an event whose penalties come from two thoughts don't say they go together", jiltedTips);
+            }
+            finally
+            {
+                ClearAll();
+                RestoreStored(saved);
+                RomanceThoughts.Apply(Settings);
+            }
+        }
+
+        // addon: `MLRTest_Shunned` names a thought as its mood thought that `MLRTest_ShunnedOpinion` names as its opinion thought.
+        // As with one event's two, both limits then apply to it, so 0 in either turns both penalties off, and the page must
+        // say so, by the other event's name. The first event on the page sets its duration. The settings go back after.
+        private void TwoEventsOneThoughtChecks()
+        {
+            RomanceThought first = RomanceThoughts.Named("MLRTest_Shunned"), second = RomanceThoughts.Named("MLRTest_ShunnedOpinion");
+            ThoughtDef def = DefDatabase<ThoughtDef>.GetNamed("MLRTest_Shunned");
+            string withFirst = "MoreOrLessRebuff_LimitSharedMood_Desc".Translate(first.Label).Resolve();
+            string withSecond = "MoreOrLessRebuff_LimitSharedOpinion_Desc".Translate(second.Label).Resolve();
+            Dictionary<string, int>[] saved = SaveStored();
+            try
+            {
+                (int kept, bool off, string tip) With(int mood, int opinion, RomanceThought other, bool side)
+                {
+                    Settings.SetMoodLimit(first, mood);
+                    Settings.SetOpinionLimit(second, opinion);
+                    RomanceThoughts.Apply(Settings);
+                    ClearAll();
+                    Gain(def, b);
+                    return (Memories(a, def).Count, SettingsWindow.PenaltyOff(other, Settings, side), SettingsWindow.CellTip(other, Settings, side, SettingsWindow.Limit) ?? "");
+                }
+                (int kept, bool off, string tip) moodOff = With(0, 2, second, true), opinionOff = With(2, 0, first, false), neither = With(2, 2, second, true);
+                Check(first.MoodDef == def && second.OpinionDef == def && moodOff.kept == 0 && moodOff.off && moodOff.tip.Contains(withFirst)
+                    && opinionOff.kept == 0 && opinionOff.off && opinionOff.tip.Contains(withSecond) && neither.kept == 1 && !neither.off,
+                    "where one event's mood thought is another's opinion thought, 0 in either's limit leaves a colonist none of it, and the page shows the other's penalty as off, with a limit tooltip that names the event",
+                    "mood at 0: kept " + moodOff.kept + ", the other off " + moodOff.off + ", tooltip: " + moodOff.tip + " | opinion at 0: kept " + opinionOff.kept + ", the other off "
+                        + opinionOff.off + ", tooltip: " + opinionOff.tip + " | both at 2: kept " + neither.kept + ", off " + neither.off);
+
+                Settings.SetMoodDuration(first, 50);
+                Settings.SetOpinionDuration(second, 200);
+                RomanceThoughts.Apply(Settings);
+                Check(first.SetsMoodDuration && !second.SetsOpinionDuration && Mathf.Approximately(def.durationDays, 3f) && Settings.OpinionDurationInEffect(second) == 50,
+                    "the first of those events on the page sets the thought's duration, for the other's penalty too",
+                    "sets it " + first.SetsMoodDuration + "/" + second.SetsOpinionDuration + ", " + def.durationDays + " days, in effect for the second " + Settings.OpinionDurationInEffect(second) + "%");
             }
             finally
             {
@@ -3099,7 +3458,7 @@ namespace MLRTest
         // addon: a strength's tooltip gives the penalty from the thought's first stage, which is the one the game's own
         // romance thoughts have, so for a thought with more stages, as `MLRTest_Spurned`'s, it says which it is. The game
         // counts opinion in whole numbers, rounding the penalties a colonist has from one thought about the same person
-        // together, so an opinion penalty that isn't whole says so; a mood penalty is never rounded.
+        // together, but never to less than 1, so an opinion penalty that isn't whole says so; a mood penalty is never rounded.
         private void StrengthTipChecks()
         {
             RomanceThought spurned = RomanceThoughts.Named("MLRTest_Spurned"), jilted = RomanceThoughts.Named("MLRTest_Jilted");
@@ -3121,9 +3480,21 @@ namespace MLRTest
                 Check(half.Contains(rounded) && !whole.Contains(rounded) && !halfMood.Contains(rounded),
                     "the tooltip mentions rounding for the fractional opinion penalty at 50%, and omits it for the whole one at 60% and for mood",
                     "50%: " + half + " | 60%: " + whole + " | mood at 50%: " + halfMood);
+
+                // AddOnChecks left this event's opinion limit at 0, which would keep a colonist from getting the penalty.
+                Settings.SetOpinionLimit(jilted, 1);
+                RomanceThoughts.Apply(Settings);
+                ClearAll();
+                Gain(jilted.OpinionDef, b);
+                Thought_MemorySocial small = (Thought_MemorySocial)Memories(a, jilted.OpinionDef, b).First();
+                small.opinionOffset = -0.3f;
+                int counted = a.needs.mood.thoughts.OpinionOffsetOfGroup(small, b);
+                Check(counted == -1 && rounded.Contains("never to less than 1 point"), "the game counts an opinion penalty of -0.3 as -1, as that text says",
+                    "counted " + counted + "; " + rounded);
             }
             finally
             {
+                ClearAll();
                 RestoreStored(saved);
                 RomanceThoughts.Apply(Settings);
             }
@@ -3134,7 +3505,7 @@ namespace MLRTest
         // thoughts their values from the XML again and before More or Less Rebuff hears of the load from its own def, as another
         // mod's resolver can. Those settings must wait, as during any load, and then be applied once, to the game's own
         // values. A headless game never runs the hot reload: it waits until its loading screen is drawn. Before it, the
-        // harness makes a thought and an event in code, as another mod can (see CodeMadeChecks).
+        // harness makes two thoughts and an event in code, as another mod can (see CodeMadeChecks).
         private void StartHotReload()
         {
             RomanceThought rebuffed = RomanceThoughts.All[Rebuffed];
@@ -3156,51 +3527,66 @@ namespace MLRTest
             PlayDataLoader.HotReloadDefs();
         }
 
-        // addon: a mood thought that another mod's code makes, rather than its XML, and an event that names it, which
-        // the harness adds to the game's defs before the first hot reload. With the thought's own limit, days and
-        // effect.
-        private const string CodeMadeEvent = "MLRTest_CodeMade", CodeMadeThought = "MLRTest_CodeMadeThought";
-        private const int CodeMadeLimit = 5;
-        private const float CodeMadeDays = 10f, CodeMadeEffect = -6f;
-        // The settings CodeMadeChecks gives that event: a mood limit, and a mood strength and duration in percent.
-        private const int CodeMadeSetLimit = 2, CodeMadePercent = 50;
+        // addon: a mood and an opinion thought that another mod's code makes, rather than its XML, and an event that names
+        // them, which the harness adds to the game's defs before the first hot reload. With each thought's own limit, days
+        // and effect.
+        private const string CodeMadeEvent = "MLRTest_CodeMade", CodeMadeMood = "MLRTest_CodeMadeMood", CodeMadeOpinion = "MLRTest_CodeMadeOpinion";
+        private const int CodeMadeLimit = 5, CodeMadeOpinionLimit = 4;
+        private const float CodeMadeDays = 10f, CodeMadeEffect = -6f, CodeMadeOpinionDays = 20f, CodeMadeOffset = -12f;
+        // The settings CodeMadeChecks gives that event: a mood and an opinion limit, and strengths and durations in percent.
+        private const int CodeMadeSetLimit = 2, CodeMadeSetOpinionLimit = 3, CodeMadePercent = 50;
 
         private static void MakeCodeMadeEvent()
         {
-            ThoughtDef thought = new ThoughtDef
+            ThoughtDef mood = new ThoughtDef
             {
-                defName = CodeMadeThought,
+                defName = CodeMadeMood,
                 label = "code-made test thought",
                 thoughtClass = typeof(Thought_Memory),
                 durationDays = CodeMadeDays,
                 stackLimit = CodeMadeLimit,
                 stages = new List<ThoughtStage> { new ThoughtStage { label = "code-made test thought", baseMoodEffect = CodeMadeEffect } }
             };
-            thought.ResolveDefNameHash();
-            DefDatabase<ThoughtDef>.Add(thought);
+            ThoughtDef opinion = new ThoughtDef
+            {
+                defName = CodeMadeOpinion,
+                label = "code-made test opinion",
+                thoughtClass = typeof(Thought_MemorySocial),
+                durationDays = CodeMadeOpinionDays,
+                stackLimit = 300,
+                stackLimitForSameOtherPawn = CodeMadeOpinionLimit,
+                stages = new List<ThoughtStage> { new ThoughtStage { label = "code-made test opinion", baseOpinionOffset = CodeMadeOffset } }
+            };
+            foreach (ThoughtDef thought in new[] { mood, opinion })
+            {
+                thought.ResolveDefNameHash();
+                DefDatabase<ThoughtDef>.Add(thought);
+            }
             RomanceEventDef romance = new RomanceEventDef { defName = CodeMadeEvent, label = "code-made test event" };
             // The game fills the event's fields from XML, so they are private.
-            typeof(RomanceEventDef).GetField("moodThought", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(romance, CodeMadeThought);
+            typeof(RomanceEventDef).GetField("moodThought", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(romance, CodeMadeMood);
+            typeof(RomanceEventDef).GetField("opinionThought", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(romance, CodeMadeOpinion);
             romance.ResolveDefNameHash();
             DefDatabase<RomanceEventDef>.Add(romance);
         }
 
-        // addon, after each hot reload: the event that names a thought another mod's code made (see MakeCodeMadeEvent).
-        // A hot reload gives the thoughts from the XML their values again, but not that one, so More or Less Rebuff must give
-        // it the game's own back first, or it would record the values it gave as the game's own, and apply the settings
-        // to them again. The first reload, which follows the event's making, records its values; each of the next two
-        // must keep them, and settings applied after each reload give a share of the thought's own values, not of the
-        // last ones. After the third, the Vanilla preset gives the thought's own back. Returns whether it started
+        // addon, after each hot reload: the event that names two thoughts another mod's code made (see MakeCodeMadeEvent).
+        // A hot reload gives the thoughts from the XML their values again, but not those, so More or Less Rebuff must give
+        // them the game's own back first, or it would record the values it gave as the game's own, and apply the settings
+        // to them again. The first reload, which follows the event's making, records their values; each of the next two
+        // must keep them, and settings applied after each reload give a share of the thoughts' own values, not of the
+        // last ones. After the third, the Vanilla preset gives the thoughts' own back. Returns whether it started
         // another hot reload.
         private bool CodeMadeChecks()
         {
             RomanceThought t = RomanceThoughts.Named(CodeMadeEvent);
-            ThoughtDef thought = DefDatabase<ThoughtDef>.GetNamed(CodeMadeThought);
-            string when = hotReloads == 1 ? "after the hot reload that followed its making" : "after hot reload " + hotReloads + ", which doesn't give it values from the XML";
-            Check(t != null && t.MoodDef == thought && Holds(thought, CodeMadeLimit, CodeMadeDays, CodeMadeEffect)
-                && t.VanillaMoodLimit == CodeMadeLimit && Mathf.Approximately(t.VanillaMoodDays, CodeMadeDays) && t.VanillaMoodEffects.SequenceEqual(new[] { CodeMadeEffect }),
-                when + ", the mod recorded the own values of a thought another mod's code made, 5, 10 days and -6, and the player's settings, which follow the game for its event, give it those",
-                CodeMadeDetail(t, thought));
+            string when = hotReloads == 1 ? "after the hot reload that followed their making" : "after hot reload " + hotReloads + ", which doesn't give them values from the XML";
+            Check(t != null && t.MoodDef?.defName == CodeMadeMood && t.OpinionDef?.defName == CodeMadeOpinion && CodeMadeHas(CodeMadeLimit, CodeMadeOpinionLimit, 100)
+                && t.VanillaMoodLimit == CodeMadeLimit && Mathf.Approximately(t.VanillaMoodDays, CodeMadeDays) && t.VanillaMoodEffects.SequenceEqual(new[] { CodeMadeEffect })
+                && t.VanillaOpinionLimit == CodeMadeOpinionLimit && Mathf.Approximately(t.VanillaOpinionDays, CodeMadeOpinionDays)
+                && t.VanillaOpinionOffsets.SequenceEqual(new[] { CodeMadeOffset }),
+                when + ", the mod recorded the own values of two thoughts another mod's code made, for mood 5, 10 days and -6 and for opinion 4, 20 days and -12, and the player's settings, which follow the game for their event, give them those",
+                CodeMadeDetail(t));
             if (t == null)
             {
                 return false;
@@ -3209,31 +3595,45 @@ namespace MLRTest
             settings.SetMoodLimit(t, CodeMadeSetLimit);
             settings.SetMoodStrength(t, CodeMadePercent);
             settings.SetMoodDuration(t, CodeMadePercent);
+            settings.SetOpinionLimit(t, CodeMadeSetOpinionLimit);
+            settings.SetOpinionStrength(t, CodeMadePercent);
+            settings.SetOpinionDuration(t, CodeMadePercent);
             RomanceThoughts.Apply(settings);
-            Check(Holds(thought, CodeMadeSetLimit, CodeMadeDays * CodeMadePercent / 100f, CodeMadeEffect * CodeMadePercent / 100f),
-                when + ", a mood limit of 2 and a strength and duration of 50% give that thought 2, 5 days and -3, a share of its own values",
-                CodeMadeDetail(t, thought));
+            Check(CodeMadeHas(CodeMadeSetLimit, CodeMadeSetOpinionLimit, CodeMadePercent),
+                when + ", limits of 2 and 3 and strengths and durations of 50% give those thoughts 2, 5 days and -3, and 3, 10 days and -6, a share of their own values",
+                CodeMadeDetail(t));
             if (hotReloads < 3)
             {
-                Log.Message(P + "reloading every def again, with the thought another mod's code made at those settings");
+                Log.Message(P + "reloading every def again, with the thoughts another mod's code made at those settings");
                 HotReload();
                 return true;
             }
             settings.ApplyPreset(MoreOrLessRebuffSettings.Preset.Vanilla);
             RomanceThoughts.Apply(settings);
-            Check(Holds(thought, CodeMadeLimit, CodeMadeDays, CodeMadeEffect),
-                "after three hot reloads, the Vanilla preset gives the thought another mod's code made its own values back",
-                CodeMadeDetail(t, thought));
+            Check(CodeMadeHas(CodeMadeLimit, CodeMadeOpinionLimit, 100), "after three hot reloads, the Vanilla preset gives the thoughts another mod's code made their own values back",
+                CodeMadeDetail(t));
             RomanceThoughts.Apply(Settings);
             return false;
         }
 
-        private static bool Holds(ThoughtDef thought, int limit, float days, float effect) => thought.stackLimit == limit
-            && Mathf.Approximately(thought.durationDays, days) && Mathf.Approximately(thought.stages[0].baseMoodEffect, effect);
+        // Whether the thoughts another mod's code made have these limits, and this share of their own days and effects.
+        private static bool CodeMadeHas(int moodLimit, int opinionLimit, int percent)
+        {
+            ThoughtDef mood = DefDatabase<ThoughtDef>.GetNamed(CodeMadeMood), opinion = DefDatabase<ThoughtDef>.GetNamed(CodeMadeOpinion);
+            return mood.stackLimit == moodLimit && Mathf.Approximately(mood.durationDays, CodeMadeDays * percent / 100f)
+                && Mathf.Approximately(mood.stages[0].baseMoodEffect, CodeMadeEffect * percent / 100f)
+                && opinion.stackLimitForSameOtherPawn == opinionLimit && Mathf.Approximately(opinion.durationDays, CodeMadeOpinionDays * percent / 100f)
+                && Mathf.Approximately(opinion.stages[0].baseOpinionOffset, CodeMadeOffset * percent / 100f);
+        }
 
-        private static string CodeMadeDetail(RomanceThought t, ThoughtDef thought) => (t == null ? "no event" : "recorded "
-            + t.VanillaMoodLimit + ", " + t.VanillaMoodDays + " days and [" + string.Join(", ", t.VanillaMoodEffects) + "]")
-            + "; has " + thought.stackLimit + ", " + thought.durationDays + " days and " + thought.stages[0].baseMoodEffect;
+        private static string CodeMadeDetail(RomanceThought t)
+        {
+            ThoughtDef mood = DefDatabase<ThoughtDef>.GetNamed(CodeMadeMood), opinion = DefDatabase<ThoughtDef>.GetNamed(CodeMadeOpinion);
+            return (t == null ? "no event" : "recorded " + t.VanillaMoodLimit + ", " + t.VanillaMoodDays + " days and [" + string.Join(", ", t.VanillaMoodEffects) + "] for mood, "
+                    + t.VanillaOpinionLimit + ", " + t.VanillaOpinionDays + " days and [" + string.Join(", ", t.VanillaOpinionOffsets) + "] for opinion")
+                + "; they have " + mood.stackLimit + ", " + mood.durationDays + " days and " + mood.stages[0].baseMoodEffect + ", and " + opinion.stackLimitForSameOtherPawn + ", "
+                + opinion.durationDays + " days and " + opinion.stages[0].baseOpinionOffset;
+        }
 
         private void HotReloadChecks()
         {
@@ -3433,9 +3833,9 @@ namespace MLRTest
                 AddOnTypesCheck(mods[addOn]);
             }
             string[] keys = RomanceThoughts.All.Select(t => t.key).ToArray();
-            string[] addOnKeys = { "MLRTest_Jilted", "MLRTest_Snubbed", "MLRTest_Copycat", "MLRTest_Spurned", "MLRTest_Stacked" };
+            string[] addOnKeys = { "MLRTest_Jilted", "MLRTest_Snubbed", "MLRTest_Copycat", "MLRTest_Spurned", "MLRTest_Stacked", "MLRTest_Shunned", "MLRTest_ShunnedOpinion" };
             Check(keys.SequenceEqual(BuiltIns.Concat(addOnKeys)),
-                "the add-on's events follow More or Less Rebuff's own, in the order it declares them, without the three that have no thought to set",
+                "the add-on's events follow More or Less Rebuff's own, in the order it declares them, without the three that have no thought to set and the one whose name the settings file can't hold",
                 "events: " + string.Join(", ", keys));
             // The checks below find the add-on's events by key; one more on the page fails the check above, not those.
             if (addOnKeys.Any(k => RomanceThoughts.Named(k) == null))
@@ -3511,6 +3911,22 @@ namespace MLRTest
             Gain(snubbedMood, b, c);
             Check(Memories(a, snubbedMood).Count == 1, "with that default, two of its mood penalties from two people leave 1", Describe(Memories(a, snubbedMood)));
 
+            RomanceThought stacked = RomanceThoughts.Named("MLRTest_Stacked");
+            Check(stacked.DefaultOpinionLimit == 2 && stacked.VanillaOpinionLimit == 3 && Settings.OpinionLimit(stacked) == 2 && stacked.OpinionDef.stackLimitForSameOtherPawn == 2
+                && Settings.MoodLimit(stacked) == 4 && stacked.MoodDef.stackLimit == 4,
+                "an event whose def gives an opinion default has that: 2, where the game's own is 3, while its mood limit, with no default, follows the game",
+                "settings " + Settings.MoodLimit(stacked) + "/" + Settings.OpinionLimit(stacked) + ", game " + stacked.MoodDef.stackLimit + "/" + stacked.OpinionDef.stackLimitForSameOtherPawn);
+
+            // Copycat names a missing opinion thought. Use a copy of Jilted with its thoughts missing for the mood side.
+            RomanceThought missing = new RomanceThought(jilted.Def, jilted.moodDefName, jilted.opinionDefName, jilted.DefaultMoodLimit, jilted.DefaultOpinionLimit);
+            MoreOrLessRebuffSettings separate = new MoreOrLessRebuffSettings();
+            separate.SetMoodLimit(missing, 0);
+            separate.SetOpinionLimit(copycat, 0);
+            bool moodKept = Stored(separate, "moodLimits").TryGetValue(missing.key, out int moodLimit);
+            bool opinionKept = Stored(separate, "opinionLimits").TryGetValue(copycat.key, out int opinionLimit);
+            Check(moodKept && moodLimit == 0, "a limit of 0 for a missing mood thought stays 0 until the thought is back", "stored " + (moodKept ? moodLimit : "nothing"));
+            Check(opinionKept && opinionLimit == 0, "a limit of 0 for a missing opinion thought stays 0 until the thought is back", "stored " + (opinionKept ? opinionLimit : "nothing"));
+
             // ProposalRejected's strength, like its limit, applies to the thought the add-on's patch gives it.
             Settings.SetMoodStrength(ProposalRejected, 50);
             RomanceThoughts.Apply(Settings);
@@ -3553,7 +3969,8 @@ namespace MLRTest
                 "the add-on's event's strength and duration apply to its thoughts", jiltedMood.stages[0].baseMoodEffect + " and " + jiltedOpinion.durationDays + " days");
             mod.WriteSettings();
             string file = File.ReadAllText(path);
-            Check(AddOnSaved(file) && !file.Contains("MLRTest_Snubbed") && !file.Contains("MLRTest_Copycat") && !file.Contains("MLRTest_Spurned"),
+            Check(AddOnSaved(file) && !file.Contains("MLRTest_Snubbed") && !file.Contains("MLRTest_Copycat") && !file.Contains("MLRTest_Spurned")
+                && !file.Contains("MLRTest_Stacked") && !file.Contains("MLRTest_Shunned"),
                 "the add-on event's limits, strength and duration are saved under its defName, and the other add-on events' defaults aren't written", file);
         }
 
@@ -3706,9 +4123,9 @@ namespace MLRTest
                 Drawn(drawn, row, opinion, SettingsWindow.Limit) && Drawn(drawn, row, opinion, SettingsWindow.Strength) && Drawn(drawn, row, opinion, SettingsWindow.Duration);
             static bool NoneDrawn(List<Rect> drawn, int row, bool opinion) =>
                 Enumerable.Range(0, ButtonsPerEvent / 2).All(i => drawn[ValueButton(row, opinion, 0, false) + i] == default);
-            if (!Check(addOnButtons != null && addOnButtons.Count == buttons && shortButtons.Count == buttons,
+            if (!Check(drawException == null && addOnButtons != null && addOnButtons.Count == buttons && shortButtons != null && shortButtons.Count == buttons,
                 "the page drew the presets' buttons and " + ButtonsPerEvent + " for each of the " + count + " events, in both sizes",
-                addOnButtons == null ? "not drawn" : addOnButtons.Count + " and " + shortButtons.Count + " buttons, not " + buttons))
+                drawException ?? (addOnButtons == null ? "not drawn" : addOnButtons.Count + " and " + (shortButtons?.Count ?? 0) + " buttons, not " + buttons)))
             {
                 return;
             }
@@ -3810,8 +4227,8 @@ namespace MLRTest
                 "settings: " + PercentsText(got) + "; expected " + PercentsText(percents) + (wrong.Length > 0 ? "; in the game: " + wrong : ""));
         }
 
-        // The colonist gains the event's opinion penalty about b `times` times; `expected` of them should stay, and the
-        // opinion they add up to should follow the game's stacking.
+        // The colonist gains the event's opinion penalty about b `times` times, each a tick after the one before; `expected` of
+        // them should stay, the newest, and the opinion they add up to should follow the game's stacking.
         private void OpinionStacking(string when, int index, int times, int expected)
         {
             ThoughtDef def = LiveOpinion(index);
@@ -3821,9 +4238,14 @@ namespace MLRTest
             ClearAll();
             for (int i = 0; i < times; i++)
             {
+                foreach (Thought_Memory memory in Memories(a, def, b))
+                {
+                    memory.age++;
+                }
                 Gain(def, b);
             }
             List<Thought_Memory> left = Memories(a, def, b);
+            int[] ages = left.Select(memory => memory.age).OrderBy(age => age).ToArray();
             float sum = 0f, factor = 1f;
             for (int i = 0; i < expected; i++)
             {
@@ -3831,9 +4253,9 @@ namespace MLRTest
                 factor *= def.stackedEffectMultiplier;
             }
             int opinion = left.Count > 0 ? a.needs.mood.thoughts.OpinionOffsetOfGroup((ISocialThought)left[0], b) : 0;
-            Check(left.Count == expected && opinion == Mathf.RoundToInt(sum),
-                RomanceThoughts.All[index].key + ": " + when + ", " + times + " opinion penalties about the same person leave " + expected,
-                "left " + left.Count + ", opinion " + opinion + ", expected " + Mathf.RoundToInt(sum));
+            Check(ages.SequenceEqual(Enumerable.Range(0, expected)) && opinion == Mathf.RoundToInt(sum),
+                RomanceThoughts.All[index].key + ": " + when + ", " + times + " opinion penalties about the same person leave " + expected + (expected < times ? ", the newest" : ""),
+                "left " + left.Count + ", of ages " + string.Join(", ", ages) + ", opinion " + opinion + ", expected " + Mathf.RoundToInt(sum));
         }
 
         private void MakePawns()
@@ -4051,7 +4473,7 @@ namespace MLRTest
     /// <summary>
     /// For the add-on scenarios: a def extension that the harness's own patch gives the root ThingCategoryDef, whose
     /// resolver the game runs before any other def's in a load, More or Less Rebuff's own included. The patch is the harness's,
-    /// not the test add-on's, which must load without the harness. In every load with -mlrtest, it looks at Less
+    /// not the test add-on's, which must load without the harness. In every load with -mlrtest, it looks at More or Less
     /// Rebuff's events once the load is done, before More or Less Rebuff's own work after it (see <see cref="LoadEnds"/>). For
     /// -mlrtest=addon, armed by MLRTestComponent.StartHotReload, it also applies the settings it is given in the hot
     /// reload that follows, and records what it saw: MLRTestComponent.HotReloadChecks checks them.
@@ -4453,8 +4875,8 @@ namespace MLRTest
     }
 
     /// <summary>
-    /// For the add-on scenarios: reads the mod's events as the game starts, as another mod's startup code can, before Less
-    /// Rebuff applies its settings. The mod must still warn of each of the add-on's mistakes only once.
+    /// For the add-on scenarios: reads the mod's events as the game starts, as another mod's startup code can, before More or
+    /// Less Rebuff applies its settings. The mod must still warn of each of the add-on's mistakes only once.
     /// </summary>
     [StaticConstructorOnStartup]
     public static class MLREarlyReader
@@ -4502,9 +4924,9 @@ namespace MLRTest
     internal static class TipText
     {
         /// <summary>
-        /// Whether a tooltip line quotes the label. Case is ignored: the game capitalizes the start of each sentence
-        /// when it fills in a translated line, which a quoted label is.
+        /// Whether a tooltip line quotes the label as it is, its capitals included: the game starts a sentence after some
+        /// characters when it fills in a translated line, which the mod keeps from changing the label.
         /// </summary>
-        public static bool Quotes(this string line, string label) => line.Contains("\"" + label + "\"", StringComparison.OrdinalIgnoreCase);
+        public static bool Quotes(this string line, string label) => line.Contains("\"" + label + "\"", StringComparison.Ordinal);
     }
 }

@@ -72,7 +72,7 @@ rg -l '<defName>BrokeUpWithMeMood</defName>' ~/Developer/rimworld-decompiled/dat
   ```bash
   ~/.dotnet/tools/ilspycmd --disable-updatecheck -il -t RimWorld.InteractionWorker_RomanceAttempt \
     -r ~/Library/Application\ Support/Steam/steamapps/common/RimWorld/RimWorld.app/Contents/MacOS \
-    ~/Developer/rimworld-decompiled/dlls/1.7.5028-rev893/Assembly-CSharp.dll
+    ~/Developer/rimworld-decompiled/dlls/1.7.5041-rev1065/Assembly-CSharp.dll
   ```
 
 - To see what a game update changed, list the versions with `git -C ~/Developer/rimworld-decompiled tag`, then diff

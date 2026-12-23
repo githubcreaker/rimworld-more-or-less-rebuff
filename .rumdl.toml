@@ -1,6 +1,5 @@
 # rumdl (Markdown linter) settings for this repository.
 
 [global]
-# MD013 (line length) is off: paragraphs and list items are kept on one line each,
-# so edits show up as small diffs.
+# MD013 (line length) is off: many paragraphs and list items are one long line.
 disable = ["MD013"]

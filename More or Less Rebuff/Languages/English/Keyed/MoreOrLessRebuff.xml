@@ -76,7 +76,7 @@
   <!-- Added to a strength's tooltip when the thought has more than one stage. {0}: how many. -->
   <MoreOrLessRebuff_FirstStage_Desc>The thought has {0} stages, and this is its first. The strength scales each of them alike.</MoreOrLessRebuff_FirstStage_Desc>
   <!-- Added to an opinion strength's tooltip when the penalty isn't a whole number. -->
-  <MoreOrLessRebuff_OpinionRounded_Desc>The game counts opinion in whole numbers. It adds up the penalties a colonist has from this thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion.</MoreOrLessRebuff_OpinionRounded_Desc>
+  <MoreOrLessRebuff_OpinionRounded_Desc>The game counts opinion in whole numbers. It adds up the penalties a colonist has from this thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion, but never to less than 1 point.</MoreOrLessRebuff_OpinionRounded_Desc>
   <!-- {0}: how long the penalty lasts with this duration, in the game's own words, such as "1 day" or "2.5 days"; {1}: in the game. -->
   <MoreOrLessRebuff_DurationTip>{0}, where the game has {1}.</MoreOrLessRebuff_DurationTip>
 

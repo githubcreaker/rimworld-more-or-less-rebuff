@@ -3,6 +3,16 @@
   <!-- Romance events for More or Less Rebuff's settings, as another mod would declare them. MayRequire: without More or Less Rebuff,
        the game skips each one before it looks up its type, so it logs no error. -->
 
+  <!-- A mistake More or Less Rebuff warns about: the settings file names each value after its event, and XML allows no space
+       in a name, so the event is left out. It comes first and names the next event's thought, which that event still
+       gets. ignoreConfigErrors: the game reports such a name too, in dev mode, as an error, which would fail the run. -->
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest Bad Name</defName>
+    <ignoreConfigErrors>true</ignoreConfigErrors>
+    <label>bad name (test)</label>
+    <moodThought>MLRTest_JiltedMood</moodThought>
+  </MoreOrLessRebuff.RomanceEventDef>
+
   <!-- With no defaults, it follows the game's own limits until the player changes them. -->
   <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
     <defName>MLRTest_Jilted</defName>
@@ -39,12 +49,28 @@
     <opinionThought>MLRTest_Spurned</opinionThought>
   </MoreOrLessRebuff.RomanceEventDef>
 
-  <!-- One thought for both sides, in two stages that stack: see MLRTest_Stacked in ThoughtDefs.xml. -->
+  <!-- One thought for both sides, in two stages that stack: see MLRTest_Stacked in ThoughtDefs.xml. With an opinion
+       default of its own, 2, where the thought's limit is 3. -->
   <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
     <defName>MLRTest_Stacked</defName>
     <label>stacked (test)</label>
     <moodThought>MLRTest_Stacked</moodThought>
     <opinionThought>MLRTest_Stacked</opinionThought>
+    <defaultOpinionLimit>2</defaultOpinionLimit>
+  </MoreOrLessRebuff.RomanceEventDef>
+
+  <!-- Two events with one thought between them, the first's mood thought and the second's opinion thought: see
+       MLRTest_Shunned in ThoughtDefs.xml. -->
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Shunned</defName>
+    <label>shunned (test)</label>
+    <moodThought>MLRTest_Shunned</moodThought>
+  </MoreOrLessRebuff.RomanceEventDef>
+
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_ShunnedOpinion</defName>
+    <label>shunned, the opinion of it (test)</label>
+    <opinionThought>MLRTest_Shunned</opinionThought>
   </MoreOrLessRebuff.RomanceEventDef>
 
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its

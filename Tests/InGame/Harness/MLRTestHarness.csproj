@@ -56,6 +56,7 @@
   </ItemGroup>
 
   <Target Name="CheckHarnessReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(RimWorldCommonTests)/InGame/TestBatch.cs')" Text="rimworld-common's Tests folder was not found at '$(RimWorldCommonTests)'. Check it out beside this repository, or pass its folder: dotnet build -p:RimWorldCommonTests=&quot;/path/to/rimworld-common/Tests&quot;" />
     <Error Condition="!Exists('$(_RimWorldDir)Assembly-CSharp.dll')" Text="RimWorld 1.7's Assembly-CSharp.dll was not found in '$(_RimWorldDir)'. Pass the folder that holds it: dotnet build -p:RimWorldManagedDir=&quot;/path/to/folder&quot;" />
   </Target>
 </Project>

@@ -68,19 +68,20 @@ namespace MoreOrLessRebuff
         /// Sets the event's mood limit: <see cref="Vanilla"/> (-1, not "no limit") or the game's own value is stored as
         /// <see cref="Vanilla"/>, to follow the game; 0 (off) and up is kept; and any other negative value clears it, so
         /// the event's default applies, as it does when the settings are loaded. A limit that is kept stays, also when it
-        /// is the event's default, which can change later.
+        /// is the event's default, which can change later. While the game doesn't have the event's thought, it has no value
+        /// of its own to follow, so any limit from 0 up is kept.
         /// </summary>
         public void SetMoodLimit(RomanceThought t, int limit)
         {
             ArgumentNullException.ThrowIfNull(t);
-            Store(moodLimits, t.key, limit == t.VanillaMoodLimit ? Vanilla : limit);
+            Store(moodLimits, t.key, t.MoodDef != null && limit == t.VanillaMoodLimit ? Vanilla : limit);
         }
 
         /// <summary>Sets the event's per-person opinion limit, as <see cref="SetMoodLimit"/> does.</summary>
         public void SetOpinionLimit(RomanceThought t, int limit)
         {
             ArgumentNullException.ThrowIfNull(t);
-            Store(opinionLimits, t.key, limit == t.VanillaOpinionLimit ? Vanilla : limit);
+            Store(opinionLimits, t.key, t.OpinionDef != null && limit == t.VanillaOpinionLimit ? Vanilla : limit);
         }
 
         // Keeps a limit the page offers, whatever the event's default; any negative value other than Vanilla clears it,
@@ -331,7 +332,9 @@ namespace MoreOrLessRebuff
         /// <summary>
         /// Writes each stored value as mood_{key}, moodStrength_{key}, moodDuration_{key}, then opinion_{key} and so on: the
         /// game's events' in their order, then any others'. Loads every such value in the file, whatever events the game
-        /// has, as it loads the settings before its defs.
+        /// has, as it loads the settings before its defs. Every key can be part of an XML name, as an event whose
+        /// <c>defName</c> can't is left out (see <see cref="RomanceThoughts.FindDefs"/>): one that couldn't would stop the
+        /// save halfway, with the player's old settings already gone from the file.
         /// </summary>
         public override void ExposeData()
         {

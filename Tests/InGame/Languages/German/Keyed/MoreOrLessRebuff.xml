@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Test only. The harness gives the page a German title and two values. Leave the mood row out
-     so the german scenario can check the fallback to English. -->
+<!-- Test only. The mood tooltip uses German quotes and the opinion tooltip has none.
+     Leave the mood row out so the german scenario can check the fallback to English. -->
 <LanguageData>
   <MoreOrLessRebuff_SettingsCategory>Mehr oder weniger Abweisung (Test)</MoreOrLessRebuff_SettingsCategory>
   <MoreOrLessRebuff_NoLimit>keine Grenze (Test)</MoreOrLessRebuff_NoLimit>
   <MoreOrLessRebuff_Off>aus (Test)</MoreOrLessRebuff_Off>
+  <MoreOrLessRebuff_MoodTip>Stimmung für {2}: „{0}“ ({1}).</MoreOrLessRebuff_MoodTip>
+  <MoreOrLessRebuff_OpinionTip>Meinung für {2}: {0} ({1}).</MoreOrLessRebuff_OpinionTip>
 </LanguageData>

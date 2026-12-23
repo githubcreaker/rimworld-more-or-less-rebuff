@@ -98,6 +98,26 @@
     </stages>
   </ThoughtDef>
 
+  <!-- One social thought with both a mood effect and an opinion offset, which two events name: MLRTest_Shunned as its mood
+       thought and MLRTest_ShunnedOpinion as its opinion thought. Both events' limits apply to it, and the first sets its
+       duration. -->
+  <ThoughtDef>
+    <defName>MLRTest_Shunned</defName>
+    <thoughtClass>Thought_MemorySocial</thoughtClass>
+    <durationDays>6</durationDays>
+    <stackLimit>3</stackLimit>
+    <stackLimitForSameOtherPawn>2</stackLimitForSameOtherPawn>
+    <stackedEffectMultiplier>0.9</stackedEffectMultiplier>
+    <stages>
+      <li>
+        <label>shunned by {0}</label>
+        <description>A test thought from More or Less Rebuff's test add-on.</description>
+        <baseMoodEffect>-5</baseMoodEffect>
+        <baseOpinionOffset>-12</baseOpinionOffset>
+      </li>
+    </stages>
+  </ThoughtDef>
+
   <!-- Takes the place of the game's RejectedMyProposalMood, with the same limit, 5: the game gives it for a rejected
        proposal, and More or Less Rebuff's ProposalRejected event sets it (see the patch). -->
   <ThoughtDef>

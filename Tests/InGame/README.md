@@ -30,7 +30,7 @@ With `--standalone`, the game starts sixteen times per configuration. On RimWorl
 python3 -I Tests/run.py game --window
 ```
 
-To start it with no drawing at all, add `--headless`, which skips the seventy-five checks that need the game to draw, and the screenshots (the settings window opens, fits the game's window whole and is saved as two screenshots, and a third with another mod's events; clicking its [-], [+] and preset buttons changes the settings and the game's limits, strengths and durations while it is open, and a dimmed [+] does nothing; and its page draws without an exception, fits, shows More or Less Rebuff's own events without scrolling, shows every one-line text in full, also with game limits below 1, cuts texts too long for their space short without growing and starts their tooltips with the full text, cuts them again when the UI scale changes, keeps the [-] and [+] buttons in their column with a long "no limit", shows a limit of 0 as "off", also when a translation makes it wider than "no limit", still draws when a thought's first stage is null, builds no event tooltip while the mouse is off it, still offers every event's tooltip and the values', offers no tooltip for a row scrolled out of sight under its column headers, only the header's, and puts back the caller's text alignment, color, font and word wrap, as well as the texts, limits and stages the checks change; and with another mod's events, it scrolls them clear of its scrollbar, offers the tooltip of a duration another value sets, gives an event name cut short, with no description and no thought the game has, the full name alone as its tooltip, and scrolls its rows in a shorter space too; and dev mode's hot reload, which runs only once its loading screen is drawn):
+To start it with no drawing at all, add `--headless`. That skips the screenshots and the 84 checks that need the game to draw. They are those of the settings window and its page in [`main`](#main), [`german`](#german) and [`addon`](#addon), and of dev mode's hot reload in `addon`, which runs only once its loading screen is drawn.
 
 ```bash
 python3 -I Tests/run.py game --headless
@@ -119,21 +119,237 @@ After a run that passed (exit status 0), that writes the game's line, and the li
 
 ## Scenarios
 
-| Scenario | Checks |
-| --- | --- |
-| `main` | Starts with no settings file. The game kept the harness's dependency on the mod, which it drops without a download link. The mod is loaded with its DLL and lists its own six events, from its defs, with their names and descriptions, and no others; it finds each by its key, found their twelve thoughts, with the game's limits, effects and durations, each event setting both its thoughts' durations, and logged no warnings, though the harness asked it for the events while the game was still creating mods, before any defs were loaded; English has exactly the expected keys and the settings title is in English. None of the mod's public types exposes state that other code can change: a public field that can be written, a public setter or a public array, also one behind a read-only type such as `IReadOnlyList`, which a cast would give back (the harness itself sets a thought's recorded game limits, to act as another mod changing them, through the mod's `InternalsVisibleTo`). The tests list the game's limits, effects and durations for every thought, and each event they pick out by its index is the one with that key. Late in startup, the harness changes the Rebuffed thoughts' limits as another mod's startup code can: the mood limit in a callback it defers, the opinion limit in a long event it queues. The mod counts both as the game's own limits and applies the settings' limits after them, and the Vanilla preset then gives the changed ones. The same goes for a mood thought's effect and an opinion thought's duration that the harness changes late in startup: the mod keeps them at 100% and halves them at 50%. Afterward the settings and the limits the mod set at startup are put back, apart from the other mod's change, so the checks that follow still test the mod's work at startup. New settings have a limit for every thought, at the defaults, and every strength and duration at 100%. The defaults (the Less Rebuff preset) are applied at startup: the newest of three mood penalties replaces the others, a repeat from the same person doesn't stack, and opinion stacks as in the game. Vanilla restores every limit, and mood penalties from three people count in full while three from the same person count less. Less Rebuff + opinion keeps one opinion penalty per person, without removing one about someone else. Presets keep their values when the game's own limits change, as a later version or another mod might change them: Vanilla follows the game, and a preset's 1 stays 1, also in the settings file. Setting a limit of 0 stores 0, -1 follows the game, and another negative limit gives the default, as loading one does. A custom mood limit of 3 lets three break-ups stack, where the game allows two. For each event whose opinion penalty the game allows once per person, a custom opinion limit of 3 lets three about the same person stack, at the game's lower strength for each repeat, and a fourth replaces the oldest. Limits of 0 turn the Rebuffed penalties off: a rebuff takes away the mood penalty the colonist had, and their opinion penalty about that person but not one about someone else, and rebuffs by two people leave none. A mood strength of 50% halves a colonist's mood penalty at once; an opinion strength of 50% leaves their opinion penalty as it is and halves a new one. A duration of 50% ends a mood and an opinion penalty already older than it, and one of 150% keeps them. An opinion penalty fades by the duration in effect, so a break-up's, 51 days old, counts half at 100%, less at 90% and in full at 150%. With both limits at 0, the Rebuffed penalties a colonist already has stay, and a mood strength and both durations of 50% still halve them, while an opinion strength leaves theirs: the page keeps the buttons of those three and makes the opinion strength's inactive, and their tooltips say which apply only to the penalties colonists have and which does nothing, until the limits are above 0 again; with the thoughts' first stages null, the strengths' tooltips still say so, and there are none once the limits are above 0. With a stage another mod puts first in a thought after startup, a strength of 50% halves each stage's own value, once however often it is applied, and 100% then gives the game's own back. At 100%, each value with up to three decimals from -100 to 100 is the game's own exactly, and a thought recorded with 0.041 days lasts its 2460 ticks. The values' tooltips give the penalty and the days with the settings and in the game, and the limit's the game's own. The Less Rebuff presets keep the strengths and durations, and are still recognized; Vanilla sets them all to 100%, and with one at 90%, the settings aren't Vanilla. A strength or duration of 10% to 200% is kept, also between the page's steps, and any other value gives 100%, as loading one does. The [-] and [+] buttons step it by 10%, from a value between the steps to the next one, and reach every step from 10% to 200%, and a step of 0, as another mod might ask for, leaves it. A limit the player sets stays as set when the event's default changes, as an update could change it, also one that was the default: the Vanilla and Less Rebuff presets' limits, which are saved and load back, and with which the preset stays current, and one set with the buttons; one never set, or set to a negative value other than -1, follows the new default. The [-] and [+] buttons step through the limits from 0, including a game limit of 0 or no limit, which only another mod would set, and an event's default above 10 and above the game's own limit, and every limit they offer leads back to the game's own, and to such a default, and a step of 0 leaves the limit; the page shows 0 as "off". The game formats the page's percentages, so a translation can put the sign first or use one of the game's functions, and they follow a change of language, also to one with the same format. With the game's own mood limit at -1, "no limit", rebuffs by three people, twice each, still leave one about each person, which the second renewed, as for any ordinary mood thought; that limit's tooltip says so, or that a colonist keeps only one where the label doesn't name the person, and an opinion limit's or a social mood thought's tooltip doesn't. With two stages, in setups whose labels name the person, don't, or one of each, and whose stages stack or don't, rebuffs by three people at both stages, twice each, leave as many as the tooltip says, also when two of them go by the same name. Where the labels make that more than a count of people and stages, the tooltip gives the rule instead, also for a label with another placeholder. A rebuff by someone who goes by another's name renews only the memory about that other, and one that matches a memory by person and another by label renews the older of the two, as the texts say. The English texts are checked for what they say, as the tooltip's are found by their translation, so any text would pass the rest. An event's tooltip, the one for Rebuffed, reads right, also when another mod has changed its thoughts: a null first stage, a `labelSocial`, or no mood thought. Where a word in a label depends on a person's gender, as in some of the game's translations, it shows each form, and where a placeholder has another inside it, which the game also takes, it shows none of the game's symbols. It says "1 day" for one day, as a duration's tooltip does, and it gives the game's own values whatever the strengths and durations. The mod's public methods, the settings' and `RomanceThoughts.Named` included, given null, throw an `ArgumentNullException` that names the argument and change nothing. The settings window opens, with the default settings but one event's mood and opinion limits at 0 and another mood limit at 10, a mood strength of 50% and an opinion duration of 150%, and fits the game's window whole, giving the page the space the checks below draw it in; two screenshots of it are saved, the second with those texts made too long for a few frames. Then the harness clicks, through the engine's own input, as a player's mouse would: a dimmed [+] of an opinion strength whose limit is 0, which changes nothing, and the [+] and [-] of the mood strength beside it, which still change it; a [-] and a [+] of a mood and an opinion limit; a strength's [-] and [+] and a duration's [+]; and each preset. Each click changes the settings, and the game's limits, strengths and durations, while the window is open (closing it applies them too); the last one gives the defaults again, and the mouse then leaves the game's window. Its page draws and fits, shows More or Less Rebuff's own six events without scrolling, and every one-line text fits its space: the preset names, the column headers, the event and row names and every value, also with game limits below 1, which give "no limit" and "off". With a thought's first stage null, the page still draws, and builds that event's tooltip. With the event names, column headers, row names and preset names made far too long, as a translation might make them, the page keeps its height and cuts each short with "...", each one's tooltip starts with its full text, and the language's own texts come back after. The game measures text a little differently at each UI scale, so when that changes, the page cuts a long text again, as the game does there. With "no limit" far too long, the [-] and [+] buttons and the number between them stay within their column. A limit of 0 shows "off", which fits also when a translation makes it wider than "no limit". With the mouse off the page, the page builds none of the event tooltips: with their descriptions made very long, drawing it allocates less than building one does; the log gives both figures. This engine takes the mouse position inside the page from the real cursor, not from one a test sets, so for this the page is drawn in a GUI group far off the screen, where the cursor can't be. With the game's debug view "draw tooltip edges" on, the page still offers each event's tooltip, with its text, the first preset's, and a strength's and a duration's. Drawn with another text alignment, color and font than the game's defaults, and word wrap off, the page looks the same and puts all four back. The page's list of presets has every preset once. Written from settings as new, the settings file holds only the limits set, a mood and an opinion limit of 0 included, with a limit equal to the game's own saved as vanilla, and strengths and durations other than 100%, which the game then has, and loads back; a limit of -5 in a hand-edited file loads as the default, and a strength or duration out of range, or not a number, as 100%, while one between the steps loads as it is. Leaves the settings file for `reload`. 196 checks (161 with `--headless`) |
-| `reload` | Starts with the settings file from `main`: the game applied it at startup, with its strengths and durations, and colonists stack as it says, with its mood and opinion limits of 0 giving no penalty. During startup, the harness applies the settings itself, as an add-on's startup code can, before the mod has recorded the game's values: they are still applied once, the mod records the game's own values, not those it gave, and the Vanilla preset then gives those back. It repeats the startup checks. 42 checks |
-| `language` | Starts at the main menu with the settings file from `main`, and changes the language to English again twice, as choosing it in the options would: the game clears every def and loads new ones without restarting. The first change comes as the game finishes loading, before the mod has applied its settings for the first time. The second comes at the main menu once it has, with no game running, as a player can (the game allows it only there): the mod held the thoughts the game had loaded, with the settings' values. A few seconds later the harness starts a quick-test colony. The game loaded new thoughts each time, the mod and its settings page use the last ones, it recorded the game's own values from them again, and then the `reload` checks pass on them. The few seconds matter: starting the game the moment the reload ended once stopped the engine with a fatal error ("stalled cross-thread pipe"), which a player can't do. 47 checks |
-| `german` | Starts at the main menu with the settings file from `main`. Once startup is done and the mod held the thoughts the game had loaded, with the settings' values, the harness changes the language to German, one of the game's own translations, with no game running, as a player can; a few seconds later it starts a quick-test colony. The game runs in German, and the mod holds the game's six romance mood thoughts as the game loaded them then, each label translated and still naming the person. The harness's partial German translation of the mod gives its first event a German name and description, which the page takes from its def, and the page shows the translated settings title and two translated values; for a text with no translation, the game falls back to English, which in dev mode it marks with accents. The harness loads after the mod, so its German texts replace the mod's own, and the checks of the fallback and of every text's fit set the mod's other German texts aside. So a German translation of the mod, whole or in part, can't fail these checks. With a game limit of "no limit", the tooltip still finds the person in a German label. The startup checks and the `reload` checks pass. With a window, the settings window opens in German and is saved as a screenshot, and the page draws in its space with every button, and with the harness's translation, every text. 51 checks (48 with `--headless`) |
-| `addon` | Starts with the settings file from `main`, with the test add-on loaded before More or Less Rebuff, which the `addon-last` scenarios below turn around, as a mod loaded either way must work. The add-on declares eight events and patches More or Less Rebuff's `ProposalRejected` to use its own mood thought, and its defs and patches name only the game's types and More or Less Rebuff's, none from the harness; another mod's startup code, which the harness stands for, also reads the events before the mod applies its settings. The startup checks pass, and the mod warned once each about the add-on's eight mistakes, and about nothing else: an event naming a mood thought that one of More or Less Rebuff's own already sets, an opinion thought the game doesn't have, a default below -1, a thought that isn't a memory, an opinion thought that isn't social, and three events left with no thought to set. The add-on's five usable events follow More or Less Rebuff's own, in their order. `ProposalRejected`'s limit and mood strength apply to the add-on's thought, and the game's own keeps its values. The add-on's patch also has the game give its thought for a rejected proposal in place of the game's own, as a mod that replaces a thought must, since More or Less Rebuff only sets the thought an event names. Proposals that three people reject, as the game gives them, then leave 2 of the add-on's mood penalties at a limit of 2, and none of the game's. A thought that isn't a memory keeps its limit, and a mood thought that an event names as its opinion thought keeps its per-person limit, so colonists keep its mood penalty; the event that names another's thought leaves it to that one, and shows the missing thought as "not in this game". An event whose mood and opinion thought are one thought, with two stages, records each stage's values, and each side's strength scales its own in both stages; its mood side sets the thought's duration, and its opinion side's does nothing, as its tooltip says. Both its limits apply to that thought: with either at 0 and the other at 2, a colonist keeps none of it, and the page shows the other penalty as off too, its opinion strength inactive, as it does nothing, and its mood strength active, with a tooltip on each limit that says they go together, which an event whose penalties come from two thoughts doesn't have. With its opinion limit at 1, a colonist keeps one memory of each of its two stages about the same person, as the game counts that limit for each stage, and the limit's tooltip says so, unlike its mood limit's, which counts the whole thought, and an opinion limit whose thought has one stage. Another event's thought has two stages that stack, so the game groups a colonist's memories of either stage about the same person: with its opinion limit at 1, a colonist keeps only the newest about each person, its mood limit counts the whole thought too, and its opinion limit's tooltip doesn't say it counts each stage. Both stages about one person form one group, whose mood effects the game stacks, and a mood strength of 50% halves that; an opinion strength of 50% gives each opinion penalty half its stage's. With its mood duration at 50% and its opinion duration at 200%, the thought lasts 6 days, the duration in effect for both penalties is 50%, and another mod can read which penalty sets it. An event whose mood and opinion thoughts are two shows neither penalty as off with those thoughts' own other limits as the add-on gives them; with the opinion thought's own limit from anyone at 0, or the mood thought's own per-person limit, a colonist keeps none of that thought, and the page shows that penalty as off, with a limit tooltip that says why. A strength's tooltip says it gives the first stage where the thought has more than one, and an opinion strength's says the game rounds the penalty where it isn't a whole number. An event with no defaults in its def, and no limits saved, follows the game's limits; one whose def gives a mood default of 1 has it, and has no opinion thought. The event's name and description come from its def, and with no description its tooltip starts with its thought. Given limits of 2 and 0, the add-on's event holds three mood penalties from three people to 2 and has no opinion penalty; with a mood strength of 50% and an opinion duration of 150%, the game has those; and its settings are saved under its `defName`, with no line for events at their defaults. Each preset sets only what the page shows, and leaves the values saved for a thought an event doesn't set or the game doesn't have, and for a duration another value sets, as they are, and the page still recognizes it. With a window, the settings window opens with the add-on's events, its rows scrolled to the end, and is saved as a screenshot, and the page, drawn in the window's space, keeps to it, its rows scrolling, with every button clear of the scrollbar, [-] and [+] only for the thoughts an event sets, and none for a duration another value sets, whose tooltip says so, and an event name cut short, with no description and no thought the game has, has the full name alone as its tooltip; drawn in a space too short for every event, it keeps to that space, and its rows scroll in one column. Last, with a window, the game reloads every def, as dev mode's hot reload does, and a def resolver that runs before More or Less Rebuff's own applies settings once the thoughts have their values from the XML again: the settings wait, the mod records the game's own values and gives them those settings once, and the player's settings then apply again. Before that reload, the harness makes a mood thought and an event that names it in code, as another mod can, so the XML doesn't have them, and after it the game reloads every def twice more. A hot reload doesn't give that thought values from the XML, yet after each one the mod has its own values, not those the settings gave it, and a limit of 2 with a strength and duration of 50% gives it a share of those, however many reloads came before. After the last, the Vanilla preset gives the thought its own values back. 92 checks (73 with `--headless`) |
-| `addon-off` | Starts with the settings file from `addon`, without the add-on. Before the game loaded any def, the harness applied settings of its own, as another mod's constructor can: the game has them once it has loaded its defs, the mod recorded the game's own values, not theirs, and the player's settings then apply again. The add-on's events are gone, and `ProposalRejected` has the game's thought again; the startup checks pass, with no warnings. The settings file still has the add-on event's limits, strength and duration, and keeps them when the Vanilla preset is applied and saved, which sets More or Less Rebuff's own events, their strengths and durations included, and when another limit is changed and saved. 41 checks |
-| `addon-on` | Starts with the settings file from `addon-off`, with the add-on again. Its event has the limits, strength and duration saved before the add-on was turned off, and the game uses them: three mood penalties from three people leave 2, the opinion penalty is off, the mood penalty is halved, and the opinion one lasts half as long again. More or Less Rebuff's own events keep the change made while the add-on was off, and their strengths and durations from `main`. Rejected proposals give the add-on's mood thought again, not the game's. 45 checks |
-| `addon-language` | Starts with the settings file from `addon-on`, with the add-on loaded before More or Less Rebuff, at the main menu. Once startup is done and the mod held the thoughts the game had loaded, with the settings' values, the harness changes the language to English again, with no game running, as a player can, which loads every def again; a few seconds later it starts a quick-test colony. The game made new content packs for the mods, as it does on every load, while it kept More or Less Rebuff's mod object, made with the first; it loaded new thoughts too. As that load ended, before the mod applied its settings, the events it gave held the thoughts the game had just loaded, not the last load's, as another mod's code run then would see them. More or Less Rebuff's own events still come first, with their thoughts, the mod warned twice about each of the add-on's mistakes, once a load, and the `addon-on` checks pass. 51 checks |
-| `addon-last`, `addon-last-off`, `addon-last-on`, `addon-last-language` | Run `addon`, `addon-off`, `addon-on` and `addon-language` again, each from the settings file the one before it left, and the first from `main`'s, but with the add-on loaded after More or Less Rebuff and the harness. The same checks pass, More or Less Rebuff's own events still first. `addon-last` saves no screenshot, which would show the same page as `addon`'s. 91 checks (73 with `--headless`), 41, 45 and 51 |
-| `remove` | Starts with the settings file from `main`, with the remover, whose patch takes More or Less Rebuff's `Divorced` event out, as another mod could. The settings list the other five, in their order, with the limits, strengths and durations from `main`'s file. `Divorced`'s thoughts keep the game's own limits, effects and durations, as nothing names them, though the file has settings for `Divorced`: three divorces leave as many mood penalties as the game's limit, not the 0 `main` saved. Saving the settings keeps `Divorced`'s in the file. The first startup checks pass, up to those that need all six events. 10 checks |
-| `restore` | Starts with the settings file from `remove`, without the remover, so `Divorced` is back. The startup checks pass, and so do the `reload` checks: every event, `Divorced` included, has the settings `main` saved. 40 checks |
-| `save` | Starts with no settings file. A colonist gains the Rebuffed event's opinion penalty from one person twice, which as in the game also gives its mood penalty, then its mood penalty from two others, at a strength of 50%, with limits of 3 and 2: three mood penalties, one about each person, and two opinion penalties. The strengths then change to 200% for mood and 150% for opinion, the settings are written, and the colony is saved, with each penalty at an age of its own. The startup checks pass. 34 checks |
-| `load` | Starts at the main menu with the settings file from `save`, as after a restart, and loads the colony it saved once the mod has applied the settings, with no game running. The startup checks pass, and the settings that `save` wrote apply. The colonist has the same penalties, about the same people and as old as when saved. The mood penalties follow the mood strength set after they were gained, but the opinion penalties keep the strength they were gained with, which the save holds. Another rebuff gives an opinion penalty at the current strength, and with the limits, the oldest opinion and mood penalties go. 39 checks |
+Each scenario starts the game in one state and checks it from there. Its settings file is the one its parent left, so a failed parent stops the scenarios after it. The counts are for a run that draws, then for one with `--headless`.
+
+| Scenario | Starts with | Checks | Headless |
+| --- | --- | --- | --- |
+| [`main`](#main) | No settings file | 210 | 170 |
+| [`reload`](#reload) | The settings from `main` | 42 | 42 |
+| [`language`](#language) | The settings from `main`, at the main menu | 47 | 47 |
+| [`german`](#german) | The settings from `main`, at the main menu | 52 | 49 |
+| [`addon`](#addon) | The settings from `main`, with the add-on | 100 | 79 |
+| [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 41 | 41 |
+| [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 45 | 45 |
+| [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 51 | 51 |
+| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 99 | 79 |
+| [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 41 | 41 |
+| [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 45 | 45 |
+| [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 51 | 51 |
+| [`remove`](#remove) | The settings from `main`, with the remover | 10 | 10 |
+| [`restore`](#restore) | The settings from `remove`, without the remover | 40 | 40 |
+| [`save`](#save) | No settings file | 34 | 34 |
+| [`load`](#load) | The settings and the colony from `save`, at the main menu | 39 | 39 |
+
+### `main`
+
+The startup checks, which other scenarios repeat:
+
+- The game kept the harness's dependency on the mod, which it drops without a download link. The mod is loaded with its DLL.
+- The mod lists its own six events, from its defs, with their names and descriptions, and no others. It finds each by its key.
+- It found their twelve thoughts, with the game's limits, effects and durations, and each event sets both its thoughts' durations.
+- It logged no warnings, though the harness asked it for the events while the game was still creating mods, before any defs were loaded.
+- English has exactly the expected keys, and the settings title is in English.
+- None of the mod's public types exposes state that other code can change. That covers a public field that can be written, a public setter, a public array, and an array, list or dictionary that a cast would give back from behind a read-only type such as `IReadOnlyList`. The harness itself sets a thought's recorded game limits through the mod's `InternalsVisibleTo`, to act as another mod changing them.
+
+Changes another mod makes late in startup:
+
+- The harness changes the Rebuffed thoughts' limits as another mod's startup code can, the mood limit in a callback it defers and the opinion limit in a long event it queues. The mod counts both as the game's own limits, applies the settings' limits after them, and the Vanilla preset then gives the changed ones.
+- The same goes for a mood thought's effect and an opinion thought's duration. The mod keeps them at 100% and halves them at 50%.
+- Afterward the settings and the limits the mod set at startup are put back, apart from the other mod's change, so the later checks still test the mod's work at startup.
+
+Limits and presets:
+
+- New settings have a limit for every thought, at the defaults, and every strength and duration at 100%.
+- The defaults, the Less Rebuff preset, are applied at startup. The newest of three mood penalties replaces the others, a repeat from the same person doesn't stack, and opinion stacks as in the game.
+- Vanilla restores every limit. Mood penalties from three people count in full, and three from the same person count less.
+- Less Rebuff + opinion keeps one opinion penalty per person, without removing one about someone else.
+- Presets keep their values when the game's own limits change. Vanilla follows the game, and a preset's 1 stays 1, also in the settings file. A limit set one at a time to the game's own value follows the game too.
+- A limit of 0 is stored as 0, -1 follows the game, and another negative limit gives the default, as loading one does.
+- A custom mood limit of 3 lets three break-ups stack, where the game allows two.
+- For each event whose opinion penalty the game allows once per person, a custom opinion limit of 3 lets three about the same person stack, at the game's lower strength for each repeat. Of four, the three newest stay.
+- Limits of 0 turn the Rebuffed penalties off. A rebuff takes away the mood penalty the colonist had, and their opinion penalty about that person but not one about someone else, and rebuffs by two people leave none.
+- A limit the player sets stays as set when the event's default changes, also one that was the default. One never set, or set to a negative value other than -1, follows the new default.
+- The [-] and [+] buttons step through the limits from 0, including a game limit of 0 or no limit, and an event's default above 10 and above the game's own limit. Every limit they offer leads back to the game's own and to such a default. A step of 0 leaves the limit.
+- The page and the limit's tooltip show 0 as "off" and a negative limit as "no limit".
+
+Strengths and durations:
+
+- A mood strength of 50% halves a colonist's mood penalty at once. An opinion strength of 50% leaves their opinion penalty as it is and halves a new one.
+- A duration of 50% ends a mood and an opinion penalty already older than it, and one of 150% keeps them. An opinion penalty fades by the duration in effect.
+- With both limits at 0, the Rebuffed penalties a colonist already has stay. A mood strength and both durations still apply to them, and an opinion strength doesn't. The page keeps those three pairs of buttons, dims the opinion strength's, and the tooltips say so until the limits are above 0 again, also with the thoughts' first stages null.
+- With a stage another mod puts first in a thought after startup, a strength of 50% halves each stage's own value, once however often it is applied, and 100% then gives the game's own back.
+- At 100%, each value with up to three decimals from -100 to 100 is the game's own exactly, and a thought recorded with 0.041 days lasts its 2460 ticks.
+- The tooltips give the penalty and the days with the settings, then in the game, and the limit's the game's own.
+- The Less Rebuff presets keep the strengths and durations, and are still recognized. Vanilla sets them all to 100%, and with one at 90%, the settings aren't Vanilla.
+- A strength or duration of 10% to 200% is kept, also between the page's steps, and any other value gives 100%, as loading one does. The buttons step it by 10%, from a value between the steps to the next one, and reach every step.
+- The game formats the page's percentages, so a translation can put the sign first or use one of the game's functions, and they follow a change of language.
+
+A game limit of "no limit" (-1):
+
+- Rebuffs by three people, twice each, still leave one about each person, which the second renewed, as for any ordinary mood thought. The limit's tooltip says so, or that a colonist keeps only one where the label doesn't name the person. An opinion limit's or a social mood thought's tooltip doesn't.
+- With two stages, whose labels name the person or don't, and which stack or don't, rebuffs by three people at both stages, twice each, leave as many as the tooltip says, also when two of them go by the same name. Where the labels make that more than a count of people and stages, the tooltip gives the rule instead.
+- A rebuff by someone who goes by another's name renews only the memory about that other, and one that matches a memory by person and another by label renews the older of the two.
+
+Texts:
+
+- The English texts are checked for what they say.
+- The Rebuffed event's tooltip reads right, also when another mod has changed its thoughts to have a null first stage, a `labelSocial` or no mood thought.
+- A label shows as it is, with no capital added after "...", a colon or the end of a sentence.
+- In one tooltip a translation can replace the three dots in a label with an ellipsis and also show the original label. In a limit's tooltip the game can choose a word form from the number.
+- The game's own rules for a language see the label in a tooltip. Korean gets the particle that fits the label's last letter, and French shortens "de" before a label that starts with a vowel.
+- Many translated texts and labels, with the rules of every language in the game, come out as the game makes them, without the capitals it adds. The expected text comes from the game's own steps, not from the mod's code. After a closing brace in the text itself the game adds capitals again, which no translation needs, so the test records it.
+- Where a word in a label depends on a person's gender, the tooltip shows each form, and where a placeholder has another inside it, it shows none of the game's symbols.
+- It says "1 day" for one day, and gives the game's own values whatever the strengths and durations.
+
+The mod's public methods, given null, throw an `ArgumentNullException` that names the argument and change nothing.
+
+The settings window, only when the game draws:
+
+- It opens and fits the game's window whole, and is saved as two screenshots, the second with its texts made too long.
+- The harness clicks as a player's mouse would, through the engine's own input. It clicks [-] and [+] buttons of limits, strengths and durations, for mood and for opinion, among them the mood strength and both durations of penalties that are off, which still work. It also clicks a dimmed [+], which changes nothing, and each preset. After each click, the settings, and the game's limits, strengths and durations, are as they should be while the window is still open.
+
+Its page, drawn in the same space:
+
+- It draws without an exception and fits, shows the mod's own six events without scrolling, and shows every one-line text in full, also with game limits below 1.
+- With a thought's first stage null, it still draws, and builds that event's tooltip.
+- With the event names, column headers, row names and preset names far too long, it keeps its height, cuts each short with "...", and starts each one's tooltip with its full text. The language's own texts come back after. When the UI scale changes, it cuts a long text again.
+- With "no limit" far too long, the [-] and [+] buttons and the number between them stay within their column. With "off" far too long, the page cuts it short, keeps its [+] clear of the next column, and starts the tooltip with the full text.
+- "off" fits also when a translation makes it wider than "no limit".
+- With the mouse off the page, it builds none of the event tooltips. With their descriptions made very long, drawing it allocates less than building one does, and the log gives both figures. This engine takes the mouse position inside the page from the real cursor, so for this the page is drawn in a GUI group far off the screen.
+- With the game's debug view "draw tooltip edges" on, it still offers each event's tooltip, the first preset's, and a strength's and a duration's.
+- With another text alignment, color and font than the game's defaults, and word wrap off, it draws with the game's defaults, at the same height, and puts all four back.
+- Its list of presets has every preset once.
+
+The settings file:
+
+- Written from settings as new, it holds only the limits set, those of 0 included, with a limit equal to the game's own saved as vanilla, and the strengths and durations other than 100%. The game then has them, and they load back.
+- In a hand-edited file, a limit of -5 loads as the default, and a strength or duration out of range, or not a number, as 100%. One between the steps loads as it is.
+
+### `reload`
+
+- The game applied the settings file at startup, with its strengths and durations, and colonists stack as it says, with its mood and opinion limits of 0 giving no penalty.
+- During startup, the harness applies the settings itself, as an add-on's startup code can, before the mod has recorded the game's values. They are still applied once, the mod records the game's own values, not those it gave, and the Vanilla preset then gives those back.
+- The startup checks pass.
+
+### `language`
+
+- The harness changes the language to English again twice, as choosing it in the options would, so the game clears every def and loads new ones without restarting. The first change comes as the game finishes loading, before the mod has applied its settings for the first time. The second comes at the main menu once it has, with no game running, as a player can.
+- A few seconds later the harness starts a quick-test colony. Starting it the moment the reload ended once stopped the engine with a fatal error ("stalled cross-thread pipe"), which a player can't do.
+- The game loaded new thoughts each time. The mod's events, which its settings page shows, hold the last ones, and the mod recorded the game's own values from them again.
+- The `reload` checks pass on them.
+
+### `german`
+
+- Once startup is done, the harness changes the language to German, one of the game's own translations, with no game running, as a player can. A few seconds later it starts a quick-test colony.
+- The mod holds the game's six romance mood thoughts as the game loaded them then, each label translated and still naming the person.
+- Each event's tooltip keeps the German labels in their original case, including lower case after the person's name. The test translation uses German quotation marks around the mood label and leaves the opinion label unquoted.
+- With a game limit of "no limit", the tooltip still finds the person in a German label.
+- The harness's partial German translation of the mod gives its first event a German name and description, which the page takes from its def, and the page shows the translated settings title and two translated values. For a text with no translation, the game falls back to English, which in dev mode it marks with accents.
+- The harness loads after the mod, so its German texts replace the mod's own, and the checks of the fallback and of every text's fit set the mod's other German texts aside. A German translation of the mod, whole or in part, can't fail these checks.
+- The startup checks and the `reload` checks pass.
+- When the game draws, the settings window opens in German and is saved as a screenshot, and the page draws in its space with every button and, with the harness's translation, every text.
+
+### `addon`
+
+The add-on is loaded before More or Less Rebuff here, and after it in the [`addon-last` scenarios](#the-addon-last-scenarios), as a mod loaded either way must work. It declares eleven events and patches More or Less Rebuff's `ProposalRejected` to use its own mood thought. Another mod's startup code, which the harness stands for, also reads the events before the mod applies its settings.
+
+The events the mod takes:
+
+- It warned once each about the add-on's nine mistakes, and about nothing else. They are an event naming a mood thought that one of More or Less Rebuff's own already sets, an opinion thought the game doesn't have, a default below -1, a thought that isn't a memory, an opinion thought that isn't social, three events left with no thought to set, and an event whose `defName` the settings file can't hold.
+- That last event comes first and names the next one's thought, which the next one still gets.
+- The add-on's seven usable events follow More or Less Rebuff's own, in their order.
+- An event's name and description come from its def, and with no description its tooltip starts with its thought.
+- A thought that isn't a memory keeps its limit. The event that names another's thought leaves it to that one, and shows the missing thought as "not in this game".
+
+A replaced thought:
+
+- `ProposalRejected`'s limit and mood strength apply to the add-on's thought, and the game's own keeps its values.
+- The add-on's patch also has the game give its thought for a rejected proposal, as a mod that replaces a thought must. Proposals that three people reject then leave 2 of the add-on's mood penalties at a limit of 2, and none of the game's.
+
+One thought for both of an event's penalties:
+
+- Each side's strength scales its own values in both of the thought's stages. The mood side sets the duration, and the opinion side's does nothing, as its tooltip says.
+- With either limit at 0 and the other at 2, a colonist keeps none of it. The page shows the other penalty as off too, dims its opinion strength but not its mood strength, and has a tooltip on each limit that says they go together.
+- With its mood duration at 50% and its opinion duration at 200%, the thought lasts 6 days, the duration in effect for both penalties is 50%, and another mod can read which penalty sets it.
+
+One thought for the penalties of two events:
+
+- With 0 in either event's limit, a colonist keeps none of it, and the page shows the other event's penalty as off, with a limit tooltip that names the event.
+- The first of the two on the page sets the duration for both.
+
+Stages and other limits:
+
+- With an opinion limit of 1, a colonist keeps one memory of each of a thought's two stages about the same person, as the game counts that limit for each stage. The limit's tooltip says so, unlike a mood limit's or that of a thought with one stage.
+- Where the two stages stack, the game groups memories of either stage about the same person. With an opinion limit of 1 a colonist keeps only the newest about each person, and the tooltip doesn't say it counts each stage. A mood strength of 50% halves what the group gives, and an opinion strength of 50% gives each opinion penalty half its stage's.
+- With an opinion thought's own limit from anyone at 0, or a mood thought's own per-person limit, a colonist keeps none of that thought. The page shows that penalty as off, with a limit tooltip that says why.
+- A strength's tooltip says it gives the first stage where the thought has more than one. An opinion strength's says how the game rounds a penalty that isn't a whole number, and the game counts one of -0.3 as -1.
+
+Defaults and settings:
+
+- An event with no defaults in its def, and no limits saved, follows the game's limits. One whose def gives a mood default of 1 has it, and one whose def gives an opinion default of 2 has that, where the game's own is 3.
+- A mood limit and an opinion limit set to 0 for missing thoughts are each stored as 0.
+- Given limits of 2 and 0, the add-on's event holds three mood penalties from three people to 2 and has no opinion penalty, and with a mood strength of 50% and an opinion duration of 150%, the game has those. Its settings are saved under its `defName`, with no line for events at their defaults.
+- Each preset sets only what the page shows. It leaves alone the values saved for a thought an event doesn't set or the game doesn't have, and for a duration another value sets, and the page still recognizes it.
+
+The page, only when the game draws:
+
+- The settings window opens with the add-on's events, its rows scrolled to their end, and is saved as a screenshot. Clicking a [-] and a [+] there changes the setting and the game's value while the window is open.
+- The page keeps to its space, its rows scrolling, with every button clear of the scrollbar. It has [-] and [+] only for the thoughts an event sets, and none for a duration another value sets, whose tooltip says so.
+- An event name cut short, with no description and no thought the game has, has the full name alone as its tooltip.
+- In a space too short for every event, the page keeps to that space, and its rows scroll in one column.
+
+Dev mode's hot reload, only when the game draws, as it waits for its loading screen:
+
+- The game reloads every def, and a def resolver that runs before More or Less Rebuff's own applies settings once the thoughts have their values from the XML again. The settings wait, the mod records the game's own values and gives them those settings once, and the player's settings then apply again.
+- Before that reload, the harness makes a mood thought, an opinion thought and an event that names them in code, as another mod can. After it, the game reloads every def twice more. A hot reload doesn't give those thoughts values from the XML, yet after each one the mod has their own values, not those the settings gave them, and the settings give a share of those, however many reloads came before. After the last, the Vanilla preset gives them their own values back.
+
+### `addon-off`
+
+- Before the game loaded any def, the harness applied settings of its own, as another mod's constructor can. The game has them once it has loaded its defs, the mod recorded the game's own values, not theirs, and the player's settings then apply again.
+- The add-on's events are gone, and `ProposalRejected` has the game's thought again. The startup checks pass, with no warnings.
+- The settings file still has the add-on event's limits, strength and duration. It keeps them when the Vanilla preset is applied and saved, which sets More or Less Rebuff's own events, and when another limit is changed and saved.
+
+### `addon-on`
+
+- The add-on's event has the limits, strength and duration saved before the add-on was turned off, and the game uses them. Three mood penalties from three people leave 2, the opinion penalty is off, the mood penalty is halved, and the opinion one lasts half as long again.
+- More or Less Rebuff's own events keep the change made while the add-on was off, and their strengths and durations from `main`.
+- Rejected proposals give the add-on's mood thought again, not the game's.
+
+### `addon-language`
+
+- Once startup is done, the harness changes the language to English again, with no game running, which loads every def again. A few seconds later it starts a quick-test colony.
+- The game made new content packs for the mods and loaded new thoughts, while it kept More or Less Rebuff's mod object, made with the first packs.
+- As that load ended, before the mod applied its settings, the events it gave held the thoughts the game had just loaded, not the last load's, as another mod's code run then would see them.
+- More or Less Rebuff's own events still come first, with their thoughts. The mod warned twice about each of the add-on's mistakes, once a load.
+- The `addon-on` checks pass.
+
+### The `addon-last` scenarios
+
+`addon-last`, `addon-last-off`, `addon-last-on` and `addon-last-language` run the four scenarios above again, with the add-on loaded after More or Less Rebuff and the harness. The same checks pass, More or Less Rebuff's own events still first. `addon-last` saves no screenshot, which would show the same page as `addon`'s.
+
+### `remove`
+
+- The remover's patch takes More or Less Rebuff's `Divorced` event out, as another mod could. The settings list the other five, in their order, with the limits, strengths and durations from `main`'s file.
+- `Divorced`'s thoughts keep the game's own limits, effects and durations, as nothing names them, though the file has settings for `Divorced`. Three divorces leave as many mood penalties as the game's limit, not the 0 `main` saved.
+- Saving the settings keeps `Divorced`'s in the file.
+- The first startup checks pass, up to those that need all six events.
+
+### `restore`
+
+- `Divorced` is back, and every event has the settings `main` saved.
+- The startup checks and the `reload` checks pass.
+
+### `save`
+
+- A colonist gains the Rebuffed event's opinion penalty from one person twice, which as in the game also gives its mood penalty, then its mood penalty from two others, at a strength of 50%, with limits of 3 and 2. That leaves three mood penalties, one about each person, and two opinion penalties.
+- The strengths then change to 200% for mood and 150% for opinion, the settings are written, and the colony is saved, with each penalty at an age of its own.
+- The startup checks pass.
+
+### `load`
+
+- The harness loads the colony from the main menu once the mod has applied the settings, with no game running, as after a restart. The startup checks pass, and the settings that `save` wrote apply.
+- The colonist has the same penalties, about the same people and as old as when saved. The mood penalties follow the mood strength set after they were gained, but the opinion penalties keep the strength they were gained with, which the save holds.
+- Another rebuff gives an opinion penalty at the current strength, and with the limits, the oldest opinion and mood penalties go.
 
 ## What it changes, and puts back
 

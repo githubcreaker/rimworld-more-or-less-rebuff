@@ -433,8 +433,6 @@ namespace MoreOrLessRebuff
         // Null where the game has no such thought.
         private static int? OwnOtherLimit(ThoughtDef def, bool opinion) => def == null ? null : opinion ? def.stackLimit : def.stackLimitForSameOtherPawn;
 
-        // Whether the game counts the per-person limit for each stage of the thought on its own: it does unless the stages
-        // stack, and it shows only where the thought has more than one.
         /// <summary>
         /// Whether the game merges a new memory of the thought into one the colonist has, as it does for an ordinary
         /// memory (<see cref="Thought_Memory"/>), but not a social one. Once the memories in its group are as many as
@@ -493,6 +491,8 @@ namespace MoreOrLessRebuff
             return "MoreOrLessRebuff_NoLimitByLabel_Desc";
         }
 
+        // Whether the game counts the per-person limit for each stage of the thought on its own: it does unless the stages
+        // stack, and it shows only where the thought has more than one.
         private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
 
         /// <summary>
@@ -568,7 +568,7 @@ namespace MoreOrLessRebuff
         /// person, or one in all where no label names the person, and renews that one, or where its labels make that no simple
         /// count, the rule alone: a new one renews the oldest about the same person or with the same label. For a strength, the
         /// penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's own
-        /// romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole, that the
+        /// romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole, how the
         /// game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where another penalty
         /// sets it. While the penalty is off, a strength's and a duration's say what they still apply to, also a strength's
         /// whose thought's first stage is null, which has no effect to give. Null where the event's thought is missing, or
@@ -585,7 +585,7 @@ namespace MoreOrLessRebuff
             switch (column)
             {
                 case Limit:
-                    tip = "MoreOrLessRebuff_LimitTip".Translate(LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
+                    tip = AsWritten("MoreOrLessRebuff_LimitTip", LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
                     RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
                     if (other != null)
                     {
@@ -800,18 +800,27 @@ namespace MoreOrLessRebuff
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("MoreOrLessRebuff_MoodTip".Translate(StageLabel(mood.label), Number(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", StageLabel(mood.label),
+                    Number(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
-                tip.Append(separator).Append("MoreOrLessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label),
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", StageLabel(opinion.labelSocial ?? opinion.label),
                     Number(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
+
+        /// <summary>
+        /// A translated text, filled in by the game without the capitals it adds. After ". ", ":" and other ends of a sentence
+        /// it capitalizes the next letter, which would make "... left me" into "... Left me". It adds none after an opening
+        /// brace, up to a closing one (<see cref="GenText.CapitalizeSentences"/>), so this puts one in front, written {{} in
+        /// the game's format, and takes it out at the end. A closing brace in the text itself lets the capitals back in.
+        /// </summary>
+        private static string AsWritten(string key, params NamedArgument[] args) => ((string)("{{}" + key.Translate().RawText).Formatted(args)).Substring(1);
 
         /// <summary>
         /// The stage colonists get: a memory thought's first, unless code forces another. Null if the thought is missing or

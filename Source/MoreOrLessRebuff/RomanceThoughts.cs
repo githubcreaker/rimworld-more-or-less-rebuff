@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Xml;
 using RimWorld;
 using Verse;
 
@@ -266,6 +267,14 @@ namespace MoreOrLessRebuff
                 // The game keeps one def per `defName`, so this is only a guard.
                 if (byKey.ContainsKey(def.defName))
                 {
+                    continue;
+                }
+                // The settings file names each value after its event (see MoreOrLessRebuffSettings.ExposeData). The game itself
+                // only reports such a name, in dev mode, and keeps the def.
+                if (!def.defName.All(XmlConvert.IsNCNameChar))
+                {
+                    Warn("The romance event \"" + def.defName + "\" has a defName that the settings file can't hold, so it's left out of the settings."
+                        + " A defName should have only letters, numbers, underscores and dashes.");
                     continue;
                 }
                 string mood = Claim(def, def.MoodThought, false, moodOwners, out ThoughtDef moodDef);
