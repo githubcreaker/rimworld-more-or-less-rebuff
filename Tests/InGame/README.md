@@ -72,6 +72,17 @@ Unless the game is headless, `main` also saves two screenshots of the settings w
 
 The runner stops a launch early if RimWorld loads the wrong mods or the harness misses its start deadline. If the first launch never starts the harness, the run stops with status 2. In a separate process, the game has up to 15 seconds to quit after `RESULT`, within the overall timeout.
 
+## The Workshop preview
+
+`About/Preview.png`, the image the game's mod list and the Steam Workshop show, has the title on the left and `settings-window.png`, from `main`, on the right, over generated stars. `compose_preview.py` makes it, in the style of Old Wounds' preview. The title needs a TrueType font, which isn't in the repository. The current image uses RimWordFont.
+
+```bash
+python3 -I Tests/run.py game main --config core --work DIR
+uv run Tests/InGame/compose_preview.py DIR/results/core/settings-window.png TITLE_FONT.ttf "More or Less Rebuff/About/Preview.png"
+```
+
+The stars come from a fixed seed, so the same screenshot and font give the same image each time. `--seed N` gives another sky. Each line of the title fades toward its foot, as the titles on RimWorld's own previews do. The white lines fade to gray, and the amber line to about three quarters of its color, as the name of an expansion does. The script stops if it can't find the settings window in the screenshot, or if the title runs into it.
+
 ## Testing a release's download
 
 [Release qualification](../Release/README.md) runs the same scenarios against the extracted package. To repeat them directly, supply the package, inventory and a separate work folder.
