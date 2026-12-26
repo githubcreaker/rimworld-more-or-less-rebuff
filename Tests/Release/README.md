@@ -13,6 +13,10 @@ release commands use the pinned revision.
 Keep `About/Preview.png` below 1 MiB (1,048,576 bytes). RimWorld uses it
 on the Mods page and uploads it to the Workshop.
 
+Run each new or changed PNG file through
+[ImageOptim](https://imageoptim.com/mac) before committing it. It makes
+the file smaller without changing how the image looks.
+
 Copy `Assets/Icons/ModIcon-GreenSigns.png` to `About/ModIcon.png`
 when updating the icon. The release check uses `[mod.copies]` to compare
 the two files byte for byte. Only the copy under `About/` ships.

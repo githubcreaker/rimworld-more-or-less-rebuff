@@ -81,6 +81,8 @@ python3 -I Tests/run.py game main --config core --work DIR
 uv run Tests/InGame/compose_starfield_preview.py DIR/results/core/settings-window.png TITLE_FONT.ttf "More or Less Rebuff/About/Preview.png"
 ```
 
+Then run the image through ImageOptim, as [the release guide](../Release/README.md) asks for every PNG file.
+
 The stars come from a fixed seed, so the same screenshot and font give the same image each time. `--seed N` gives another sky. Each line of the title fades toward its foot, as the titles on RimWorld's own previews do. The white lines fade to gray, and the amber line to about three quarters of its color, as the name of an expansion does. The script stops if it can't find the settings window in the screenshot, or if the title runs into it. `compose_preview.py`, given the same three paths, makes the image with a plain title over the screenshot, blurred and darkened, as the previous preview had.
 
 ## Testing a release's download
