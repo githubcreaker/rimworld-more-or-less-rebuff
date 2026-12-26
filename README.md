@@ -224,7 +224,7 @@ to check the version and prepare the download.
 
 For a release, run `python3 -I Tests/run.py release check --worktree` before committing. Use `release qualify` to build the download from the commit and test it in the game. Publishing remains a manual step. See [Tests/Release/README.md](Tests/Release/README.md). The XML check also runs alone and on GitHub on every push.
 
-`Tests/Release/check.sh` checks additional fields in `About/About.xml` and `About/Manifest.xml`. Both `release check` and `release qualify` run it. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository, and its version must be for a game version `About/About.xml` lists. The script checks the dimensions (16:9) and size (below 1 MiB) of `About/Preview.png`. Run `python3 -I Tests/run.py xml` to validate the PNG data. The script and its tests use `xmllint`, which comes with macOS.
+`Tests/Release/check.sh` checks additional fields in `About/About.xml` and `About/Manifest.xml`. Both `release check` and `release qualify` run it. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository. The script checks the dimensions (16:9) and size (below 1 MiB) of `About/Preview.png`. Run `python3 -I Tests/run.py xml` to validate the PNG data. The script and its tests use `xmllint`, which comes with macOS.
 
 Run the following checks from the repository root.
 
@@ -264,7 +264,7 @@ dotnet build Source/MoreOrLessRebuff -c Release --no-incremental -p:AnalysisLeve
 dotnet build Tests/InGame/Harness -c Release --no-incremental -p:AnalysisLevel=latest-recommended
 ```
 
-The harness also compiles two files from [`rimworld-common`](https://github.com/githubcreaker/rimworld-common), which it looks for in a checkout beside this repository. If yours is elsewhere, add `-p:RimWorldCommonTests=/path/to/rimworld-common/Tests` to the second command.
+The harness also compiles three files from [`rimworld-common`](https://github.com/githubcreaker/rimworld-common), which it looks for in a checkout beside this repository. If yours is elsewhere, add `-p:RimWorldCommonTests=/path/to/rimworld-common/Tests` to the second command.
 
 ## Credits
 

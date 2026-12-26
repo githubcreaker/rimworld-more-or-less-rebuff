@@ -12,6 +12,7 @@ using MoreOrLessRebuff;
 using RimWorld;
 using RimWorldTests;
 using UnityEngine;
+using UnityStubs.Gui;
 using Verse;
 using EngineInput = UnityEngine.InputSystem.InputSystem;
 using EngineMouse = UnityEngine.InputSystem.Mouse;
@@ -114,6 +115,8 @@ namespace MLRTest
         private string longValueDetail = "not drawn";
         private bool scaledCuts;
         private string scaledCutsDetail = "not drawn";
+        private bool languageCuts;
+        private string languageCutsDetail = "not drawn";
         private Click[] clicks;
         private int clickIndex, clickPhase;
         private Vector2 clickAt;
@@ -400,6 +403,7 @@ namespace MLRTest
                         Check(longTexts > 0 && longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
                         Check(scaledCuts, "when the UI scale changes, at which the game measures text a little differently, the page cuts a long text short again", scaledCutsDetail);
+                        Check(languageCuts, "when the language changes, and with it the font the game draws Chinese and Japanese in, the page cuts a long text short again", languageCutsDetail);
                         Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
                         Check(offFits, "a limit of 0 shows \"" + SettingsWindow.LimitText(0) + "\", which fits also when a translation makes it wider than \"" + SettingsWindow.LimitText(-1) + "\"", offDetail);
                         Check(longValueCut, "a value far too long for its column is cut short there, with its [+] clear of the next column, and its tooltip starts with the full text", longValueDetail);
@@ -624,6 +628,7 @@ namespace MLRTest
                 GuiStateChecks();
                 LongTextChecks();
                 UIScaleChecks();
+                LanguageFontChecks();
             }
             catch (Exception e)
             {
@@ -1167,7 +1172,6 @@ namespace MLRTest
         // two of them, or this would show nothing. The texts are only measured, not drawn. The UI scale is put back after.
         private void UIScaleChecks()
         {
-            MethodInfo fitted = typeof(SettingsWindow).GetMethod("Fitted", BindingFlags.NonPublic | BindingFlags.Static);
             string[] texts = RomanceThoughts.All.Select(t => Repeated(t.Label, 120)).ToArray();
             float width = SettingsWindow.ValueColumnWidth(SettingsRect.width);
             float preference = Prefs.UIScalePreference;
@@ -1184,15 +1188,7 @@ namespace MLRTest
                     // As the game does before it draws anything, but ApplyUIScale leaves the matrix alone at a scale of 1.
                     GUI.matrix = Matrix4x4.identity;
                     UI.ApplyUIScale();
-                    foreach (string text in texts)
-                    {
-                        string shown = (string)fitted.Invoke(null, new object[] { text, width, null }), expected = text.Truncate(width);
-                        cuts.Add(expected);
-                        if (shown != expected)
-                        {
-                            wrong.Add("at " + scale + " \"" + shown + "\", not \"" + expected + "\"");
-                        }
-                    }
+                    CompareCuts(texts, width, "at " + scale, cuts, wrong);
                 }
             }
             finally
@@ -1203,7 +1199,64 @@ namespace MLRTest
                 Text.Font = font;
             }
             scaledCuts = wrong.Count == 0 && cuts.Count > texts.Length;
-            scaledCutsDetail = texts.Length + " texts cut in " + cuts.Count + " ways; wrong: " + (wrong.Count == 0 ? "none" : string.Join(", ", wrong));
+            scaledCutsDetail = CutsDetail(texts, cuts, wrong);
+        }
+
+        // The game draws Chinese and Japanese in a font that depends on its language, and in Korean a narrower one. An event
+        // of a mod with no translation keeps such a name in every language. In each language with a font of its own, then in
+        // English again, the page must cut a text as the game does there, not as it was cut in a language before. Some text
+        // must be cut differently in two of them, or this would show nothing. The language is only set, with its font, as
+        // the game does when it changes language, but nothing is loaded. It is put back after.
+        private void LanguageFontChecks()
+        {
+            string[] texts = new[] { "某人拒絕了我的求婚", "プロポーズを断られました" }.Select(text => Repeated(text, 120)).ToArray();
+            float width = SettingsWindow.ValueColumnWidth(SettingsRect.width);
+            LoadedLanguage active = LanguageDatabase.activeLanguage;
+            GameFont font = Text.Font;
+            HashSet<string> cuts = new HashSet<string>();
+            List<string> wrong = new List<string>();
+            try
+            {
+                Text.Font = GameFont.Small;
+                foreach (string name in new[] { "English", "Japanese", "Korean", "ChineseSimplified", "ChineseTraditional", "English" })
+                {
+                    SetLanguageAndFont(LanguageDatabase.AllLoadedLanguages.First(language => language.LegacyFolderName == name));
+                    CompareCuts(texts, width, "in " + name, cuts, wrong);
+                }
+            }
+            finally
+            {
+                SetLanguageAndFont(active);
+                Text.Font = font;
+            }
+            languageCuts = wrong.Count == 0 && cuts.Count > texts.Length;
+            languageCutsDetail = CutsDetail(texts, cuts, wrong);
+        }
+
+        private static void SetLanguageAndFont(LoadedLanguage language)
+        {
+            LanguageDatabase.activeLanguage = language;
+            GuiBackend.Current.SetTextLanguage(language.folderName);
+        }
+
+        // Adds how the game cuts each text to `cuts`, and each one the page cuts in another way to `wrong`.
+        private static void CompareCuts(string[] texts, float width, string where, HashSet<string> cuts, List<string> wrong)
+        {
+            MethodInfo fitted = typeof(SettingsWindow).GetMethod("Fitted", BindingFlags.NonPublic | BindingFlags.Static);
+            foreach (string text in texts)
+            {
+                string shown = (string)fitted.Invoke(null, new object[] { text, width, null }), expected = text.Truncate(width);
+                cuts.Add(expected);
+                if (shown != expected)
+                {
+                    wrong.Add(where + " \"" + shown + "\", not \"" + expected + "\"");
+                }
+            }
+        }
+
+        private static string CutsDetail(string[] texts, HashSet<string> cuts, List<string> wrong)
+        {
+            return texts.Length + " texts cut in " + cuts.Count + " ways; wrong: " + (wrong.Count == 0 ? "none" : string.Join(", ", wrong));
         }
 
         private const string NoLimitKey = "MoreOrLessRebuff_NoLimit";

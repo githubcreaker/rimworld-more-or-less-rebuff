@@ -32,7 +32,7 @@ With `--standalone`, the game starts sixteen times per configuration. On RimWorl
 python3 -I Tests/run.py game --window
 ```
 
-To start it with no drawing at all, add `--headless`. That skips the screenshots and the 84 checks that need the game to draw. They are those of the settings window and its page in [`main`](#main), [`german`](#german) and [`addon`](#addon), and of dev mode's hot reload in `addon`, which runs only once its loading screen is drawn.
+To start it with no drawing at all, add `--headless`. That skips the screenshots and the 85 checks that need the game to draw. They are those of the settings window and its page in [`main`](#main), [`german`](#german), [`addon`](#addon) and [`addon-last`](#the-addon-last-scenarios), and of dev mode's hot reload in the last two, which runs only once its loading screen is drawn.
 
 ```bash
 python3 -I Tests/run.py game --headless
@@ -68,7 +68,7 @@ A pass requires the expected launch ID, mods in their planned order, the DLL fro
 
 Find the logs in `$TMPDIR/moreorlessrebuff-ingame-tests/results/<config>/player-<scenario>.log`. The [results table](https://github.com/githubcreaker/rimworld-common/blob/main/Tests/Release/RELEASE.md#the-test-runner) in `results/outcomes.tsv` records each scenario. On a retry the runner moves the previous tables and only the logs, standard output and screenshots it will replace to a new `previous-*` folder beside `results`. It prints that folder's path. Files for other scenarios stay in place.
 
-Unless the game is headless, `main` also saves two screenshots of the settings window in the configuration's folder, `addon` a third and `german` a fourth, for things no check can see: `settings-window.png`, with the default settings but one event's mood and opinion limits at 0 ("off") and another mood limit at 10, a mood strength of 50% and an opinion duration of 150%, shows each event's mood and opinion rows, values that differ from the game's in white and the others in gray, and how a [-] or [+] that can't change its value is dimmed, as is the opinion strength of a penalty that is off, while its mood strength and both durations, which still apply to the penalties colonists have, aren't. `settings-window-long-texts.png` shows the page with its event names, column headers, row names, preset names, "no limit" and "off" made too long for their space, as a translation might make them. `settings-window-addon.png` shows the page with its rows scrolled to the end, where the add-on's events are, with no row for a thought an event doesn't set, "not in this game" for one the game doesn't have, and "shared" for a duration another value sets. `settings-window-german.png` shows the page in German, with the two texts the harness's translation gives and the first event's German name, and the other texts as the mod's own German translation has them, or in English, accented as the game marks them in dev mode. The runner prints the paths.
+Unless the game is headless, `main` also saves two screenshots of the settings window in the configuration's folder, `addon` a third and `german` a fourth, for things no check can see: `settings-window.png`, with the default settings but one event's mood and opinion limits at 0 ("off") and another mood limit at 10, a mood strength of 50% and an opinion duration of 150%, shows each event's mood and opinion rows, values that differ from the game's in white and the others in gray, and how a [-] or [+] that can't change its value is dimmed, as is the opinion strength of a penalty that is off, while its mood strength and both durations, which still apply to the penalties colonists have, aren't. `settings-window-long-texts.png` shows the page with its event names, column headers, row names, preset names, "no limit" and "off" made too long for their space, as a translation might make them. `settings-window-addon.png` shows the page with its rows scrolled to the end, where the add-on's events are, with no row for a thought an event doesn't set, "not in this game" for one the game doesn't have, and "shared" for a duration another value sets. `settings-window-german.png` shows the page in German, with the window's title, "off" and the first event's name from the harness's translation, and the other texts as the mod's own German translation has them, or in English, accented as the game marks them in dev mode. The runner prints the paths.
 
 The runner stops a launch early if RimWorld loads the wrong mods or the harness misses its start deadline. If the first launch never starts the harness, the run stops with status 2. In a separate process, the game has up to 15 seconds to quit after `RESULT`, within the overall timeout.
 
@@ -125,7 +125,7 @@ Each scenario starts the game in one state and checks it from there. Its setting
 
 | Scenario | Starts with | Checks | Headless |
 | --- | --- | --- | --- |
-| [`main`](#main) | No settings file | 211 | 171 |
+| [`main`](#main) | No settings file | 212 | 171 |
 | [`reload`](#reload) | The settings from `main` | 43 | 43 |
 | [`language`](#language) | The settings from `main`, at the main menu | 49 | 49 |
 | [`german`](#german) | The settings from `main`, at the main menu | 56 | 53 |
@@ -215,7 +215,7 @@ Its page, drawn in the same space:
 
 - It draws without an exception and fits, shows the mod's own six events without scrolling, and shows every one-line text in full, also with game limits below 1.
 - With a thought's first stage null, it still draws, and builds that event's tooltip.
-- With the event names, column headers, row names and preset names far too long, it keeps its height, cuts each short with "...", and starts each one's tooltip with its full text. The language's own texts come back after. When the UI scale changes, it cuts a long text again.
+- With the event names, column headers, row names and preset names far too long, it keeps its height, cuts each short with "...", and starts each one's tooltip with its full text. The language's own texts come back after. When the UI scale changes, it cuts a long text again, and also when the language changes, as the game draws Chinese and Japanese in a narrower font in Korean.
 - With "no limit" far too long, the [-] and [+] buttons and the number between them stay within their column. With "off" far too long, the page cuts it short, keeps its [+] clear of the next column, and starts the tooltip with the full text.
 - "off" fits also when a translation makes it wider than "no limit".
 - With the mouse off the page, it builds none of the event tooltips. With their descriptions made very long, drawing it allocates less than building one does, and the log gives both figures. This engine takes the mouse position inside the page from the real cursor, so for this the page is drawn in a GUI group far off the screen.
