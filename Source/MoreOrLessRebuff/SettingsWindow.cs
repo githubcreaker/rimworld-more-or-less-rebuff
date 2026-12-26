@@ -590,7 +590,7 @@ namespace MoreOrLessRebuff
                     RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
                     if (other != null)
                     {
-                        tip += "\n\n" + (opinion ? "MoreOrLessRebuff_LimitSharedMood_Desc" : "MoreOrLessRebuff_LimitSharedOpinion_Desc").Translate(other.Label);
+                        tip += "\n\n" + AsWritten(opinion ? "MoreOrLessRebuff_LimitSharedMood_Desc" : "MoreOrLessRebuff_LimitSharedOpinion_Desc", other.Label);
                     }
                     else if (OwnOtherLimit(def, opinion) == 0)
                     {

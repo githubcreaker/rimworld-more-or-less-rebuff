@@ -246,6 +246,7 @@ namespace MLRTest
                             if (scenario == "addon")
                             {
                                 SharedThoughtChecks();
+                                SharedThoughtNameChecks();
                                 TwoEventsOneThoughtChecks();
                                 StageLimitChecks();
                                 StackedStageChecks();
@@ -3223,8 +3224,7 @@ namespace MLRTest
         {
             RomanceThought spurned = RomanceThoughts.Named("MLRTest_Spurned"), jilted = RomanceThoughts.Named("MLRTest_Jilted");
             ThoughtDef def = spurned.MoodDef;
-            string withMood = "MoreOrLessRebuff_LimitSharedMood_Desc".Translate(spurned.Label).Resolve();
-            string withOpinion = "MoreOrLessRebuff_LimitSharedOpinion_Desc".Translate(spurned.Label).Resolve();
+            string withMood = SharedLimitText(true, spurned.Label), withOpinion = SharedLimitText(false, spurned.Label);
             Dictionary<string, int>[] saved = SaveStored();
             try
             {
@@ -3256,7 +3256,7 @@ namespace MLRTest
                 Settings.SetOpinionLimit(spurned, 2);
                 bool neither = !SettingsWindow.PenaltyOff(spurned, Settings, false) && !SettingsWindow.PenaltyOff(spurned, Settings, true);
                 string jiltedTips = (SettingsWindow.CellTip(jilted, Settings, false, SettingsWindow.Limit) ?? "") + " | " + (SettingsWindow.CellTip(jilted, Settings, true, SettingsWindow.Limit) ?? "");
-                string[] jiltedShared = { "MoreOrLessRebuff_LimitSharedMood_Desc".Translate(jilted.Label).Resolve(), "MoreOrLessRebuff_LimitSharedOpinion_Desc".Translate(jilted.Label).Resolve() };
+                string[] jiltedShared = { SharedLimitText(true, jilted.Label), SharedLimitText(false, jilted.Label) };
                 Check(neither && !jiltedShared.Any(jiltedTips.Contains),
                     "with both limits above 0, neither penalty shows as off, and the limits of an event whose penalties come from two thoughts don't say they go together", jiltedTips);
             }
@@ -3268,6 +3268,47 @@ namespace MLRTest
             }
         }
 
+        // What a limit's tooltip adds, for the opinion limit or the mood limit, where the event of that name has the other
+        // penalty from the same thought. The name goes into the language's text here, not through the game's Translate,
+        // which adds capitals.
+        private static string SharedLimitText(bool opinion, string name) =>
+            (opinion ? "MoreOrLessRebuff_LimitSharedMood_Desc" : "MoreOrLessRebuff_LimitSharedOpinion_Desc").Translate().RawText.Replace("{0}", name);
+
+        // addon: those tooltips name the event as the page does, which capitalizes the first letter alone. The event's label
+        // goes back after.
+        private void SharedThoughtNameChecks()
+        {
+            RomanceThought spurned = RomanceThoughts.Named("MLRTest_Spurned");
+            string label = spurned.Def.label;
+            List<string> wrong = new List<string>();
+            try
+            {
+                foreach ((string given, string name) in new[]
+                    {
+                        ("... hat mich verlassen", "... hat mich verlassen"), ("rejection: first date", "Rejection: first date"), ("why? oh: well! so. and", "Why? oh: well! so. and")
+                    })
+                {
+                    spurned.Def.label = given;
+                    spurned.Def.ClearCachedData();
+                    foreach (bool opinion in new[] { false, true })
+                    {
+                        string tip = SettingsWindow.CellTip(spurned, Settings, opinion, SettingsWindow.Limit) ?? "";
+                        if (spurned.Label != name || !tip.Contains(SharedLimitText(opinion, name), StringComparison.Ordinal))
+                        {
+                            wrong.Add("\"" + name + "\", on the page \"" + spurned.Label + "\", in the " + (opinion ? "opinion" : "mood") + " limit's tooltip: " + tip);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                spurned.Def.label = label;
+                spurned.Def.ClearCachedData();
+            }
+            Check(wrong.Count == 0, "where one thought gives two penalties, a limit's tooltip names the other's event as the page does, with no capital added after \"...\", a colon or the end of a sentence",
+                wrong.Count == 0 ? "" : string.Join(" | ", wrong));
+        }
+
         // addon: `MLRTest_Shunned` names a thought as its mood thought that `MLRTest_ShunnedOpinion` names as its opinion thought.
         // As with one event's two, both limits then apply to it, so 0 in either turns both penalties off, and the page must
         // say so, by the other event's name. The first event on the page sets its duration. The settings go back after.
@@ -3275,8 +3316,7 @@ namespace MLRTest
         {
             RomanceThought first = RomanceThoughts.Named("MLRTest_Shunned"), second = RomanceThoughts.Named("MLRTest_ShunnedOpinion");
             ThoughtDef def = DefDatabase<ThoughtDef>.GetNamed("MLRTest_Shunned");
-            string withFirst = "MoreOrLessRebuff_LimitSharedMood_Desc".Translate(first.Label).Resolve();
-            string withSecond = "MoreOrLessRebuff_LimitSharedOpinion_Desc".Translate(second.Label).Resolve();
+            string withFirst = SharedLimitText(true, first.Label), withSecond = SharedLimitText(false, second.Label);
             Dictionary<string, int>[] saved = SaveStored();
             try
             {

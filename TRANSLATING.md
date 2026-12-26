@@ -16,7 +16,8 @@ Keep each `{0}`, `{1}` and `{2}` that the English text uses. You can change thei
 - In `MoreOrLessRebuff_Percent`, `{0}` is a whole number from 10 to 200. Put the percent sign and any space where your language needs them. The game can also apply its grammar functions here.
 - In `MoreOrLessRebuff_MoodTip` and `MoreOrLessRebuff_OpinionTip`, `{0}` is the game's thought label, `{1}` the effect and `{2}` the duration. The game supplies the translated thought names and units of time. The game still adjusts the words beside the label, such as a Korean particle written `(은)는` or a French `de` before a vowel. The mod uses "..." for the other person.
 - In `MoreOrLessRebuff_LimitTip`, `{0}` can be a number or the translated text for "off" or "no limit". Use plain `{0}` where the wording must work for all three. A form such as `_numCase`, which the game supports in Russian only, needs a number.
-- In these three tooltip entries you control the capitals. In other texts with placeholders, the game capitalizes the first letter after a period, a colon or another end of a sentence. Here it doesn't, so write each capital your language needs. Thought labels keep their own capitals.
+- In `MoreOrLessRebuff_LimitSharedMood_Desc` and `MoreOrLessRebuff_LimitSharedOpinion_Desc`, `{0}` is an event's name, as the page shows it.
+- In these five tooltip entries you control the capitals. In other texts with placeholders, the game capitalizes the first letter after a period, a colon or another end of a sentence. Here it doesn't, so write each capital your language needs. Thought labels and event names keep their own capitals.
 - Keep "Less Rebuff" as the name of the original mod. Keep the labels short. A label that doesn't fit is cut short on the page and shown in full in its tooltip.
 
 ## Event names and descriptions

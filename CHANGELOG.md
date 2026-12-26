@@ -11,7 +11,7 @@ The first release, for RimWorld 1.7. Needs no other mod.
 - Presets set the limits: Vanilla, which also puts every strength and duration back to the game's own, Less Rebuff, the default, and Less Rebuff + opinion, where opinion penalties don't stack either.
 - Changes apply at once, in a game in progress too, except that opinion penalties colonists already have keep the strength they started with.
 - Other mods can add their own romance events to the settings, in XML alone.
-- Translations can change the settings title, use the game's grammar in percentages and tooltips, and supply event names and descriptions. Tooltips keep the capitalization of thought labels and handle placeholders inside other placeholders in them.
+- Translations can change the settings title, use the game's grammar in percentages and tooltips, and supply event names and descriptions. Tooltips keep the capitalization of thought labels and event names, and handle placeholders inside other placeholders in thought labels.
 
 **Existing saves.** More or Less Rebuff can be added to a game in progress, or removed from one, as its settings aren't kept in the save. After it is removed, opinion penalties colonists already have keep the strength it gave them until they wear off.
 

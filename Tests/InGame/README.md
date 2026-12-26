@@ -129,11 +129,11 @@ Each scenario starts the game in one state and checks it from there. Its setting
 | [`reload`](#reload) | The settings from `main` | 43 | 43 |
 | [`language`](#language) | The settings from `main`, at the main menu | 49 | 49 |
 | [`german`](#german) | The settings from `main`, at the main menu | 56 | 53 |
-| [`addon`](#addon) | The settings from `main`, with the add-on | 101 | 80 |
+| [`addon`](#addon) | The settings from `main`, with the add-on | 102 | 81 |
 | [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 42 | 42 |
 | [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 46 | 46 |
 | [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 53 | 53 |
-| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 100 | 80 |
+| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 101 | 81 |
 | [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 42 | 42 |
 | [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 46 | 46 |
 | [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 53 | 53 |
@@ -274,6 +274,7 @@ One thought for both of an event's penalties:
 
 - Each side's strength scales its own values in both of the thought's stages. The mood side sets the duration, and the opinion side's does nothing, as its tooltip says.
 - With either limit at 0 and the other at 2, a colonist keeps none of it. The page shows the other penalty as off too, dims its opinion strength but not its mood strength, and has a tooltip on each limit that says they go together.
+- Those tooltips give the event's name as the page does, with no capital added after "...", a colon or the end of a sentence.
 - With its mood duration at 50% and its opinion duration at 200%, the thought lasts 6 days, the duration in effect for both penalties is 50%, and another mod can read which penalty sets it.
 
 One thought for the penalties of two events:
