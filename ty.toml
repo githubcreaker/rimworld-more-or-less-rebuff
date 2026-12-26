@@ -2,8 +2,10 @@
 
 [environment]
 python-version = "3.14"
+# Tests/InGame/compose_starfield_preview.py imports compose_preview from beside it.
+extra-paths = ["Tests/InGame"]
 
 [analysis]
-# Tests/InGame/compose_preview.py imports Pillow, which `uv run` installs from
-# the script's own header, so ty can't find it in any environment here.
+# Both of those scripts import Pillow, which `uv run` installs from each
+# script's own header, so ty can't find it in any environment here.
 allowed-unresolved-imports = ["PIL"]
