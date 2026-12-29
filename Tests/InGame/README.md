@@ -138,7 +138,7 @@ Each scenario starts the game in one state and checks it from there. Its setting
 
 | Scenario | Starts with | Checks | Headless |
 | --- | --- | --- | --- |
-| [`main`](#main) | No settings file | 276 | 217 |
+| [`main`](#main) | No settings file | 278 | 219 |
 | [`reload`](#reload) | The settings from `main` | 53 | 53 |
 | [`language`](#language) | The settings from `main`, at the main menu | 58 | 58 |
 | [`german`](#german) | The settings from `main`, at the main menu | 65 | 62 |
@@ -213,7 +213,8 @@ The buffs:
 - At the game's limit of 1, a second marriage's mood buff replaces the first's. At 3, those of marriages to three people each count in full. The game's own code for a divorce then takes away all three, and the opinion buff about that spouse alone, as the tooltips of the two limits say.
 - Lovin' with two people counts in full for each, and twice with the same person, less the second time. Its opinion limit counts each person on their own and its mood limit everyone, and with either at 0, both buffs are off. Its mood and opinion each have a strength and share the duration.
 - With two people who go by the same name, the second's mood buff or penalty counts for less. At a limit of 1, a marriage to someone with the first spouse's name renews the first's buff.
-- Where the honeymoon phase gives mood too, as Way Better Romance has it, the event's tooltip lists that and each value's says what changes it. The opinion limit turns that mood off, and the mood limit and the strengths don't change it. The harness adds that mood for this, so the check needs no other mod. With a second stage that gives different mood, also with the first one null, the tooltips give each stage's, and a colonist gets that of the memory's own stage.
+- Where the honeymoon phase gives mood too, as Way Better Romance has it, the event's tooltip lists that and each value's says what changes it. The opinion limit turns that mood off, and the mood limit and the strengths don't change it. The harness adds that mood for this, so the check needs no other mod. With a second stage that gives different mood, also with the first one null, the tooltips give each stage's, and a colonist gets that of the memory's own stage. Of three stages, they give all three, also where two give the same.
+- Where a thought's label is missing or empty, the event's tooltip names it by the next text it has: the stage's other label, the def's own label, another stage's label, then the `defName`.
 - Three weddings attended stack, each extra one counting for less, and at a limit of 1, one is left.
 - The tooltips give a buff's effect with a plus sign and a penalty's with a minus sign.
 - In English, no text of the Buffs tab names a penalty and none of the Rebuffs tab a buff, except the two Vanilla buttons', which say what they leave alone. The texts both tabs show name neither.

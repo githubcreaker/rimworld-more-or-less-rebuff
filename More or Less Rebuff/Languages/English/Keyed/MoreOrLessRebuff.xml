@@ -75,7 +75,7 @@
   <MoreOrLessRebuff_NoLimitPerStage_Desc>This thought has stages that don't stack, which the game keeps apart, so that holds for each stage on its own.</MoreOrLessRebuff_NoLimitPerStage_Desc>
   <!-- Added to the tooltip of each value of an event whose opinion thought also gives mood that has no row on the page, as another mod can make it. {0}: that mood effect, with a plus or minus sign. "The opinion row" is the one named MoreOrLessRebuff_RowOpinion. -->
   <MoreOrLessRebuff_OpinionAlsoMood_Desc>This event's opinion thought also gives {0} mood. Of the settings here, only the limit and duration in the opinion row change that.</MoreOrLessRebuff_OpinionAlsoMood_Desc>
-  <!-- In its place, when the thought's stages give different mood. {0}: each different effect, in the stages' order, such as "0 / +15". -->
+  <!-- In its place, when the thought's stages give different mood. {0}: the effect of each stage, in their order, such as "0 / +15". -->
   <MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc>This event's opinion thought also gives mood, which depends on its stage: {0}. Of the settings here, only the limit and duration in the opinion row change that.</MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc>
   <!-- Added to a strength's or duration's tooltip while the penalty is off: its limit, that of another penalty from the same thought, or the thought's own other limit, is 0. -->
   <MoreOrLessRebuff_OffExisting>The penalty is off, so this applies only to the penalties colonists already have.</MoreOrLessRebuff_OffExisting>
@@ -92,7 +92,7 @@
 
   <!-- In each event's tooltip, from the game's own thoughts, whatever the settings. {0}: the thought's label, with "..." for the other person; {1}: its mood or opinion effect, with a plus or minus sign; {2}: how long it lasts, in the game's own words, such as "3 days". -->
   <MoreOrLessRebuff_MoodTip>In the game, "{0}" gives {1} mood for {2}.</MoreOrLessRebuff_MoodTip>
-  <!-- For an event's opinion thought that also gives mood, when its stages give different mood. {1}: each different effect, in the stages' order, such as "0 / +15". -->
+  <!-- For an event's opinion thought that also gives mood, when its stages give different mood. {1}: the effect of each stage, in their order, such as "0 / +15". -->
   <MoreOrLessRebuff_MoodByStageTip>In the game, "{0}" also gives mood for {2}, which depends on its stage: {1}.</MoreOrLessRebuff_MoodByStageTip>
   <MoreOrLessRebuff_OpinionTip>In the game, "{0}" gives {1} opinion of them for {2}.</MoreOrLessRebuff_OpinionTip>
 

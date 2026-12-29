@@ -674,7 +674,7 @@ namespace MoreOrLessRebuff
         /// The mood effect of the event's opinion thought, where no event on the page has that thought as its mood thought, as
         /// when another mod gives the game's thought a mood effect too. The page sets the thought's limit and duration, which
         /// hold for that mood as well, and leaves the mood effect itself alone. Where the thought's stages differ
-        /// (<paramref name="byStage"/>), each different effect in their order, such as "0 / +15", as a colonist gets that of the
+        /// (<paramref name="byStage"/>), the effect of each in their order, such as "0 / 0 / +15", as a colonist gets that of the
         /// memory's own stage; a null stage gives none. Null if no stage has one.
         /// </summary>
         private static string UnlistedMood(RomanceThought t, out bool byStage)
@@ -685,9 +685,13 @@ namespace MoreOrLessRebuff
                 return null;
             }
             string none = Effect(0f);
-            string[] effects = t.OpinionDef.stages.Select(stage => stage == null ? none : Effect(stage.baseMoodEffect)).Distinct().ToArray();
-            byStage = effects.Length > 1;
-            return byStage || effects[0] != none ? string.Join(" / ", effects) : null;
+            string[] effects = t.OpinionDef.stages.Select(stage => stage == null ? none : Effect(stage.baseMoodEffect)).ToArray();
+            byStage = effects.Distinct().Count() > 1;
+            if (byStage)
+            {
+                return string.Join(" / ", effects);
+            }
+            return effects[0] == none ? null : effects[0];
         }
 
         // A value's tooltip but for the mood that the event's opinion thought gives: see CellTip.
@@ -932,15 +936,14 @@ namespace MoreOrLessRebuff
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", StageLabel(mood.label),
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", ThoughtLabel(t.MoodDef, mood, false),
                     Effect(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
-                // The Social tab shows a stage's `labelSocial` when it has one.
-                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", StageLabel(opinion.labelSocial ?? opinion.label),
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", ThoughtLabel(t.OpinionDef, opinion, true),
                     Effect(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
                 separator = "\n";
             }
@@ -948,7 +951,7 @@ namespace MoreOrLessRebuff
             if (alsoMood != null)
             {
                 tip.Append(separator).Append(AsWritten(byStage ? "MoreOrLessRebuff_MoodByStageTip" : "MoreOrLessRebuff_MoodTip",
-                    StageLabel(t.OpinionDef.stages.First(stage => stage != null).label), alsoMood, Days(t.VanillaOpinionDays)));
+                    ThoughtLabel(t.OpinionDef, t.OpinionDef.stages.First(stage => stage != null), false), alsoMood, Days(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
@@ -966,6 +969,18 @@ namespace MoreOrLessRebuff
         /// its first stage is null, which the game allows (a colonist with such a thought gets no effect from it).
         /// </summary>
         private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
+
+        /// <summary>
+        /// A thought's name in a tooltip: the stage's label, or for an opinion (<paramref name="social"/>) its
+        /// <c>labelSocial</c>, which the Social tab shows in its place. Where that is missing or empty, as another mod's can be,
+        /// the first of these that isn't: the other of the two, the def's own label, the other stages' labels and the <c>defName</c>.
+        /// </summary>
+        private static string ThoughtLabel(ThoughtDef def, ThoughtStage stage, bool social)
+        {
+            IEnumerable<string> Labels(ThoughtStage of) => social ? new[] { of.labelSocial, of.label } : new[] { of.label, of.labelSocial };
+            return StageLabel(Labels(stage).Append(def.label).Concat(def.stages.Where(other => other != null).SelectMany(Labels)).Append(def.defName)
+                .FirstOrDefault(label => !label.NullOrEmpty()));
+        }
 
         // A value in a tooltip. RimWorld runs in en-US, which writes these numbers as the invariant culture does.
         private static string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);

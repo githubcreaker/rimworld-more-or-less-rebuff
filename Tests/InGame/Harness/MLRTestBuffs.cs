@@ -457,6 +457,7 @@ namespace MLRTest
                     "that mood goes with the opinion limit, not the mood one, and no strength changes it, as the note says",
                     "both on " + both + ", mood limit 0 " + moodOff + ", opinion limit 0 " + opinionOff + ", both strengths at 50% " + half);
                 HoneymoonStageChecks(married, columns);
+                MissingLabelChecks(married);
             }
             finally
             {
@@ -472,6 +473,7 @@ namespace MLRTest
         private void HoneymoonStageChecks(RomanceThought married, int[] columns)
         {
             List<ThoughtStage> stages = married.OpinionDef.stages;
+            ThoughtStage[] saved = stages.ToArray();
             ThoughtStage first = stages[0], second = new ThoughtStage { label = "second honeymoon", baseOpinionOffset = first.baseOpinionOffset };
             float original = first.baseMoodEffect;
             // What the tooltips say about the mood: the event's last line, and the end of each value's.
@@ -519,13 +521,65 @@ namespace MLRTest
                 string limitNote = SettingsWindow.CellTip(married, Settings, true, SettingsWindow.Limit).Split("\n\n").Last();
                 Check(eventLine == Line(byStageLine, second.label, "0 / +15") && limitNote == byStageNote.Translate("0 / +15").Resolve(),
                     "with its first stage null, which gives none, they say so too", eventLine + " | " + limitNote);
+
+                // Stages that give the same as another are listed too, wherever they come.
+                stages[0] = first;
+                stages.Add(new ThoughtStage { label = "third honeymoon", baseOpinionOffset = first.baseOpinionOffset, baseMoodEffect = 15f });
+                wrong.Clear();
+                Tell("the third alone", 0f, 0f, Expected(byStageLine, byStageNote, "0 / 0 / +15"));
+                Tell("all but the second", 15f, 0f, Expected(byStageLine, byStageNote, "+15 / 0 / +15"));
+                Tell("all three alike", 15f, 15f, Expected("MoreOrLessRebuff_MoodTip", "MoreOrLessRebuff_OpinionAlsoMood_Desc", "+15"));
+                Check(wrong.Count == 0, "of three stages, two of which give the same, the tooltips give all three", string.Join("; ", wrong));
             }
             finally
             {
-                stages[0] = first;
-                stages.Remove(second);
+                stages.Clear();
+                stages.AddRange(saved);
                 first.baseMoodEffect = original;
                 ClearAll();
+            }
+        }
+
+        // Another mod's thought can lack a label, or have an empty one: each line of the event's tooltip then names it by the
+        // next text it has, down to the `defName`, never by nothing.
+        private void MissingLabelChecks(RomanceThought married)
+        {
+            ThoughtDef def = married.OpinionDef;
+            ThoughtStage first = def.stages[0], second = new ThoughtStage { baseMoodEffect = 15f }, wedding = married.MoodDef.stages[0];
+            float mood = first.baseMoodEffect;
+            string label = first.label, social = first.labelSocial, defLabel = def.label, weddingLabel = wedding.label, weddingSocial = wedding.labelSocial;
+            List<string> wrong = new List<string>();
+            void Named(string firstLabel, string firstSocial, string ofDef, string secondLabel, string opinionName, string moodName)
+            {
+                (first.label, first.labelSocial, def.label, second.label) = (firstLabel, firstSocial, ofDef, secondLabel);
+                string[] lines = SettingsWindow.EventTip(married).Split('\n');
+                if (!lines[^2].Quotes(opinionName) || !lines[^1].Quotes(moodName))
+                {
+                    wrong.Add(lines[^2] + " / " + lines[^1] + ", not " + opinionName + " and " + moodName);
+                }
+            }
+            try
+            {
+                first.baseMoodEffect = 0f;
+                def.stages.Add(second);
+                Named("own", "social", "def", "second", "social", "own");
+                Named(null, "social", "def", "second", "social", "social");
+                Named("", "social", "def", "second", "social", "social");
+                Named("own", "", "def", "second", "own", "own");
+                Named(null, null, "def", "second", "def", "def");
+                Named(null, null, null, "second", "second", "second");
+                Named(null, "", "", null, def.defName, def.defName);
+                (wedding.label, wedding.labelSocial) = (null, "wed");
+                string weddingLine = SettingsWindow.EventTip(married).Split('\n')[^3];
+                Check(wrong.Count == 0 && weddingLine.Quotes("wed"), "where a thought's label is missing or empty, the event's tooltip names it by the next text it has, down to its defName",
+                    string.Join("; ", wrong.Append(weddingLine)));
+            }
+            finally
+            {
+                def.stages.Remove(second);
+                first.baseMoodEffect = mood;
+                (first.label, first.labelSocial, def.label) = (label, social, defLabel);
+                (wedding.label, wedding.labelSocial) = (weddingLabel, weddingSocial);
             }
         }
 
