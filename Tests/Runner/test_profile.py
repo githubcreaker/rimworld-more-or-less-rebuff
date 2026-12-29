@@ -65,7 +65,11 @@ class RebuffProfile(unittest.TestCase):
         self.assertEqual(
             self.profile["screenshots"],
             {
-                "main": ["settings-window.png", "settings-window-long-texts.png"],
+                "main": [
+                    "settings-window.png",
+                    "settings-window-long-texts.png",
+                    "settings-window-buffs.png",
+                ],
                 "addon": ["settings-window-addon.png"],
                 "german": ["settings-window-german.png"],
             },

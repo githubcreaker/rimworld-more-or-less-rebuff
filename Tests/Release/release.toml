@@ -73,7 +73,7 @@ code = ["Source", "Tests/InGame/Harness/Translations"]
 test_languages = "Tests/InGame/Languages"
 
 [translations.def_fields]
-"MoreOrLessRebuff.RomanceEventDef" = ["label", "description"]
+"MoreOrLessRebuff.RomanceEventDef" = ["label", "description", "moodLimitNote", "opinionLimitNote"]
 
 [tests]
 runner = ["{python}", "-I", "{common}/run.py", "game"]

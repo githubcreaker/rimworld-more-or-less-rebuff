@@ -73,6 +73,19 @@
     <opinionThought>MLRTest_Shunned</opinionThought>
   </MoreOrLessRebuff.RomanceEventDef>
 
+  <!-- A buff, on the Buffs tab, with an opinion default of its own, 1, where the game's limit is 2. Its mood thought is the
+       penalty MLRTest_Jilted's opinion thought: a mistake More or Less Rebuff warns about, as each tab's events share thoughts
+       only with their own kind, so that thought stays with the penalty. -->
+  <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">
+    <defName>MLRTest_Admired</defName>
+    <label>admired (test)</label>
+    <description>A test buff from More or Less Rebuff's test add-on.</description>
+    <buff>true</buff>
+    <moodThought>MLRTest_Jilted</moodThought>
+    <opinionThought>MLRTest_Admired</opinionThought>
+    <defaultOpinionLimit>1</defaultOpinionLimit>
+  </MoreOrLessRebuff.RomanceEventDef>
+
   <!-- Naked is a situational thought, not a memory, so this event has no thought left to set and is left out. Its
        default of 0 would show if the mod set Naked's limit anyway. -->
   <MoreOrLessRebuff.RomanceEventDef MayRequire="githubcreaker.MoreOrLessRebuff">

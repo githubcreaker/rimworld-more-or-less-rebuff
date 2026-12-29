@@ -11,10 +11,10 @@ using Verse;
 namespace MoreOrLessRebuff
 {
     /// <summary>
-    /// The settings page (Options > Mod options > More or Less Rebuff): preset buttons, then a table with a
-    /// block for each romance event: its name, beside a row for its mood penalty and one for its opinion penalty, each
-    /// with how many of it a colonist can have at once, how strong it is and how long it lasts. The rows scroll if they
-    /// don't all fit. A change applies to the game at once.
+    /// The settings page (Options > Mod options > More or Less Rebuff): a tab for the penalties, Rebuffs, and one for the
+    /// buffs. Each has its preset buttons, then a table with a block for each romance event: its name, beside a row for
+    /// its mood effect and one for its opinion effect, each with how many of it a colonist can have at once, how strong
+    /// it is and how long it lasts. The rows scroll if they don't all fit. A change applies to the game at once.
     /// </summary>
     public static class SettingsWindow
     {
@@ -25,7 +25,13 @@ namespace MoreOrLessRebuff
         private const float NumberWidth = 40f;
         private const float ValueGap = 8f;
         private const float EventColumnShare = 0.37f;
-        private const float SideColumnShare = 0.2f;
+        private const float SideColumnShare = 0.19f;
+
+        // The space the page keeps from its frame's sides, top and bottom, and between its parts.
+        private const float SideMargin = 10f, TopMargin = 6f, BottomMargin = 2f, PartGap = 8f;
+
+        // The widest the game draws a tab, and how much of it its slanted ends take from the label.
+        private const float TabWidth = 200f, TabEnds = 40f;
 
         /// <summary>The columns of values, in the page's order, which <see cref="LastButtons"/> and <see cref="CellTip"/> follow.</summary>
         internal const int Limit = 0, Strength = 1, Duration = 2;
@@ -33,7 +39,7 @@ namespace MoreOrLessRebuff
         private const int ValueColumns = 3;
 
         /// <summary>
-        /// Whether every one-line text fitted its space in the last <see cref="Draw"/>: the preset names, the column
+        /// Whether every one-line text fitted its space in the last <see cref="Draw"/>: the tab and preset names, the column
         /// headers, the event and row names and the values. One that doesn't, as a long translation might not, is cut short
         /// with "...", and its tooltip starts with the full text. The in-game tests check this.
         /// </summary>
@@ -47,16 +53,27 @@ namespace MoreOrLessRebuff
 
         /// <summary>
         /// Where the last <see cref="Draw"/> put the page's buttons, from the top left corner of its rect, for the in-game
-        /// tests, which click them: the presets', in the order of <see cref="MoreOrLessRebuffSettings.AllPresets"/>, then for each
-        /// event, [-] and [+] for its limit, strength and duration, for mood, then for opinion. Each is empty where the
-        /// page has none: where the event sets no such thought or the game has none, and for a duration another value sets.
+        /// tests, which click them: the presets', in the order of <see cref="MoreOrLessRebuffSettings.AllPresets"/>, or on the
+        /// Buffs tab, its Vanilla button; then for each event on the tab, [-] and [+] for its limit, strength and duration,
+        /// for mood, then for opinion. Each is empty where the page has none: where the event sets no such thought or the
+        /// game has none, and for a duration another value sets.
         /// In rows that scroll, where the scrolled row is, which may be out of sight.
         /// </summary>
         internal static IReadOnlyList<Rect> LastButtons => lastButtons;
 
         private static readonly List<Rect> lastButtons = new List<Rect>();
 
-        private static Vector2 scrollPosition;
+        /// <summary>
+        /// Whether the page shows the Buffs tab, not the Rebuffs one, which it starts with. It stays on the player's tab
+        /// until the game closes.
+        /// </summary>
+        internal static bool BuffsTab { get; set; }
+
+        // The page's tabs, Rebuffs, then Buffs: made when it is first drawn, by when the game has loaded the tabs' texture.
+        private static List<PageTab> tabs;
+
+        // How far the rows of each tab, Rebuffs, then Buffs, are scrolled.
+        private static readonly Vector2[] scrollPositions = new Vector2[2];
 
         /// <summary>
         /// Texts already cut short, by text, width, font, UI scale and language: the game's Truncate measures the text again
@@ -135,46 +152,62 @@ namespace MoreOrLessRebuff
             RomanceThoughts.FindDefs();
             LastDrawFitted = true;
             lastButtons.Clear();
-            bool changed = false;
-            Listing_Standard listing = new Listing_Standard();
-            listing.Begin(inRect);
 
-            listing.Label("MoreOrLessRebuff_Intro".Translate());
+            // As the game's own windows with tabs: they stand on the frame that holds the page.
+            Rect frame = new Rect(inRect.x, inRect.y + TabDrawer.TabHeight, inRect.width, inRect.height - TabDrawer.TabHeight);
+            Widgets.DrawMenuSection(frame);
+            DrawTabs(frame);
+            bool buffs = BuffsTab;
+            Rect page = new Rect(frame.x + SideMargin, frame.y + TopMargin, frame.width - 2f * SideMargin, frame.height - TopMargin - BottomMargin);
+            // From the page's corner to the caller's, for LastButtons.
+            Vector2 toCaller = page.position - inRect.position;
+
+            Listing_Standard listing = new Listing_Standard();
+            listing.Begin(page);
+            string vanilla = PresetKey(MoreOrLessRebuffSettings.Preset.Vanilla).Translate();
+            listing.Label(buffs ? "MoreOrLessRebuff_Buff_Intro".Translate(vanilla) : "MoreOrLessRebuff_Intro".Translate());
             listing.Gap(6f);
 
-            // The game draws the page several times a frame, so a tooltip is built only when the game would take it: for
-            // the cell under the mouse, while the page is painted (see ShowsTip). Building all of them each time was most
-            // of the page's work.
+            // The buffs have the one preset, in the same place as the penalties' Vanilla.
             Rect presetRow = listing.GetRect(32f);
             IReadOnlyList<MoreOrLessRebuffSettings.Preset> presets = MoreOrLessRebuffSettings.AllPresets;
             const float gap = 10f;
             float buttonWidth = (presetRow.width - gap * (presets.Count - 1)) / presets.Count;
-            for (int p = 0; p < presets.Count; p++)
+            bool changed = false;
+            string current;
+            if (buffs)
             {
-                Rect button = new Rect(presetRow.x + p * (buttonWidth + gap), presetRow.y, buttonWidth, presetRow.height);
-                string key = PresetKey(presets[p]);
-                string name = key.Translate();
-                lastButtons.Add(button);
-                if (Widgets.ButtonText(button, Fitted(name, button.width - 12f, out bool fits)))
+                if (PresetButton(new Rect(presetRow.x, presetRow.y, buttonWidth, presetRow.height), vanilla, "MoreOrLessRebuff_Buff_Preset_Vanilla_Desc", toCaller))
                 {
-                    settings.ApplyPreset(presets[p]);
+                    settings.ResetBuffs();
                     changed = true;
                 }
-                if (ShowsTip(button))
-                {
-                    TooltipHandler.TipRegion(button, WithFullText(name, fits, (key + "_Desc").Translate()));
-                }
+                current = settings.BuffsAsInGame() ? vanilla : null;
             }
-            MoreOrLessRebuffSettings.Preset? current = settings.CurrentPreset();
+            else
+            {
+                for (int p = 0; p < presets.Count; p++)
+                {
+                    Rect button = new Rect(presetRow.x + p * (buttonWidth + gap), presetRow.y, buttonWidth, presetRow.height);
+                    string key = PresetKey(presets[p]);
+                    if (PresetButton(button, key.Translate(), key + "_Desc", toCaller))
+                    {
+                        settings.ApplyPreset(presets[p]);
+                        changed = true;
+                    }
+                }
+                MoreOrLessRebuffSettings.Preset? preset = settings.CurrentPreset();
+                current = preset.HasValue ? PresetKey(preset.Value).Translate() : null;
+            }
             listing.Gap(4f);
-            listing.Label("MoreOrLessRebuff_Current".Translate(current.HasValue ? PresetKey(current.Value).Translate() : "MoreOrLessRebuff_Custom".Translate()));
-            listing.GapLine();
+            listing.Label("MoreOrLessRebuff_Current".Translate(current ?? "MoreOrLessRebuff_Custom".Translate()));
+            listing.GapLine(PartGap);
 
             // The rows scroll if they don't all fit between the header and the footnote, with room left for the scrollbar.
-            IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
-            string footnote = "MoreOrLessRebuff_Footnote".Translate();
-            float footnoteHeight = 12f + Text.CalcHeight(footnote, listing.ColumnWidth) + listing.verticalSpacing;
-            float room = inRect.height - listing.CurHeight - HeaderHeight - footnoteHeight;
+            IReadOnlyList<RomanceThought> events = buffs ? RomanceThoughts.Buffs : RomanceThoughts.Penalties;
+            string footnote = (buffs ? "MoreOrLessRebuff_Buff_Footnote" : "MoreOrLessRebuff_Footnote").Translate();
+            float footnoteHeight = PartGap + Text.CalcHeight(footnote, listing.ColumnWidth) + listing.verticalSpacing;
+            float room = page.height - listing.CurHeight - HeaderHeight - footnoteHeight;
             float rowsHeight = RowsHeight(events);
             bool scrolls = rowsHeight > room;
             LastDrawScrolled = scrolls;
@@ -188,39 +221,87 @@ namespace MoreOrLessRebuff
             {
                 TooltipHandler.TipRegion(eventHeader, eventText);
             }
-            HeaderWithTip(table.ValueCell(header, Limit), "MoreOrLessRebuff_ColumnLimit");
-            HeaderWithTip(table.ValueCell(header, Strength), "MoreOrLessRebuff_ColumnStrength");
-            HeaderWithTip(table.ValueCell(header, Duration), "MoreOrLessRebuff_ColumnDuration");
+            HeaderWithTip(table.ValueCell(header, Limit), "MoreOrLessRebuff_ColumnLimit",
+                buffs ? "MoreOrLessRebuff_Buff_ColumnLimit_Desc" : "MoreOrLessRebuff_ColumnLimit_Desc");
+            HeaderWithTip(table.ValueCell(header, Strength), "MoreOrLessRebuff_ColumnStrength",
+                buffs ? "MoreOrLessRebuff_Buff_ColumnStrength_Desc" : "MoreOrLessRebuff_ColumnStrength_Desc");
+            HeaderWithTip(table.ValueCell(header, Duration), "MoreOrLessRebuff_ColumnDuration",
+                buffs ? "MoreOrLessRebuff_Buff_ColumnDuration_Desc" : "MoreOrLessRebuff_ColumnDuration_Desc");
             Text.Anchor = TextAnchor.UpperLeft;
 
             float numberWidth = NumberColumnWidth(table.ValueWidth);
             if (!scrolls)
             {
-                changed |= EventBlocks(listing.GetRect(rowsHeight).position, table, events, settings, numberWidth, Vector2.zero);
+                changed |= EventBlocks(listing.GetRect(rowsHeight).position, table, events, settings, numberWidth, toCaller);
             }
             else
             {
                 Rect outRect = listing.GetRect(Math.Max(RowHeight, room));
                 // Kept within the rows, which may have become fewer, or the space taller, since the last draw.
+                ref Vector2 scrollPosition = ref scrollPositions[buffs ? 1 : 0];
                 scrollPosition.y = Mathf.Clamp(scrollPosition.y, 0f, Math.Max(0f, rowsHeight - outRect.height));
                 Widgets.BeginScrollView(outRect, ref scrollPosition, new Rect(0f, 0f, table.Width, rowsHeight));
-                // Where the rows are, from the page's corner, for LastButtons.
-                changed |= EventBlocks(Vector2.zero, table, events, settings, numberWidth, outRect.position - scrollPosition);
+                changed |= EventBlocks(Vector2.zero, table, events, settings, numberWidth, toCaller + outRect.position - scrollPosition);
                 Widgets.EndScrollView();
             }
 
-            listing.GapLine();
+            listing.GapLine(PartGap);
             GUI.color = Color.gray;
             listing.Label(footnote);
             GUI.color = Color.white;
 
-            float used = listing.CurHeight;
+            float used = toCaller.y + listing.CurHeight + BottomMargin;
             listing.End();
             if (changed)
             {
                 RomanceThoughts.Apply(settings);
             }
             return used;
+        }
+
+        // The two tabs, whose foot is the frame's top edge. A click changes the tab before the page below is drawn.
+        private static void DrawTabs(Rect frame)
+        {
+            tabs ??= new List<PageTab> { new PageTab(false), new PageTab(true) };
+            foreach (PageTab tab in tabs)
+            {
+                string name = (tab.Buffs ? "MoreOrLessRebuff_TabBuffs" : "MoreOrLessRebuff_TabRebuffs").Translate();
+                tab.label = Fitted(name, TabWidth - TabEnds, out bool fits);
+                tab.Tip = fits ? null : name;
+            }
+            TabDrawer.DrawTabs(frame, tabs, TabWidth);
+        }
+
+        // A tab of the page. The game draws it and takes the click, and shows the tooltip, the full name if it was cut short.
+        private sealed class PageTab : TabRecord
+        {
+            public PageTab(bool buffs) : base("", () => BuffsTab = buffs, () => BuffsTab == buffs)
+            {
+                Buffs = buffs;
+            }
+
+            public bool Buffs { get; }
+
+            public string Tip { get; set; }
+
+            public override string GetTip() => Tip;
+        }
+
+        /// <summary>
+        /// A preset's button, with its tooltip. The game draws the page several times a frame, so a tooltip is built only when
+        /// the game would take it: for the cell under the mouse, while the page is painted (see <see cref="ShowsTip"/>).
+        /// Building all of them each time was most of the page's work.
+        /// </summary>
+        /// <returns>Whether it was clicked.</returns>
+        private static bool PresetButton(Rect button, string name, string descriptionKey, Vector2 toCaller)
+        {
+            lastButtons.Add(new Rect(button.position + toCaller, button.size));
+            bool clicked = Widgets.ButtonText(button, Fitted(name, button.width - 12f, out bool fits));
+            if (ShowsTip(button))
+            {
+                TooltipHandler.TipRegion(button, WithFullText(name, fits, descriptionKey.Translate()));
+            }
+            return clicked;
         }
 
         // A preset's key, to which its tooltip's key adds `_Desc`. Each is written out whole, so that the release check
@@ -256,24 +337,24 @@ namespace MoreOrLessRebuff
 
         /// <summary>Draws each event's block, from <paramref name="origin"/> down.</summary>
         /// <returns>Whether a button changed a value.</returns>
-        private static bool EventBlocks(Vector2 origin, Table table, IReadOnlyList<RomanceThought> events, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool EventBlocks(Vector2 origin, Table table, IReadOnlyList<RomanceThought> events, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toCaller)
         {
             bool changed = false;
             float y = origin.y;
             for (int i = 0; i < events.Count; i++)
             {
                 Rect block = new Rect(origin.x, y, table.Width, Rows(events[i]) * RowHeight);
-                changed |= EventBlock(block, i % 2 == 1, table, events[i], settings, numberWidth, toPage);
+                changed |= EventBlock(block, i % 2 == 1, table, events[i], settings, numberWidth, toCaller);
                 y = block.yMax + BlockGap;
             }
             return changed;
         }
 
         /// <summary>
-        /// One event's block: its name, with its tooltip, beside a row for its mood penalty and one for its opinion penalty,
+        /// One event's block: its name, with its tooltip, beside a row for its mood effect and one for its opinion effect,
         /// each left out where the event sets no such thought. Every other block is shaded, to tell them apart.
         /// </summary>
-        private static bool EventBlock(Rect block, bool shaded, Table table, RomanceThought t, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool EventBlock(Rect block, bool shaded, Table table, RomanceThought t, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toCaller)
         {
             if (shaded)
             {
@@ -299,20 +380,20 @@ namespace MoreOrLessRebuff
                     AddNoButtons(2 * ValueColumns);
                     continue;
                 }
-                changed |= PenaltyRow(new Rect(block.x, y, block.width, RowHeight), table, t, opinion, settings, numberWidth, toPage);
+                changed |= EffectRow(new Rect(block.x, y, block.width, RowHeight), table, t, opinion, settings, numberWidth, toCaller);
                 y += RowHeight;
             }
             return changed;
         }
 
         /// <summary>
-        /// One penalty's row: its name, then its limit, strength and duration, or "not in this game" where the game lacks
-        /// the thought the event names. While the penalty is off (see <see cref="PenaltyOff"/>), an opinion strength does
-        /// nothing, and is dimmed, with inactive buttons; a mood strength and a duration still apply to the penalties
+        /// One effect's row: its name, then its limit, strength and duration, or "not in this game" where the game lacks
+        /// the thought the event names. While the effect is off (see <see cref="EffectOff"/>), an opinion strength does
+        /// nothing, and is dimmed, with inactive buttons; a mood strength and a duration still apply to the ones
         /// colonists have. A limit that the thought's other limit of 0 turns off is dimmed, its buttons still active.
         /// </summary>
         /// <returns>Whether a button changed a value.</returns>
-        private static bool PenaltyRow(Rect row, Table table, RomanceThought t, bool opinion, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toPage)
+        private static bool EffectRow(Rect row, Table table, RomanceThought t, bool opinion, MoreOrLessRebuffSettings settings, float numberWidth, Vector2 toCaller)
         {
             Widgets.DrawHighlightIfMouseover(table.SideAndValues(row));
             Rect side = table.SideCell(row);
@@ -346,7 +427,7 @@ namespace MoreOrLessRebuff
             int vanilla = opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit;
             int fallback = opinion ? t.DefaultOpinionLimit : t.DefaultMoodLimit;
             int step = DrawValue(table.ValueCell(row, Limit), numberWidth, LimitText(limit), limit != vanilla, MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, -1) != limit,
-                MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, 1) != limit, limit != 0 && PenaltyOff(t, settings, opinion), toPage, t, settings, opinion, Limit);
+                MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, 1) != limit, limit != 0 && EffectOff(t, settings, opinion), toCaller, t, settings, opinion, Limit);
             if (step != 0)
             {
                 int newLimit = MoreOrLessRebuffSettings.StepLimit(limit, vanilla, fallback, step);
@@ -362,7 +443,7 @@ namespace MoreOrLessRebuff
             }
 
             int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
-            step = PercentValue(table.ValueCell(row, Strength), numberWidth, strength, ValueApplies(t, settings, opinion, Strength), toPage, t, settings, opinion, Strength);
+            step = PercentValue(table.ValueCell(row, Strength), numberWidth, strength, ValueApplies(t, settings, opinion, Strength), toCaller, t, settings, opinion, Strength);
             if (step != 0)
             {
                 if (opinion)
@@ -379,7 +460,7 @@ namespace MoreOrLessRebuff
             Rect durationCell = table.ValueCell(row, Duration);
             if (!(opinion ? t.SetsOpinionDuration : t.SetsMoodDuration))
             {
-                // Another penalty on the page, given by the same thought, sets its duration.
+                // Another effect on the page, given by the same thought, sets its duration.
                 AddNoButtons(2);
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleCenter;
@@ -394,7 +475,7 @@ namespace MoreOrLessRebuff
                 return changed;
             }
             int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
-            step = PercentValue(durationCell, numberWidth, duration, ValueApplies(t, settings, opinion, Duration), toPage, t, settings, opinion, Duration);
+            step = PercentValue(durationCell, numberWidth, duration, ValueApplies(t, settings, opinion, Duration), toCaller, t, settings, opinion, Duration);
             if (step != 0)
             {
                 if (opinion)
@@ -411,11 +492,11 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// Whether a colonist keeps none of the penalty's new ones: its limit is 0, or the thought's other limit is, as the
-        /// game keeps a memory only while both its limits allow it. That is the limit of another penalty on the page, where
-        /// the thought also gives one, or else the thought's own, as the game or another mod sets it.
+        /// Whether an effect is off, so that a colonist gets no more of it: its limit is 0, or the thought's other limit is,
+        /// as the game keeps a memory only while both its limits allow it. That is the limit of another effect on the page,
+        /// where the thought also gives one, or else the thought's own, as the game or another mod sets it.
         /// </summary>
-        internal static bool PenaltyOff(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion)
+        internal static bool EffectOff(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion)
         {
             if ((opinion ? settings.OpinionLimit(t) : settings.MoodLimit(t)) == 0)
             {
@@ -429,7 +510,7 @@ namespace MoreOrLessRebuff
             return OwnOtherLimit(opinion ? t.OpinionDef : t.MoodDef, opinion) == 0;
         }
 
-        // The thought's other limit, which no penalty on the page sets: for an opinion thought, how many of it a colonist
+        // The thought's other limit, which no effect on the page sets: for an opinion thought, how many of it a colonist
         // can have from anyone (`stackLimit`); for a mood thought, about the same person (`stackLimitForSameOtherPawn`).
         // Null where the game has no such thought.
         private static int? OwnOtherLimit(ThoughtDef def, bool opinion) => def == null ? null : opinion ? def.stackLimit : def.stackLimitForSameOtherPawn;
@@ -497,35 +578,35 @@ namespace MoreOrLessRebuff
         private static bool CountsStagesApart(ThoughtDef def) => !def.stagesStack && def.stages != null && def.stages.Count(stage => stage != null) > 1;
 
         /// <summary>
-        /// Whether a strength or duration changes anything: all do but the opinion strength of a penalty that is off, as
-        /// each opinion penalty keeps the strength it started with. The game reads a mood strength, and a duration, from
-        /// the thought each time, so they still apply to the penalties colonists have.
+        /// Whether a strength or duration changes anything: all do but the opinion strength of an effect that is off, as
+        /// each social memory keeps the opinion offset it started with. The game reads a mood strength, and a duration, from
+        /// the thought each time, so they still apply to the memories colonists have.
         /// </summary>
         internal static bool ValueApplies(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column) =>
-            !(opinion && column == Strength && PenaltyOff(t, settings, opinion));
+            !(opinion && column == Strength && EffectOff(t, settings, opinion));
 
         // A strength or duration, which [-] and [+] step as MoreOrLessRebuffSettings.StepPercent does, and which is dimmed, with
         // inactive buttons, where it changes nothing.
-        private static int PercentValue(Rect cell, float numberWidth, int percent, bool applies, Vector2 toPage, RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column) =>
+        private static int PercentValue(Rect cell, float numberWidth, int percent, bool applies, Vector2 toCaller, RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column) =>
             DrawValue(cell, numberWidth, PercentText(percent), percent != MoreOrLessRebuffSettings.DefaultPercent, applies && MoreOrLessRebuffSettings.StepPercent(percent, -1) != percent,
-                applies && MoreOrLessRebuffSettings.StepPercent(percent, 1) != percent, !applies, toPage, t, settings, opinion, column);
+                applies && MoreOrLessRebuffSettings.StepPercent(percent, 1) != percent, !applies, toCaller, t, settings, opinion, column);
 
         /// <summary>
         /// Draws a value as "[-] 50% [+]": white where it differs from the game's own and gray where it doesn't, or dimmed
         /// where it doesn't apply now, with inactive buttons where they can't change it. Its tooltip (see
-        /// <see cref="CellTip"/>) starts with the full value if that was cut short. <paramref name="toPage"/> takes the cell
+        /// <see cref="CellTip"/>) starts with the full value if that was cut short. <paramref name="toCaller"/> takes the cell
         /// to the page's corner, for <see cref="LastButtons"/>.
         /// </summary>
         /// <returns>-1 if [-] was clicked, 1 if [+] was, or 0.</returns>
-        private static int DrawValue(Rect cell, float numberWidth, string text, bool differs, bool canDown, bool canUp, bool dimmed, Vector2 toPage,
+        private static int DrawValue(Rect cell, float numberWidth, string text, bool differs, bool canDown, bool canUp, bool dimmed, Vector2 toCaller,
             RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
             float buttonY = cell.y + (cell.height - ButtonSize) / 2f;
             Rect minus = new Rect(cell.x, buttonY, ButtonSize, ButtonSize);
             Rect number = new Rect(minus.xMax, cell.y, numberWidth, cell.height);
             Rect plus = new Rect(number.xMax, buttonY, ButtonSize, ButtonSize);
-            lastButtons.Add(new Rect(minus.position + toPage, minus.size));
-            lastButtons.Add(new Rect(plus.position + toPage, plus.size));
+            lastButtons.Add(new Rect(minus.position + toCaller, minus.size));
+            lastButtons.Add(new Rect(plus.position + toCaller, plus.size));
 
             int step = 0;
             if (StepButton(minus, "-", canDown))
@@ -562,20 +643,55 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// A value's tooltip on the page: for a limit, the game's own; where another penalty on the page comes from the same
-        /// thought, that both limits apply to it, or else where the thought's own other limit is 0, that it keeps none; for an
-        /// opinion limit whose thought's stages don't stack, that it counts each stage on its own; and for a mood limit that is
-        /// "no limit" in the game, whose thought is an ordinary memory, that the game still keeps at most one about each
-        /// person, or one in all where no label names the person, and renews that one, or where its labels make that no simple
-        /// count, the rule alone: a new one renews the oldest about the same person or with the same label. For a strength, the
-        /// penalty's effect with the settings and in the game, from the thought's first stage, the only one the game's own
-        /// romance thoughts have, saying so where the thought has more, and for an opinion penalty that isn't whole, how the
-        /// game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where another penalty
-        /// sets it. While the penalty is off, a strength's and a duration's say what they still apply to, also a strength's
+        /// A value's tooltip on the page, in the words of the event's tab: for a limit, the game's own, and the note on it that
+        /// the event's def has, if any (<see cref="RomanceEventDef.MoodLimitNote"/>); where another effect on the page comes
+        /// from the same thought, that both limits apply to it, or else where the thought's own other limit is 0, that
+        /// colonists keep none; for an opinion limit whose thought's stages don't stack, that it counts each stage on its own;
+        /// and for a mood limit that is "no limit" in the game, whose thought is an ordinary memory, that the game still keeps
+        /// at most one about each person, or one in all where no label names the person, and renews that one, or where its
+        /// labels make that no simple count, the rule alone: a new one renews the oldest about the same person or with the
+        /// same label. For a strength, the effect with the settings and in the game, from the thought's first stage, the only
+        /// one the game's own romance thoughts have, saying so where the thought has more, and for an opinion effect that isn't
+        /// whole, how the game rounds it; for a duration, how many days it lasts, likewise, or why the page has none where another effect
+        /// sets it. While the effect is off, a strength's and a duration's say what they still apply to, also a strength's
         /// whose thought's first stage is null, which has no effect to give. Null where the event's thought is missing, or
-        /// where that first stage is null and the penalty isn't off.
+        /// where that first stage is null and the effect isn't off. Where the event's opinion thought gives mood that the page
+        /// has no row for (<see cref="UnlistedMood"/>), each value's ends with what changes that.
         /// </summary>
         internal static string CellTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
+        {
+            string tip = ValueTip(t, settings, opinion, column);
+            string mood = UnlistedMood(t, out bool byStage);
+            if (mood == null || (opinion ? t.OpinionDef : t.MoodDef) == null)
+            {
+                return tip;
+            }
+            string also = (byStage ? "MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc" : "MoreOrLessRebuff_OpinionAlsoMood_Desc").Translate(mood);
+            return tip == null ? also : tip + "\n\n" + also;
+        }
+
+        /// <summary>
+        /// The mood effect of the event's opinion thought, where no event on the page has that thought as its mood thought, as
+        /// when another mod gives the game's thought a mood effect too. The page sets the thought's limit and duration, which
+        /// hold for that mood as well, and leaves the mood effect itself alone. Where the thought's stages differ
+        /// (<paramref name="byStage"/>), each different effect in their order, such as "0 / +15", as a colonist gets that of the
+        /// memory's own stage; a null stage gives none. Null if no stage has one.
+        /// </summary>
+        private static string UnlistedMood(RomanceThought t, out bool byStage)
+        {
+            byStage = false;
+            if (t.OpinionThoughtAlsoMoodOf != null || t.OpinionDef == null || t.OpinionDef.stages.NullOrEmpty())
+            {
+                return null;
+            }
+            string none = Effect(0f);
+            string[] effects = t.OpinionDef.stages.Select(stage => stage == null ? none : Effect(stage.baseMoodEffect)).Distinct().ToArray();
+            byStage = effects.Length > 1;
+            return byStage || effects[0] != none ? string.Join(" / ", effects) : null;
+        }
+
+        // A value's tooltip but for the mood that the event's opinion thought gives: see CellTip.
+        private static string ValueTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
             ThoughtDef def = opinion ? t.OpinionDef : t.MoodDef;
             if (def == null)
@@ -587,10 +703,17 @@ namespace MoreOrLessRebuff
             {
                 case Limit:
                     tip = AsWritten("MoreOrLessRebuff_LimitTip", LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
+                    string note = opinion ? t.Def.OpinionLimitNote : t.Def.MoodLimitNote;
+                    if (!note.NullOrEmpty())
+                    {
+                        tip += "\n\n" + note;
+                    }
                     RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
                     if (other != null)
                     {
-                        tip += "\n\n" + AsWritten(opinion ? "MoreOrLessRebuff_LimitSharedMood_Desc" : "MoreOrLessRebuff_LimitSharedOpinion_Desc", other.Label);
+                        tip += "\n\n" + AsWritten(opinion
+                            ? TabKey(t, "MoreOrLessRebuff_LimitSharedMood_Desc", "MoreOrLessRebuff_Buff_LimitSharedMood_Desc")
+                            : TabKey(t, "MoreOrLessRebuff_LimitSharedOpinion_Desc", "MoreOrLessRebuff_Buff_LimitSharedOpinion_Desc"), other.Label);
                     }
                     else if (OwnOtherLimit(def, opinion) == 0)
                     {
@@ -613,14 +736,15 @@ namespace MoreOrLessRebuff
                     ThoughtStage first = FirstStage(def);
                     if (first == null)
                     {
-                        // No effect to give, but while the penalty is off, the tooltip still says what the strength does.
+                        // No effect to give, but while the effect is off, the tooltip still says what the strength does.
                         tip = null;
                         break;
                     }
                     float game = t.VanillaValue(first, opinion);
                     int strength = opinion ? settings.OpinionStrength(t) : settings.MoodStrength(t);
                     float scaled = RomanceThoughts.Scaled(game, strength);
-                    tip = (opinion ? "MoreOrLessRebuff_OpinionStrengthTip" : "MoreOrLessRebuff_MoodStrengthTip").Translate(Number(scaled), Number(game));
+                    tip = (opinion ? TabKey(t, "MoreOrLessRebuff_OpinionStrengthTip", "MoreOrLessRebuff_Buff_OpinionStrengthTip") : "MoreOrLessRebuff_MoodStrengthTip")
+                        .Translate(Effect(scaled), Effect(game));
                     int stages = def.stages.Count(stage => stage != null);
                     if (stages > 1)
                     {
@@ -628,26 +752,32 @@ namespace MoreOrLessRebuff
                     }
                     if (opinion && !Mathf.Approximately(scaled, Mathf.Round(scaled)))
                     {
-                        tip += "\n\n" + "MoreOrLessRebuff_OpinionRounded_Desc".Translate();
+                        tip += "\n\n" + TabKey(t, "MoreOrLessRebuff_OpinionRounded_Desc", "MoreOrLessRebuff_Buff_OpinionRounded_Desc").Translate();
                     }
                     break;
                 default:
                     if (!(opinion ? t.SetsOpinionDuration : t.SetsMoodDuration))
                     {
-                        return "MoreOrLessRebuff_DurationShared_Desc".Translate();
+                        return TabKey(t, "MoreOrLessRebuff_DurationShared_Desc", "MoreOrLessRebuff_Buff_DurationShared_Desc").Translate();
                     }
                     float days = opinion ? t.VanillaOpinionDays : t.VanillaMoodDays;
                     int duration = opinion ? settings.OpinionDuration(t) : settings.MoodDuration(t);
                     tip = "MoreOrLessRebuff_DurationTip".Translate(Days(RomanceThoughts.Scaled(days, duration)), Days(days));
                     break;
             }
-            if (!PenaltyOff(t, settings, opinion))
+            if (!EffectOff(t, settings, opinion))
             {
                 return tip;
             }
-            string off = (ValueApplies(t, settings, opinion, column) ? "MoreOrLessRebuff_OffExisting" : "MoreOrLessRebuff_OffNothing").Translate();
+            string off = (ValueApplies(t, settings, opinion, column)
+                ? TabKey(t, "MoreOrLessRebuff_OffExisting", "MoreOrLessRebuff_Buff_OffExisting")
+                : TabKey(t, "MoreOrLessRebuff_OffNothing", "MoreOrLessRebuff_Buff_OffNothing")).Translate();
             return tip == null ? off : tip + "\n\n" + off;
         }
+
+        // The key of a text with one version for penalties and one for buffs. Both are written out whole where this is
+        // called, so that the release check finds them among the keys the code names (see PresetKey).
+        private static string TabKey(RomanceThought t, string penaltyKey, string buffKey) => t.IsBuff ? buffKey : penaltyKey;
 
         /// <summary>The width of each value's column, on a page <paramref name="width"/> wide.</summary>
         internal static float ValueColumnWidth(float width) => width * (1f - EventColumnShare - SideColumnShare) / ValueColumns;
@@ -664,7 +794,7 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// Where the table's columns are across: the event's name, the penalty's name, then its three values. A text column
+        /// Where the table's columns are across: the event's name, "Mood" or "Opinion", then its three values. A text column
         /// keeps 4 pixels from each side, so a text cut short doesn't run into the next column.
         /// </summary>
         private readonly struct Table
@@ -766,13 +896,13 @@ namespace MoreOrLessRebuff
         /// A value column's header, with a tooltip of its description, which starts with the full header if that was cut
         /// short. It keeps 8 pixels from the next column, so a header cut short doesn't run into it.
         /// </summary>
-        private static void HeaderWithTip(Rect rect, string key)
+        private static void HeaderWithTip(Rect rect, string key, string descriptionKey)
         {
             string header = key.Translate();
             bool fits = FittedLabel(new Rect(rect.x, rect.y, rect.width - 8f, rect.height), header);
             if (ShowsTip(rect))
             {
-                TooltipHandler.TipRegion(rect, WithFullText(header, fits, (key + "_Desc").Translate()));
+                TooltipHandler.TipRegion(rect, WithFullText(header, fits, descriptionKey.Translate()));
             }
         }
 
@@ -791,7 +921,8 @@ namespace MoreOrLessRebuff
         /// <summary>
         /// An event's tooltip: its description, a blank line, then its mood and opinion thoughts as the game defines them,
         /// with the game's own values, whatever the settings make of them. A thought that is missing, or whose first stage
-        /// is, gets no line. With no description, the thoughts' lines start it.
+        /// is, gets no line. An opinion thought that also gives mood, which the page has no row for, gets a second one for that
+        /// (see <see cref="UnlistedMood"/>). With no description, the thoughts' lines start it.
         /// </summary>
         public static string EventTip(RomanceThought t)
         {
@@ -802,7 +933,7 @@ namespace MoreOrLessRebuff
             if (mood != null)
             {
                 tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", StageLabel(mood.label),
-                    Number(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
+                    Effect(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
@@ -810,7 +941,14 @@ namespace MoreOrLessRebuff
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
                 tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", StageLabel(opinion.labelSocial ?? opinion.label),
-                    Number(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
+                    Effect(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
+                separator = "\n";
+            }
+            string alsoMood = UnlistedMood(t, out bool byStage);
+            if (alsoMood != null)
+            {
+                tip.Append(separator).Append(AsWritten(byStage ? "MoreOrLessRebuff_MoodByStageTip" : "MoreOrLessRebuff_MoodTip",
+                    StageLabel(t.OpinionDef.stages.First(stage => stage != null).label), alsoMood, Days(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
@@ -831,6 +969,9 @@ namespace MoreOrLessRebuff
 
         // A value in a tooltip. RimWorld runs in en-US, which writes these numbers as the invariant culture does.
         private static string Number(float value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+        // A mood effect or opinion offset in a tooltip, with a plus sign where it is positive.
+        private static string Effect(float value) => value.ToString("+0.##;-0.##;0", CultureInfo.InvariantCulture);
 
         // A number of days in a tooltip, such as "1 day" or "2.5 days", in the game's own words, which each of its languages
         // has, with the plurals it needs.

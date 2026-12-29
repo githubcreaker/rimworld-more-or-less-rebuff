@@ -8,23 +8,24 @@ using Verse;
 namespace MoreOrLessRebuff
 {
     /// <summary>
-    /// How many of each romance penalty a colonist can have at once, how strong it is and how long it lasts, by event
-    /// (<see cref="RomanceThought"/>). Kept in RimWorld's Config folder, not in saves.
+    /// How many of each romance penalty and buff a colonist can have at once, how strong it is and how long it lasts, by
+    /// event (<see cref="RomanceThought"/>). Kept in RimWorld's Config folder, not in saves.
     /// </summary>
     public class MoreOrLessRebuffSettings : ModSettings
     {
         /// <summary>A limit that follows the game's own value, whatever the game version sets it to.</summary>
         public const int Vanilla = -1;
 
-        /// <summary>The lowest limit the settings page offers: 0, which turns the penalty off.</summary>
+        /// <summary>The lowest limit the settings page offers: 0, which turns the effect off.</summary>
         public const int Lowest = 0;
 
         /// <summary>The highest limit the settings page offers, unless the game's own value is higher.</summary>
         public const int Highest = 10;
 
+        /// <summary>What a preset button on the Rebuffs tab gives the penalties. None changes a buff.</summary>
         public enum Preset
         {
-            /// <summary>Every limit as the game sets it.</summary>
+            /// <summary>Every limit, strength and duration as the game sets it.</summary>
             Vanilla,
 
             /// <summary>Less Rebuff's original behavior: mood penalties don't stack, opinion penalties stack as in the game.</summary>
@@ -35,7 +36,7 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// Every preset, in the order the settings page shows them. A read-only wrapper, as <see cref="RomanceThoughts.All"/> is.
+        /// Every preset, in the order the Rebuffs tab shows them. A read-only wrapper, as <see cref="RomanceThoughts.All"/> is.
         /// </summary>
         public static readonly IReadOnlyList<Preset> AllPresets = Array.AsReadOnly(new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion });
 
@@ -120,28 +121,28 @@ namespace MoreOrLessRebuff
         private readonly Dictionary<string, int> opinionDurations = new Dictionary<string, int>();
 
         /// <summary>
-        /// How strong the event's mood penalty is, as a percentage of the game's own: of the mood effect of each stage of
-        /// its thought.
+        /// How strong the event's mood effect is, as a percentage of the game's own, which each stage of its thought has for
+        /// itself.
         /// </summary>
         public int MoodStrength(RomanceThought t) => Percent(moodStrengths, t);
 
-        /// <summary>How strong the event's opinion penalty is, as a percentage of the game's own opinion offset.</summary>
+        /// <summary>How strong the event's opinion effect is, as a percentage of the game's own opinion offset.</summary>
         public int OpinionStrength(RomanceThought t) => Percent(opinionStrengths, t);
 
         /// <summary>
-        /// The duration set for the event's mood penalty, as a percentage of the game's own. It applies where the penalty
+        /// The duration set for the event's mood effect, as a percentage of the game's own. It applies where the effect
         /// sets its thought's duration (<see cref="RomanceThought.SetsMoodDuration"/>); <see cref="MoodDurationInEffect"/>
         /// gives the one in effect.
         /// </summary>
         public int MoodDuration(RomanceThought t) => Percent(moodDurations, t);
 
-        /// <summary>The duration set for the event's opinion penalty, as <see cref="MoodDuration"/>.</summary>
+        /// <summary>The duration set for the event's opinion effect, as <see cref="MoodDuration"/>.</summary>
         public int OpinionDuration(RomanceThought t) => Percent(opinionDurations, t);
 
         /// <summary>
-        /// How long the event's mood penalty lasts, as a percentage of the game's own duration: its own setting
-        /// (<see cref="MoodDuration"/>) where it sets its thought's duration, or else that of the penalty on the page that
-        /// does, as a thought lasts as long for every penalty it gives.
+        /// How long the event's mood effect lasts, as a percentage of the game's own duration: its own setting
+        /// (<see cref="MoodDuration"/>) where it sets its thought's duration, or else that of the effect on the page that
+        /// does, as a thought lasts as long for every effect it gives.
         /// </summary>
         public int MoodDurationInEffect(RomanceThought t)
         {
@@ -149,29 +150,29 @@ namespace MoreOrLessRebuff
             return DurationOf(t.MoodDurationSetBy);
         }
 
-        /// <summary>How long the event's opinion penalty lasts, as <see cref="MoodDurationInEffect"/>.</summary>
+        /// <summary>How long the event's opinion effect lasts, as <see cref="MoodDurationInEffect"/>.</summary>
         public int OpinionDurationInEffect(RomanceThought t)
         {
             ArgumentNullException.ThrowIfNull(t);
             return DurationOf(t.OpinionDurationSetBy);
         }
 
-        private int DurationOf((RomanceThought Event, bool Opinion) penalty) => penalty.Opinion ? OpinionDuration(penalty.Event) : MoodDuration(penalty.Event);
+        private int DurationOf((RomanceThought Event, bool Opinion) effect) => effect.Opinion ? OpinionDuration(effect.Event) : MoodDuration(effect.Event);
 
         /// <summary>
-        /// Sets how strong the event's mood penalty is: <see cref="LowestPercent"/> to <see cref="HighestPercent"/> is kept,
+        /// Sets how strong the event's mood effect is: <see cref="LowestPercent"/> to <see cref="HighestPercent"/> is kept,
         /// between the page's steps too, and any other value gives <see cref="DefaultPercent"/>, as it does when the
         /// settings are loaded.
         /// </summary>
         public void SetMoodStrength(RomanceThought t, int percent) => StorePercent(moodStrengths, t, percent);
 
-        /// <summary>Sets how strong the event's opinion penalty is, as <see cref="SetMoodStrength"/> does.</summary>
+        /// <summary>Sets how strong the event's opinion effect is, as <see cref="SetMoodStrength"/> does.</summary>
         public void SetOpinionStrength(RomanceThought t, int percent) => StorePercent(opinionStrengths, t, percent);
 
-        /// <summary>Sets how long the event's mood penalty lasts, as <see cref="SetMoodStrength"/> does.</summary>
+        /// <summary>Sets how long the event's mood effect lasts, as <see cref="SetMoodStrength"/> does.</summary>
         public void SetMoodDuration(RomanceThought t, int percent) => StorePercent(moodDurations, t, percent);
 
-        /// <summary>Sets how long the event's opinion penalty lasts, as <see cref="SetMoodStrength"/> does.</summary>
+        /// <summary>Sets how long the event's opinion effect lasts, as <see cref="SetMoodStrength"/> does.</summary>
         public void SetOpinionDuration(RomanceThought t, int percent) => StorePercent(opinionDurations, t, percent);
 
         private static int Percent(Dictionary<string, int> percents, RomanceThought t)
@@ -216,41 +217,66 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// Sets the limits of every event in the game to the preset's. Vanilla, and Less Rebuff's opinion limits, follow
-        /// the game; every 1 is kept as 1, even where the game's own limit is 1 now, so a later game version or another
-        /// mod can't change it. Each limit is kept as the preset sets it, also where it is the event's default, so a later
-        /// default doesn't change it. Vanilla also sets every strength and duration to 100%, and the other presets leave
-        /// them as they are. A preset sets only what the page shows, which <see cref="CurrentPreset"/> checks: the
-        /// penalties whose thoughts the game has, and the durations they set. The other values, and those of an event that
-        /// isn't in the game now, are left as they are, for when the thought or event is back.
+        /// Sets the limits of every penalty in the game to the preset's, and leaves the buffs as they are (see
+        /// <see cref="ResetBuffs"/>). Vanilla, and Less Rebuff's opinion limits, follow the game; every 1 is kept as 1, even
+        /// where the game's own limit is 1 now, so a later game version or another mod can't change it. Each limit is kept
+        /// as the preset sets it, also where it is the event's default, so a later default doesn't change it. Vanilla also
+        /// sets every strength and duration to 100%, and the other presets leave them as they are. A preset sets only what
+        /// the page shows, which <see cref="CurrentPreset"/> checks: the penalties whose thoughts the game has, and the
+        /// durations they set. The other values, and those of an event that isn't in the game now, are left as they are,
+        /// for when the thought or event is back.
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
-            foreach (RomanceThought t in RomanceThoughts.All)
+            foreach (RomanceThought t in RomanceThoughts.Penalties)
             {
+                if (preset == Preset.Vanilla)
+                {
+                    SetAsInGame(t);
+                    continue;
+                }
                 if (t.MoodDef != null)
                 {
-                    Store(moodLimits, t.key, preset == Preset.Vanilla ? Vanilla : 1);
-                    if (preset == Preset.Vanilla)
-                    {
-                        moodStrengths.Remove(t.key);
-                        if (t.SetsMoodDuration)
-                        {
-                            moodDurations.Remove(t.key);
-                        }
-                    }
+                    Store(moodLimits, t.key, 1);
                 }
                 if (t.OpinionDef != null)
                 {
                     Store(opinionLimits, t.key, preset == Preset.LessRebuffOpinion ? 1 : Vanilla);
-                    if (preset == Preset.Vanilla)
-                    {
-                        opinionStrengths.Remove(t.key);
-                        if (t.SetsOpinionDuration)
-                        {
-                            opinionDurations.Remove(t.key);
-                        }
-                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Sets every buff in the game back to the game's own limits, strengths and durations, as the Vanilla preset does the
+        /// penalties, which this leaves as they are.
+        /// </summary>
+        public void ResetBuffs()
+        {
+            foreach (RomanceThought t in RomanceThoughts.Buffs)
+            {
+                SetAsInGame(t);
+            }
+        }
+
+        // Has each limit of the event that the page shows follow the game, and each such strength and duration at 100%.
+        private void SetAsInGame(RomanceThought t)
+        {
+            if (t.MoodDef != null)
+            {
+                Store(moodLimits, t.key, Vanilla);
+                moodStrengths.Remove(t.key);
+                if (t.SetsMoodDuration)
+                {
+                    moodDurations.Remove(t.key);
+                }
+            }
+            if (t.OpinionDef != null)
+            {
+                Store(opinionLimits, t.key, Vanilla);
+                opinionStrengths.Remove(t.key);
+                if (t.SetsOpinionDuration)
+                {
+                    opinionDurations.Remove(t.key);
                 }
             }
         }
@@ -266,7 +292,7 @@ namespace MoreOrLessRebuff
         /// to <see cref="Highest"/>, or to the game's own limit or the event's default if either is higher, so each stays
         /// within reach. Another mod may have set the game's own limit to a negative value, which lifts the limit, and the
         /// page offers that value too, above the highest. (For a mood thought, a repeat from the same person then renews
-        /// their penalty instead of adding one.)
+        /// the one the colonist has instead of adding one.)
         /// </remarks>
         public static int StepLimit(int limit, int vanilla, int defaultLimit, int direction)
         {
@@ -295,21 +321,18 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>
-        /// The preset whose limits are all in effect now, with, for Vanilla, every strength and duration at 100%; or null if
-        /// the settings match none.
+        /// The preset whose limits are all in effect now for the penalties, with, for Vanilla, every strength and duration of
+        /// theirs at 100%; or null if they match none. The buffs don't count (see <see cref="BuffsAsInGame"/>).
         /// </summary>
         public Preset? CurrentPreset()
         {
-            IReadOnlyList<RomanceThought> events = RomanceThoughts.All;
+            IReadOnlyList<RomanceThought> events = RomanceThoughts.Penalties;
             foreach (Preset preset in AllPresets)
             {
                 bool matches = true;
                 foreach (RomanceThought t in events)
                 {
-                    int mood = preset == Preset.Vanilla ? t.VanillaMoodLimit : 1;
-                    int opinion = preset == Preset.LessRebuffOpinion ? 1 : t.VanillaOpinionLimit;
-                    if ((t.MoodDef != null && MoodLimit(t) != mood) || (t.OpinionDef != null && OpinionLimit(t) != opinion)
-                        || (preset == Preset.Vanilla && !ValuesAsInGame(t)))
+                    if (!(preset == Preset.Vanilla ? AsInGame(t) : HasLimits(t, 1, preset == Preset.LessRebuffOpinion ? 1 : t.VanillaOpinionLimit)))
                     {
                         matches = false;
                         break;
@@ -322,6 +345,28 @@ namespace MoreOrLessRebuff
             }
             return null;
         }
+
+        /// <summary>
+        /// Whether every buff has the game's own limits, strengths and durations, as <see cref="ResetBuffs"/> gives them, and
+        /// as this mod's own have by default.
+        /// </summary>
+        public bool BuffsAsInGame()
+        {
+            foreach (RomanceThought t in RomanceThoughts.Buffs)
+            {
+                if (!AsInGame(t))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private bool AsInGame(RomanceThought t) => HasLimits(t, t.VanillaMoodLimit, t.VanillaOpinionLimit) && ValuesAsInGame(t);
+
+        // Whether the event has these limits in effect, each where the game has its thought.
+        private bool HasLimits(RomanceThought t, int mood, int opinion) =>
+            (t.MoodDef == null || MoodLimit(t) == mood) && (t.OpinionDef == null || OpinionLimit(t) == opinion);
 
         // Whether each of the event's strengths and durations that does something is 100%: a side's if the game has its
         // thought, and a duration if the event sets it (see RomanceThought.SetsMoodDuration).
@@ -367,7 +412,7 @@ namespace MoreOrLessRebuff
                     // The page stores only limits of Vanilla or 0 and up, and percentages other than 100 in range. Any other
                     // value comes from a hand-edited file and is left out, so it gives the default, as a missing one does. A
                     // negative limit there would mean no limit, which the page offers only when it is the game's own (stored
-                    // as Vanilla): loaded as 0, it would turn the penalty off. No name starts with two prefixes: `mood_`
+                    // as Vanilla): loaded as 0, it would turn the effect off. No name starts with two prefixes: `mood_`
                     // doesn't start `moodStrength_`, nor the other way round.
                     if (node is not XmlElement || !int.TryParse(node.InnerText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value))
                     {

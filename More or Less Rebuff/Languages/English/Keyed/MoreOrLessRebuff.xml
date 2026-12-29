@@ -5,18 +5,24 @@
        ...Tip texts. The events' names and descriptions are their defs' labels and descriptions, in
        Defs/RomanceEventDefs.xml: translate them with DefInjected/MoreOrLessRebuff.RomanceEventDef. "Less Rebuff" is
        the name of the mod that inspired this one, so keep it as it is. A text on one line that is too long for its
-       space is cut short with "...", and its tooltip then starts with all of it. -->
+       space is cut short with "...", and its tooltip then starts with all of it. The page has two tabs. The texts that
+       speak of penalties are for the Rebuffs tab alone, and those with Buff_ in their name, at the end of this file,
+       are their versions for the Buffs tab. Both tabs show all the others. -->
 
   <!-- The entry in Options > Mod options and the title of the settings window. -->
   <MoreOrLessRebuff_SettingsCategory>More or Less Rebuff</MoreOrLessRebuff_SettingsCategory>
+
+  <!-- The page's tabs: penalties, and buffs. Each name is on one line, with room for about 22 letters. "Rebuffs" plays on the mod's name; "Penalties" does as well. -->
+  <MoreOrLessRebuff_TabRebuffs>Rebuffs</MoreOrLessRebuff_TabRebuffs>
+  <MoreOrLessRebuff_TabBuffs>Buffs</MoreOrLessRebuff_TabBuffs>
 
   <MoreOrLessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once, how strong it is and how long it lasts. The default keeps Less Rebuff's original behavior, where mood penalties don't stack and opinion penalties stack as in the game.</MoreOrLessRebuff_Intro>
 
   <!-- The preset buttons' names, each on one line, with room for about 40 letters. -->
   <MoreOrLessRebuff_Preset_Vanilla>Vanilla</MoreOrLessRebuff_Preset_Vanilla>
-  <MoreOrLessRebuff_Preset_Vanilla_Desc>Every penalty stacks, and is as strong and lasts as long, as in the game, as if this mod weren't loaded.</MoreOrLessRebuff_Preset_Vanilla_Desc>
+  <MoreOrLessRebuff_Preset_Vanilla_Desc>Every penalty stacks, and is as strong and lasts as long, as in the game. The buffs, on their own tab, stay as they are.</MoreOrLessRebuff_Preset_Vanilla_Desc>
   <MoreOrLessRebuff_Preset_LessRebuff>Less Rebuff</MoreOrLessRebuff_Preset_LessRebuff>
-  <MoreOrLessRebuff_Preset_LessRebuff_Desc>Less Rebuff's original behavior, and the default. Each mood penalty applies once at most, and opinion penalties stack as in the game. Strengths and durations stay as they are.</MoreOrLessRebuff_Preset_LessRebuff_Desc>
+  <MoreOrLessRebuff_Preset_LessRebuff_Desc>Less Rebuff's original behavior, and the default for More or Less Rebuff's own penalties. Each mood penalty applies once at most, and opinion penalties stack as in the game. Strengths and durations stay as they are.</MoreOrLessRebuff_Preset_LessRebuff_Desc>
   <MoreOrLessRebuff_Preset_LessRebuffOpinion>Less Rebuff + opinion</MoreOrLessRebuff_Preset_LessRebuffOpinion>
   <MoreOrLessRebuff_Preset_LessRebuffOpinion_Desc>Each mood penalty applies once at most, and so does each opinion penalty about the same person, or for another mod's thought whose stages don't stack, each of its stages. In the game only the first two (a failed romance, either way) stack opinion, up to 5 times each. Strengths and durations stay as they are.</MoreOrLessRebuff_Preset_LessRebuffOpinion_Desc>
 
@@ -28,7 +34,7 @@
        the headers of the three value columns short: each has one line, with room for about 16 letters. -->
   <MoreOrLessRebuff_ColumnEvent>Event</MoreOrLessRebuff_ColumnEvent>
   <MoreOrLessRebuff_ColumnLimit>Stack limit</MoreOrLessRebuff_ColumnLimit>
-  <MoreOrLessRebuff_ColumnLimit_Desc>How many of the penalty a colonist can have at once. A mood limit counts those from anyone, and an opinion limit those about the same person. 0 turns it off. An extra mood penalty counts at full strength if it's about someone else, or less if it's about the same person; each extra opinion penalty counts for less than the one before. A colonist tries on their own to romance someone only while each has an opinion of at least 5 of the other, and with Biotech, you can order an attempt only while the other's opinion of the colonist is above 5. So for the first two events, the opinion penalties are what usually stops repeated attempts on the same person. At 0, they don't.</MoreOrLessRebuff_ColumnLimit_Desc>
+  <MoreOrLessRebuff_ColumnLimit_Desc>How many of the penalty a colonist can have at once. A mood limit counts those from anyone, and an opinion limit those about the same person. 0 turns it off. An extra mood penalty counts at full strength if it's about someone else, or less if it's about the same person. One about someone else who goes by the same name can count for less too. Each extra opinion penalty counts for less than the one before. A colonist tries on their own to romance someone only while each has an opinion of at least 5 of the other, and with Biotech, you can order an attempt only while the other's opinion of the colonist is above 5. So for the first two events, the opinion penalties are what usually stops repeated attempts on the same person. At 0, they don't.</MoreOrLessRebuff_ColumnLimit_Desc>
   <MoreOrLessRebuff_ColumnStrength>Strength</MoreOrLessRebuff_ColumnStrength>
   <MoreOrLessRebuff_ColumnStrength_Desc>How strong the penalty is, as a percentage of the game's own. A mood penalty changes at once, those colonists already have too. An opinion penalty keeps the strength it had when the colonist got it, so a change applies to new ones.</MoreOrLessRebuff_ColumnStrength_Desc>
   <MoreOrLessRebuff_ColumnDuration>Duration</MoreOrLessRebuff_ColumnDuration>
@@ -37,7 +43,7 @@
   <MoreOrLessRebuff_RowMood>Mood</MoreOrLessRebuff_RowMood>
   <MoreOrLessRebuff_RowOpinion>Opinion (per person)</MoreOrLessRebuff_RowOpinion>
 
-  <!-- Shown in place of 0, the limit that turns the penalty off. Keep it short: it shares a narrow column. -->
+  <!-- Shown in place of 0, the limit that turns the penalty or buff off. Keep it short: it shares a narrow column. -->
   <MoreOrLessRebuff_Off>off</MoreOrLessRebuff_Off>
   <!-- Shown in place of a number when another mod has removed the game's limit. Keep it short: it shares a narrow column. -->
   <MoreOrLessRebuff_NoLimit>no limit</MoreOrLessRebuff_NoLimit>
@@ -45,7 +51,7 @@
   <MoreOrLessRebuff_Percent>{0}%</MoreOrLessRebuff_Percent>
   <!-- Shown across the row's values when the game has no thought the event names, as when another mod removed it. -->
   <MoreOrLessRebuff_NotInGame>not in this game</MoreOrLessRebuff_NotInGame>
-  <!-- Shown instead of a duration when the penalty comes from the same thought as one above it, which sets it. Keep it short: it shares a narrow column. -->
+  <!-- Shown instead of a duration when the penalty or buff comes from the same thought as one above it, which sets it. Keep it short: it shares a narrow column. -->
   <MoreOrLessRebuff_DurationShared>shared</MoreOrLessRebuff_DurationShared>
   <MoreOrLessRebuff_DurationShared_Desc>This penalty comes from the same thought as one above it, so it lasts as long as that one. Set the duration there.</MoreOrLessRebuff_DurationShared_Desc>
 
@@ -54,36 +60,62 @@
   <!-- Added to a limit's tooltip when the penalty's thought also gives another penalty on the page, whose limit applies to it too. {0}: the name of that penalty's event, which can be this one, starting with a capital as on the page. -->
   <MoreOrLessRebuff_LimitSharedMood_Desc>This penalty and the mood penalty of "{0}" come from the same thought, so both limits apply to it. A colonist keeps it, with both penalties, only while each limit allows it, so 0 in either turns both off.</MoreOrLessRebuff_LimitSharedMood_Desc>
   <MoreOrLessRebuff_LimitSharedOpinion_Desc>This penalty and the opinion penalty of "{0}" come from the same thought, so both limits apply to it. A colonist keeps it, with both penalties, only while each limit allows it, so 0 in either turns both off.</MoreOrLessRebuff_LimitSharedOpinion_Desc>
-  <!-- Added to a limit's tooltip when the thought's other limit, which no penalty on the page sets, is 0: for an opinion penalty, how many a colonist can have from anyone; for a mood penalty, about the same person. -->
-  <MoreOrLessRebuff_ThoughtOffAnyone_Desc>The thought also has its own limit on how many of it a colonist can have at once from anyone, set by the game or another mod, not here. It is 0, so colonists keep none of this penalty.</MoreOrLessRebuff_ThoughtOffAnyone_Desc>
-  <MoreOrLessRebuff_ThoughtOffPerPerson_Desc>The thought also has its own limit on how many of it a colonist can have about the same person, set by the game or another mod, not here. It is 0, so colonists keep none of this penalty.</MoreOrLessRebuff_ThoughtOffPerPerson_Desc>
+  <!-- Added to a limit's tooltip when the thought's other limit, which nothing on the page sets, is 0: for an opinion limit, how many a colonist can have from anyone; for a mood limit, about the same person. -->
+  <MoreOrLessRebuff_ThoughtOffAnyone_Desc>The thought also has its own limit on how many of it a colonist can have at once from anyone, set by the game or another mod, not here. It is 0, so colonists keep none of it.</MoreOrLessRebuff_ThoughtOffAnyone_Desc>
+  <MoreOrLessRebuff_ThoughtOffPerPerson_Desc>The thought also has its own limit on how many of it a colonist can have about the same person, set by the game or another mod, not here. It is 0, so colonists keep none of it.</MoreOrLessRebuff_ThoughtOffPerPerson_Desc>
   <!-- Added to an opinion limit's tooltip when the thought has more than one stage and its stages don't stack. -->
   <MoreOrLessRebuff_LimitPerStage_Desc>This thought has stages that don't stack, and the game counts this limit for each stage on its own, so a colonist can have this many of each stage about the same person.</MoreOrLessRebuff_LimitPerStage_Desc>
   <!-- Added to a mood limit's tooltip when the game's own limit is MoreOrLessRebuff_NoLimit, set by another mod, and the thought is an ordinary memory whose labels name the other person, of which the game keeps at most one about each person, renewing it when another comes about the same person or with the same label, as one about someone else with the same name can have. -->
-  <MoreOrLessRebuff_NoLimitPerPerson_Desc>With no limit, a colonist can have at most one of this penalty about each person, as its label names them. Another about the same person, or with the same label, renews that one instead, so it lasts its full time again. That can be one about someone else with the same name.</MoreOrLessRebuff_NoLimitPerPerson_Desc>
+  <MoreOrLessRebuff_NoLimitPerPerson_Desc>With no limit, a colonist can have at most one of this thought about each person, as its label names them. Another about the same person, or with the same label, renews that one instead, so it lasts its full time again. That can be one about someone else with the same name.</MoreOrLessRebuff_NoLimitPerPerson_Desc>
   <!-- In its place, for a thought whose label doesn't name the other person, of which the game then keeps only one in all. -->
-  <MoreOrLessRebuff_NoLimitOne_Desc>With no limit, a colonist still has only one of this penalty, because its label doesn't name the other person. Another renews that one, so it lasts its full time again.</MoreOrLessRebuff_NoLimitOne_Desc>
+  <MoreOrLessRebuff_NoLimitOne_Desc>With no limit, a colonist still has only one of this thought, because its label doesn't name the other person. Another renews that one, so it lasts its full time again.</MoreOrLessRebuff_NoLimitOne_Desc>
   <!-- In their place, for a thought with stages whose labels give neither of those two, such as some that name the other person and some that don't: the rule the game follows, which always holds, without a count, which the labels and the people's names decide. -->
-  <MoreOrLessRebuff_NoLimitByLabel_Desc>With no limit, a colonist gains another of this penalty only if they have none about the same person or with the same label. Otherwise it renews the oldest of those, so it lasts its full time again.</MoreOrLessRebuff_NoLimitByLabel_Desc>
+  <MoreOrLessRebuff_NoLimitByLabel_Desc>With no limit, a colonist gains another of this thought only if they have none about the same person or with the same label. Otherwise it renews the oldest of those, so it lasts its full time again.</MoreOrLessRebuff_NoLimitByLabel_Desc>
   <!-- Added after any of those three when the thought has more than one stage and its stages don't stack: the game then keeps the stages apart. -->
   <MoreOrLessRebuff_NoLimitPerStage_Desc>This thought has stages that don't stack, which the game keeps apart, so that holds for each stage on its own.</MoreOrLessRebuff_NoLimitPerStage_Desc>
+  <!-- Added to the tooltip of each value of an event whose opinion thought also gives mood that has no row on the page, as another mod can make it. {0}: that mood effect, with a plus or minus sign. "The opinion row" is the one named MoreOrLessRebuff_RowOpinion. -->
+  <MoreOrLessRebuff_OpinionAlsoMood_Desc>This event's opinion thought also gives {0} mood. Of the settings here, only the limit and duration in the opinion row change that.</MoreOrLessRebuff_OpinionAlsoMood_Desc>
+  <!-- In its place, when the thought's stages give different mood. {0}: each different effect, in the stages' order, such as "0 / +15". -->
+  <MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc>This event's opinion thought also gives mood, which depends on its stage: {0}. Of the settings here, only the limit and duration in the opinion row change that.</MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc>
   <!-- Added to a strength's or duration's tooltip while the penalty is off: its limit, that of another penalty from the same thought, or the thought's own other limit, is 0. -->
   <MoreOrLessRebuff_OffExisting>The penalty is off, so this applies only to the penalties colonists already have.</MoreOrLessRebuff_OffExisting>
   <MoreOrLessRebuff_OffNothing>The penalty is off, so this does nothing. The penalties colonists already have keep the strength they started with.</MoreOrLessRebuff_OffNothing>
-  <!-- {0}: the penalty's effect with this strength; {1}: the game's own. -->
+  <!-- {0}: the effect with this strength, with a plus or minus sign; {1}: the game's own. -->
   <MoreOrLessRebuff_MoodStrengthTip>{0} mood, where the game has {1}.</MoreOrLessRebuff_MoodStrengthTip>
   <MoreOrLessRebuff_OpinionStrengthTip>{0} opinion, where the game has {1}. Only new penalties get this strength, and the ones colonists already have keep theirs.</MoreOrLessRebuff_OpinionStrengthTip>
   <!-- Added to a strength's tooltip when the thought has more than one stage. {0}: how many. -->
   <MoreOrLessRebuff_FirstStage_Desc>The thought has {0} stages, and this is its first. The strength scales each of them alike.</MoreOrLessRebuff_FirstStage_Desc>
   <!-- Added to an opinion strength's tooltip when the penalty isn't a whole number. -->
   <MoreOrLessRebuff_OpinionRounded_Desc>The game counts opinion in whole numbers. It adds up the penalties a colonist has from this thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion, but never to less than 1 point.</MoreOrLessRebuff_OpinionRounded_Desc>
-  <!-- {0}: how long the penalty lasts with this duration, in the game's own words, such as "1 day" or "2.5 days"; {1}: in the game. -->
+  <!-- {0}: how long the penalty or buff lasts with this duration, in the game's own words, such as "1 day" or "2.5 days"; {1}: in the game. -->
   <MoreOrLessRebuff_DurationTip>{0}, where the game has {1}.</MoreOrLessRebuff_DurationTip>
 
-  <!-- In each event's tooltip, from the game's own thoughts, whatever the settings. {0}: the thought's label, with "..." for the other person; {1}: its mood or opinion effect; {2}: how long it lasts, in the game's own words, such as "3 days". -->
+  <!-- In each event's tooltip, from the game's own thoughts, whatever the settings. {0}: the thought's label, with "..." for the other person; {1}: its mood or opinion effect, with a plus or minus sign; {2}: how long it lasts, in the game's own words, such as "3 days". -->
   <MoreOrLessRebuff_MoodTip>In the game, "{0}" gives {1} mood for {2}.</MoreOrLessRebuff_MoodTip>
+  <!-- For an event's opinion thought that also gives mood, when its stages give different mood. {1}: each different effect, in the stages' order, such as "0 / +15". -->
+  <MoreOrLessRebuff_MoodByStageTip>In the game, "{0}" also gives mood for {2}, which depends on its stage: {1}.</MoreOrLessRebuff_MoodByStageTip>
   <MoreOrLessRebuff_OpinionTip>In the game, "{0}" gives {1} opinion of them for {2}.</MoreOrLessRebuff_OpinionTip>
 
   <MoreOrLessRebuff_Footnote>Changes apply at once, in a game in progress too, though opinion strength applies only to new penalties. Lowering a limit doesn't take away penalties colonists already have. The extra ones go the next time the colonist gets the same penalty (for opinion, about the same person), or when they wear off.</MoreOrLessRebuff_Footnote>
+
+  <!-- The Buffs tab's own versions of the texts above with the same name but for Buff_, in the same places and with the same values. -->
+
+  <!-- {0}: MoreOrLessRebuff_Preset_Vanilla, the name of the tab's one button. -->
+  <MoreOrLessRebuff_Buff_Intro>Sets how many of each romance buff a colonist can have at once, how strong it is and how long it lasts. The {0} button resets them to the game's own mood and opinion buffs, stacking and durations.</MoreOrLessRebuff_Buff_Intro>
+  <MoreOrLessRebuff_Buff_Preset_Vanilla_Desc>Every buff stacks, and is as strong and lasts as long, as in the game. That is the default for More or Less Rebuff's own three, but a buff from another mod can have default limits of its own. The penalties, on their own tab, stay as they are.</MoreOrLessRebuff_Buff_Preset_Vanilla_Desc>
+  <MoreOrLessRebuff_Buff_ColumnLimit_Desc>How many of the buff a colonist can have at once. A mood limit counts those from anyone, and an opinion limit those about the same person. 0 turns it off. An extra mood buff counts at full strength if it's about someone else, or less if it's about the same person or, as for a wedding the colonist attended, about no one. One about someone else who goes by the same name can count for less too. Each extra opinion buff counts for less than the one before.</MoreOrLessRebuff_Buff_ColumnLimit_Desc>
+  <MoreOrLessRebuff_Buff_ColumnStrength_Desc>How strong the buff is, as a percentage of the game's own. A mood buff changes at once, those colonists already have too. An opinion buff keeps the strength it had when the colonist got it, so a change applies to new ones.</MoreOrLessRebuff_Buff_ColumnStrength_Desc>
+  <MoreOrLessRebuff_Buff_ColumnDuration_Desc>How long the buff lasts, as a percentage of the game's own. A change applies at once, also to buffs colonists already have, so a shorter duration ends those already older than it within a few seconds. An opinion buff fades out toward the end of its duration, so a longer duration can also make one a colonist has count more again, and a shorter one less. A buff that another mod gave a duration of its own, as the colonist got it, keeps that.</MoreOrLessRebuff_Buff_ColumnDuration_Desc>
+  <MoreOrLessRebuff_Buff_DurationShared_Desc>This buff comes from the same thought as one above it, so it lasts as long as that one. Set the duration there.</MoreOrLessRebuff_Buff_DurationShared_Desc>
+  <!-- {0}: the name of the other buff's event, which can be this one, starting with a capital as on the page. -->
+  <MoreOrLessRebuff_Buff_LimitSharedMood_Desc>This buff and the mood buff of "{0}" come from the same thought, so both limits apply to it. A colonist keeps it, with both buffs, only while each limit allows it, so 0 in either turns both off.</MoreOrLessRebuff_Buff_LimitSharedMood_Desc>
+  <MoreOrLessRebuff_Buff_LimitSharedOpinion_Desc>This buff and the opinion buff of "{0}" come from the same thought, so both limits apply to it. A colonist keeps it, with both buffs, only while each limit allows it, so 0 in either turns both off.</MoreOrLessRebuff_Buff_LimitSharedOpinion_Desc>
+  <MoreOrLessRebuff_Buff_OffExisting>The buff is off, so this applies only to the buffs colonists already have.</MoreOrLessRebuff_Buff_OffExisting>
+  <MoreOrLessRebuff_Buff_OffNothing>The buff is off, so this does nothing. The buffs colonists already have keep the strength they started with.</MoreOrLessRebuff_Buff_OffNothing>
+  <!-- {0}: the effect with this strength, with a plus or minus sign; {1}: the game's own. -->
+  <MoreOrLessRebuff_Buff_OpinionStrengthTip>{0} opinion, where the game has {1}. Only new buffs get this strength, and the ones colonists already have keep theirs.</MoreOrLessRebuff_Buff_OpinionStrengthTip>
+  <!-- Added to an opinion strength's tooltip when the buff isn't a whole number. -->
+  <MoreOrLessRebuff_Buff_OpinionRounded_Desc>The game counts opinion in whole numbers. It adds up the buffs a colonist has from this thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion, but never to less than 1 point.</MoreOrLessRebuff_Buff_OpinionRounded_Desc>
+  <MoreOrLessRebuff_Buff_Footnote>Changes apply at once, in a game in progress too, though opinion strength applies only to new buffs. Lowering a limit doesn't take away buffs colonists already have. The extra ones go the next time the colonist gets the same buff (for opinion, about the same person), or when they wear off.</MoreOrLessRebuff_Buff_Footnote>
 
 </LanguageData>

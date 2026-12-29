@@ -17,10 +17,16 @@ namespace MLRTest
             "MoreOrLessRebuff_ThoughtOffAnyone_Desc", "MoreOrLessRebuff_ThoughtOffPerPerson_Desc",
             "MoreOrLessRebuff_LimitPerStage_Desc", "MoreOrLessRebuff_NoLimitPerPerson_Desc", "MoreOrLessRebuff_NoLimitOne_Desc",
             "MoreOrLessRebuff_NoLimitByLabel_Desc", "MoreOrLessRebuff_NoLimitPerStage_Desc", "MoreOrLessRebuff_FirstStage_Desc",
-            "MoreOrLessRebuff_OpinionRounded_Desc", "MoreOrLessRebuff_OffExisting", "MoreOrLessRebuff_OffNothing",
+            "MoreOrLessRebuff_OpinionRounded_Desc", "MoreOrLessRebuff_OpinionAlsoMood_Desc", "MoreOrLessRebuff_OpinionAlsoMoodByStage_Desc",
+            "MoreOrLessRebuff_MoodByStageTip", "MoreOrLessRebuff_OffExisting", "MoreOrLessRebuff_OffNothing",
             "MoreOrLessRebuff_MoodTip", "MoreOrLessRebuff_OpinionTip", "MoreOrLessRebuff_Footnote", "MoreOrLessRebuff_Preset_Vanilla",
             "MoreOrLessRebuff_Preset_Vanilla_Desc", "MoreOrLessRebuff_Preset_LessRebuff", "MoreOrLessRebuff_Preset_LessRebuff_Desc",
             "MoreOrLessRebuff_Preset_LessRebuffOpinion", "MoreOrLessRebuff_Preset_LessRebuffOpinion_Desc",
+            "MoreOrLessRebuff_TabRebuffs", "MoreOrLessRebuff_TabBuffs", "MoreOrLessRebuff_Buff_Intro", "MoreOrLessRebuff_Buff_Preset_Vanilla_Desc",
+            "MoreOrLessRebuff_Buff_ColumnLimit_Desc", "MoreOrLessRebuff_Buff_ColumnStrength_Desc", "MoreOrLessRebuff_Buff_ColumnDuration_Desc",
+            "MoreOrLessRebuff_Buff_DurationShared_Desc", "MoreOrLessRebuff_Buff_LimitSharedMood_Desc", "MoreOrLessRebuff_Buff_LimitSharedOpinion_Desc",
+            "MoreOrLessRebuff_Buff_OffExisting", "MoreOrLessRebuff_Buff_OffNothing", "MoreOrLessRebuff_Buff_OpinionStrengthTip",
+            "MoreOrLessRebuff_Buff_OpinionRounded_Desc", "MoreOrLessRebuff_Buff_Footnote",
         };
     }
 }

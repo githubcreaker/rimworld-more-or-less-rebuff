@@ -15,14 +15,19 @@ Keep each `{0}`, `{1}` and `{2}` that the English text uses. You can change thei
 
 - In `MoreOrLessRebuff_Percent`, `{0}` is a whole number from 10 to 200. Put the percent sign and any space where your language needs them. The game can also apply its grammar functions here.
 - In `MoreOrLessRebuff_MoodTip` and `MoreOrLessRebuff_OpinionTip`, `{0}` is the game's thought label, `{1}` the effect and `{2}` the duration. The game supplies the translated thought names and units of time. The game still adjusts the words beside the label, such as a Korean particle written `(은)는` or a French `de` before a vowel. The mod uses "..." for the other person.
+- `MoreOrLessRebuff_MoodByStageTip` takes the same three, but its `{1}` lists the effects of a thought's stages, such as `0 / +15`.
 - In `MoreOrLessRebuff_LimitTip`, `{0}` can be a number or the translated text for "off" or "no limit". Use plain `{0}` where the wording must work for all three. A form such as `_numCase`, which the game supports in Russian only, needs a number.
-- In `MoreOrLessRebuff_LimitSharedMood_Desc` and `MoreOrLessRebuff_LimitSharedOpinion_Desc`, `{0}` is an event's name, as the page shows it.
-- In these five tooltip entries you control the capitals. In other texts with placeholders, the game capitalizes the first letter after a period, a colon or another end of a sentence. Here it doesn't, so write each capital your language needs. Thought labels and event names keep their own capitals.
+- In `MoreOrLessRebuff_LimitSharedMood_Desc` and `MoreOrLessRebuff_LimitSharedOpinion_Desc`, and their `Buff_` versions, `{0}` is an event's name, as the page shows it.
+- In these eight tooltip entries you control the capitals. In other texts with placeholders, the game capitalizes the first letter after a period, a colon or another end of a sentence. Here it doesn't, so write each capital your language needs. Thought labels and event names keep their own capitals.
 - Keep "Less Rebuff" as the name of the original mod. Keep the labels short. A label that doesn't fit is cut short on the page and shown in full in its tooltip.
+
+## Penalties and buffs
+
+The settings page has two tabs, one for penalties and one for buffs. A text that speaks of penalties has a version of its own for the Buffs tab, with `Buff_` in its name, such as `MoreOrLessRebuff_Buff_Footnote` beside `MoreOrLessRebuff_Footnote`. These are together at the end of the English file. Both tabs show the other texts, so word those to suit a penalty and a buff alike.
 
 ## Event names and descriptions
 
-The six [events](More%20or%20Less%20Rebuff/1.7/Defs/RomanceEventDefs.xml) have their English names and descriptions in their defs. To translate them, create `Languages/German/DefInjected/MoreOrLessRebuff.RomanceEventDef/RomanceEventDefs.xml`. For each event, use its exact `defName` followed by `.label` or `.description`. Here is the first event in English.
+The nine [events](More%20or%20Less%20Rebuff/1.7/Defs/RomanceEventDefs.xml) have their English names and descriptions in their defs. To translate them, create `Languages/German/DefInjected/MoreOrLessRebuff.RomanceEventDef/RomanceEventDefs.xml`. For each event, use its exact `defName` followed by `.label` or `.description`. Here is the first event in English.
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -32,7 +37,7 @@ The six [events](More%20or%20Less%20Rebuff/1.7/Defs/RomanceEventDefs.xml) have t
 </LanguageData>
 ```
 
-The other names are `HadToRebuff`, `BrokeUp`, `CheatedOn`, `Divorced` and `ProposalRejected`. Leave the defs and their names unchanged, as saved settings use those names. Start the label with a small letter unless your language needs a capital. The settings page capitalizes it and has room for about 45 letters on one line.
+The other names are `HadToRebuff`, `BrokeUp`, `CheatedOn`, `Divorced` and `ProposalRejected`, and for the buffs, `GotMarried`, `GotSomeLovin` and `AttendedWedding`. `GotMarried` has two more texts, `GotMarried.moodLimitNote` and `GotMarried.opinionLimitNote`, which the tooltips of its limits show. Leave the defs and their names unchanged, as saved settings use those names. Start the label with a small letter unless your language needs a capital. The settings page capitalizes it and has room for about 45 letters on one line.
 
 ## What changes with the language
 
@@ -76,6 +81,7 @@ This part is for anyone who changes the mod's own texts, the code that shows the
 - **Give every text players see a key.** This includes the title in Options. The game names the settings file after the mod's folder and class, so a translated title leaves saved settings alone. An event's name and description belong in its def, in English.
 - **Use the game's own words where it has them,** as for thought labels and units of time. Players then see those words in their language even if the mod has no translation. A label from the game can have placeholders for people the settings page doesn't know. `StageLabel` shows "..." in their place.
 - **Look up a text when you show it.** A change of language loads every def again but doesn't run startup code again. A text copied at startup, or a def kept from before, stays in the old language. `MoreOrLessRebuffDef` tells the mod about each load, and the mod then finds the new thoughts. `PercentText` drops its cached texts when the language changes.
+- **Keep each tab to its own kind.** A text that says "penalty" needs a version that says "buff", with `Buff_` after the prefix, and `TabKey` picks one. Write both keys out whole in the code, so that the release check finds them. A text both tabs show names neither. The game tests check this in English.
 - **Keep a sentence in one text.** Pieces joined in the code force English word order on every language.
 - **Pass a number as a number,** as `PercentText` does. `{0_multiple ? … : …}` fails if the code has already turned the number into text. Many languages need a different word after 2 than after 5, but the game's `_numCase` works in Russian only. Choose English wording that lets a translator keep the count apart from the word, as in "Days: {0}".
 - **Use `AsWritten` for a text that quotes a label.** The game's `Translate` capitalizes the letter after a colon, a period or a line break in a text it fills in.

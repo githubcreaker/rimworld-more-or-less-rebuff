@@ -41,8 +41,10 @@ into a scratch folder and say which game version and Steam build you read.
   .NET 10; `UnityStubs` implements the `UnityEngine` API that the game and mods still use. `src/Waylith.Windowing`
   holds the window systems, among them the offscreen one that `python3 -I Tests/run.py game` picks with `WAYLITH_BACKEND`.
 - `data/<pack>/Defs`, `data/<pack>/Patches` and `data/<pack>/Languages/English`: the XML and English text of Core and
-  each DLC, as shipped. For example, the twelve thoughts this mod changes, each event's mood thought and its opinion
-  thought, are all in `data/Core/Defs/ThoughtDefs/Thoughts_Memory_Social.xml`.
+  each DLC, as shipped. For example, the twelve thoughts of this mod's six penalties, each event's mood thought and
+  its opinion thought, are all in `data/Core/Defs/ThoughtDefs/Thoughts_Memory_Social.xml`. So are two of its buffs' four,
+  `HoneymoonPhase` and `GotSomeLovin`, and the other two, `GotMarried` and `AttendedWedding`, are in
+  `Thoughts_Memory_Gatherings.xml` beside it.
 - `names/<Assembly>.txt`: the compiler-generated methods and types (lambdas, local functions, iterators), which the
   decompiled C# folds back into the method that declares them. Methods use the `Type:Method` form that Harmony's
   `AccessTools.Method` takes, such as `RimWorld.InteractionWorker_RomanceAttempt+<>c:<PartnerFactor>b__8_0`, a lambda
@@ -57,7 +59,9 @@ The game code this mod works with most:
 - `MemoryThoughtHandler.TryGainMemory` and `Thought_Memory.TryMergeWithExistingMemory`, which apply the stack limits
   when a colonist gets a memory.
 - `InteractionWorker_RomanceAttempt`, `InteractionWorker_Breakup`, `InteractionWorker_MarriageProposal` and
-  `SpouseRelationUtility`, which give the six events' thoughts.
+  `SpouseRelationUtility`, which give the six penalties' thoughts.
+- `MarriageCeremonyUtility`, `JobDriver_Lovin` and `LordJob_Joinable_MarriageCeremony`, which give the three buffs'
+  thoughts, and `SpouseRelationUtility` and `Pawn_RelationsTracker`, which take the marriage ones away again.
 - `PlayDataLoader`, which loads the Defs at startup (`LoadAllPlayData`), again when the language changes (from
   `LanguageDatabase`) and on dev mode's hot reload (`HotReloadDefs`).
 
@@ -90,7 +94,7 @@ rg -l '<defName>BrokeUpWithMeMood</defName>' ~/Developer/rimworld-decompiled/dat
   up.
 - The XML is as shipped. The game changes Defs as it loads (patches, implied Defs, DLC content added to Core's Defs),
   so a Def in game can differ from its XML there. Other mods' patches change them too, such as Less Rebuff's, which
-  sets the six mood thoughts' `stackLimit` to 1.
+  sets the six penalties' mood thoughts' `stackLimit` to 1.
 - It holds only the game. For another mod, read its files in its Workshop folder,
   `~/Library/Application Support/Steam/steamapps/workshop/content/294100/<id>`, and decompile its DLL, if it has one,
   into a scratch folder.

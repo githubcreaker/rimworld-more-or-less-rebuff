@@ -2,9 +2,10 @@
 <Defs>
   <!-- The romance events on the settings page, in its order, each with the game's thoughts whose limits, strengths and
        durations it sets. A defName names the event's values in the settings file, so it must not change. Another mod
-       can add events of its own, or change or remove these with a patch: see "For mod authors" in the README. By
-       default each mood penalty applies once at most (1), and opinion penalties stack as in the game (-1 follows the
-       game). -->
+       can add events of its own, or change or remove these with a patch: see "For mod authors" in the README. -->
+
+  <!-- The penalties, on the Rebuffs tab. By default each mood penalty applies once at most (1), and opinion penalties
+       stack as in the game (-1 follows the game). -->
 
   <MoreOrLessRebuff.RomanceEventDef>
     <defName>Rebuffed</defName>
@@ -58,5 +59,35 @@
     <moodThought>RejectedMyProposalMood</moodThought>
     <opinionThought>RejectedMyProposal</opinionThought>
     <defaultMoodLimit>1</defaultMoodLimit>
+  </MoreOrLessRebuff.RomanceEventDef>
+
+  <!-- The buffs, on the Buffs tab. By default each of these is as in the game. A limit note is added to that limit's tooltip. -->
+
+  <MoreOrLessRebuff.RomanceEventDef>
+    <defName>GotMarried</defName>
+    <label>got married</label>
+    <description>The colonist got married. Each spouse gets the mood buff, and the opinion buff about the other.</description>
+    <buff>true</buff>
+    <moodThought>GotMarried</moodThought>
+    <opinionThought>HoneymoonPhase</opinionThought>
+    <moodLimitNote>With Ideology, some colonists can have more than one spouse. The buff from each marriage counts in full, so with a higher limit, mood adds up fast. If two spouses go by the same name, the second one's counts for less. At 1, the newest marriage's buff replaces the one before, or renews it if both spouses go by the same name. A divorce, or a spouse's death, takes away the mood buffs of all the colonist's marriages at once.</moodLimitNote>
+    <opinionLimitNote>Each spouse counts on their own, and a colonist can marry the same person again only after a divorce, which takes this buff away. So a limit above 1 does the same as 1, and 0 turns the buff off.</opinionLimitNote>
+  </MoreOrLessRebuff.RomanceEventDef>
+
+  <MoreOrLessRebuff.RomanceEventDef>
+    <defName>GotSomeLovin</defName>
+    <label>got some lovin'</label>
+    <description>The colonist got some lovin' with a partner. A love enhancer, in either of them, makes the mood buff half as strong again.</description>
+    <buff>true</buff>
+    <moodThought>GotSomeLovin</moodThought>
+    <opinionThought>GotSomeLovin</opinionThought>
+  </MoreOrLessRebuff.RomanceEventDef>
+
+  <MoreOrLessRebuff.RomanceEventDef>
+    <defName>AttendedWedding</defName>
+    <label>attended a wedding</label>
+    <description>The colonist was a guest at a wedding, within 18 tiles of either spouse as they got married. The couple get the buffs for getting married instead.</description>
+    <buff>true</buff>
+    <moodThought>AttendedWedding</moodThought>
   </MoreOrLessRebuff.RomanceEventDef>
 </Defs>

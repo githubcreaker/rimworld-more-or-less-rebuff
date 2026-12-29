@@ -11,6 +11,10 @@ namespace MoreOrLessRebuff
     /// One romance event, as the game loaded it: from a <see cref="RomanceEventDef"/>, with the mood and opinion thoughts
     /// it sets. <see cref="RomanceThoughts"/> makes a new one for each event each time the game loads its defs.
     /// </summary>
+    /// <remarks>
+    /// Here and in the settings, an event's mood or opinion effect is what a colonist gets from its thought: a penalty, or
+    /// for a buff (<see cref="IsBuff"/>), a bonus.
+    /// </remarks>
     public sealed class RomanceThought
     {
         /// <summary>
@@ -36,6 +40,12 @@ namespace MoreOrLessRebuff
 
         /// <summary>What the event is, from its def, which starts its tooltip on the page; null if it has none.</summary>
         public string Description => Def.description;
+
+        /// <summary>
+        /// Whether the event is a buff, on the page's Buffs tab, or a penalty, on its Rebuffs tab, as its def says
+        /// (<see cref="RomanceEventDef.Buff"/>). The presets set only penalties.
+        /// </summary>
+        public bool IsBuff => Def.Buff;
 
         /// <summary>
         /// The mood limit for a player who hasn't set it: <see cref="MoreOrLessRebuffSettings.Vanilla"/> to follow the game, or 0
@@ -142,17 +152,17 @@ namespace MoreOrLessRebuff
         private static float Current(ThoughtStage stage, bool opinion) => opinion ? stage.baseOpinionOffset : stage.baseMoodEffect;
 
         /// <summary>
-        /// Whether the event's mood penalty sets its thought's duration. A thought lasts as long for every penalty it gives,
-        /// so one that gives two penalties on the page, as one thought with both a mood effect and an opinion offset can,
+        /// Whether the event's mood effect sets its thought's duration. A thought lasts as long for every effect it gives,
+        /// so one that gives two effects on the page, as one thought with both a mood effect and an opinion offset can,
         /// has its duration set by the first of them only. <see cref="MoreOrLessRebuffSettings.MoodDurationInEffect"/> gives the
         /// duration in effect.
         /// </summary>
         public bool SetsMoodDuration { get; internal set; }
 
-        /// <summary>Whether the event's opinion penalty sets its thought's duration, as <see cref="SetsMoodDuration"/>.</summary>
+        /// <summary>Whether the event's opinion effect sets its thought's duration, as <see cref="SetsMoodDuration"/>.</summary>
         public bool SetsOpinionDuration { get; internal set; }
 
-        // The penalty on the page that sets the duration of the event's mood or opinion thought: the first that the thought
+        // The effect on the page that sets the duration of the event's mood or opinion thought: the first that the thought
         // gives, of this event or an earlier one; this event's own where the game has no such thought. Set by
         // RomanceThoughts.FindDefs.
         internal (RomanceThought Event, bool Opinion) MoodDurationSetBy { get; set; }
@@ -179,31 +189,35 @@ namespace MoreOrLessRebuff
     /// An opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> caps how many of it a colonist can have
     /// about one pawn, which is all that pawn's opinion counts. Its <see cref="ThoughtDef.stackLimit"/> (300) counts
     /// across everyone, so it is left alone: lowering it would make a colonist forget one pawn's penalty when another
-    /// pawn gave the same one. The game reads both limits each time a colonist gains the thought, so a change applies at
-    /// once, in a game in progress too.
+    /// pawn gave the same one. An event that names one thought for both, as <c>GotSomeLovin</c> does, sets both limits.
+    /// The game reads both limits each time a colonist gains the thought, so a change applies at once, in a game in
+    /// progress too.
     /// <para>
     /// Strength scales each stage's <see cref="ThoughtStage.baseMoodEffect"/> or <see cref="ThoughtStage.baseOpinionOffset"/>,
-    /// and duration the thought's <see cref="ThoughtDef.durationDays"/>. The game reads a mood penalty's effect, and
-    /// every penalty's duration, from the thought each time, so those changes apply to penalties colonists already
-    /// have; an opinion penalty copies its offset from the stage when a colonist gains it, and keeps it, so a change of
-    /// opinion strength applies to new ones.
+    /// and duration the thought's <see cref="ThoughtDef.durationDays"/>. The game reads a memory's mood effect, and
+    /// every memory's duration, from the thought each time, so those changes apply to the memories colonists already
+    /// have; a social memory copies its opinion offset from the stage when a colonist gains it, and keeps it, so a change
+    /// of opinion strength applies to new ones.
     /// </para>
     /// </remarks>
     public static class RomanceThoughts
     {
         private static readonly List<RomanceThought> all = new List<RomanceThought>();
         private static readonly IReadOnlyList<RomanceThought> allReadOnly = all.AsReadOnly();
+
+        // The same events by the page's tab, each in the same order, as the page asks for them several times a frame.
+        private static readonly List<RomanceThought> penalties = new List<RomanceThought>(), buffs = new List<RomanceThought>();
         private static readonly Dictionary<string, RomanceThought> byKey = new Dictionary<string, RomanceThought>();
 
         // The warnings logged since the game last loaded its defs: FindDefs can run more than once a load (see there).
         private static readonly HashSet<string> warned = new HashSet<string>();
 
         /// <summary>
-        /// The events, in the order of the settings page: this mod's own, then other mods', in the order the game loaded
-        /// them. Empty until the game has loaded its defs, and again while it loads new ones, as after a change of
-        /// language, and made from the new ones once it has; a hot reload keeps the defs, and the events. So look an event
-        /// up by its key with <see cref="Named"/> rather than keep it or its index. A read-only wrapper, so a cast doesn't
-        /// give back a list that could be changed.
+        /// The events, penalties and buffs: this mod's own, then other mods', in the order the game loaded them. The settings
+        /// page has the penalties on one tab and the buffs on the other, each in this order. Empty until the game has loaded
+        /// its defs, and again while it loads new ones, as after a change of language, and made from the new ones once it
+        /// has; a hot reload keeps the defs, and the events. So look an event up by its key with <see cref="Named"/> rather
+        /// than keep it or its index. A read-only wrapper, so a cast doesn't give back a list that could be changed.
         /// </summary>
         public static IReadOnlyList<RomanceThought> All
         {
@@ -211,6 +225,26 @@ namespace MoreOrLessRebuff
             {
                 FindDefs();
                 return allReadOnly;
+            }
+        }
+
+        /// <summary>The events on the page's Rebuffs tab, in its order, which the presets set.</summary>
+        internal static IReadOnlyList<RomanceThought> Penalties
+        {
+            get
+            {
+                FindDefs();
+                return penalties;
+            }
+        }
+
+        /// <summary>The events on the page's Buffs tab, in its order.</summary>
+        internal static IReadOnlyList<RomanceThought> Buffs
+        {
+            get
+            {
+                FindDefs();
+                return buffs;
             }
         }
 
@@ -250,13 +284,12 @@ namespace MoreOrLessRebuff
             {
                 return;
             }
+            Forget();
             defsFound = true;
-            all.Clear();
-            byKey.Clear();
             // Each thought's limit is set by one event: the first that names it.
             Dictionary<ThoughtDef, RomanceEventDef> moodOwners = new Dictionary<ThoughtDef, RomanceEventDef>();
             Dictionary<ThoughtDef, RomanceEventDef> opinionOwners = new Dictionary<ThoughtDef, RomanceEventDef>();
-            // A thought lasts as long for each penalty it gives, so its duration is set by the first penalty on the page
+            // A thought lasts as long for each effect it gives, so its duration is set by the first effect on the page
             // that it gives: as mood or opinion, of this event or an earlier one.
             Dictionary<ThoughtDef, (RomanceThought, bool)> durations = new Dictionary<ThoughtDef, (RomanceThought, bool)>();
             List<RomanceEventDef> defs = DefDatabase<RomanceEventDef>.AllDefsListForReading;
@@ -277,8 +310,8 @@ namespace MoreOrLessRebuff
                         + " A defName should have only letters, numbers, underscores and dashes.");
                     continue;
                 }
-                string mood = Claim(def, def.MoodThought, false, moodOwners, out ThoughtDef moodDef);
-                string opinion = Claim(def, def.OpinionThought, true, opinionOwners, out ThoughtDef opinionDef);
+                string mood = Claim(def, def.MoodThought, false, moodOwners, opinionOwners, out ThoughtDef moodDef);
+                string opinion = Claim(def, def.OpinionThought, true, opinionOwners, moodOwners, out ThoughtDef opinionDef);
                 if (mood == null && opinion == null)
                 {
                     Warn(def.MoodThought.NullOrEmpty() && def.OpinionThought.NullOrEmpty()
@@ -302,9 +335,10 @@ namespace MoreOrLessRebuff
                 t.SetsOpinionDuration = opinionDef != null && t.OpinionDurationSetBy == (t, true);
                 t.RecordVanillaValues();
                 all.Add(t);
+                (t.IsBuff ? buffs : penalties).Add(t);
                 byKey.Add(t.key, t);
             }
-            // Where one thought gives two penalties on the page, both their limits apply to it.
+            // Where one thought gives two effects on the page, both their limits apply to it.
             foreach (RomanceThought t in all)
             {
                 t.MoodThoughtAlsoOpinionOf = t.MoodDef == null ? null : all.Find(u => u.OpinionDef == t.MoodDef);
@@ -318,18 +352,20 @@ namespace MoreOrLessRebuff
         {
             defsFound = false;
             all.Clear();
+            penalties.Clear();
+            buffs.Clear();
             byKey.Clear();
         }
 
-        // The penalty that sets a thought's duration: the first on the page that the thought gives, which is this one if no
+        // The effect that sets a thought's duration: the first on the page that the thought gives, which is this one if no
         // earlier one does; this one where the game has no such thought.
-        private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef def, (RomanceThought, bool) penalty)
+        private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef def, (RomanceThought, bool) effect)
         {
             if (def == null)
             {
-                return penalty;
+                return effect;
             }
-            setters.TryAdd(def, penalty);
+            setters.TryAdd(def, effect);
             return setters[def];
         }
 
@@ -337,9 +373,12 @@ namespace MoreOrLessRebuff
         /// The thought an event names, if the event is to set its limit, strength and duration: then it is in <paramref name="owners"/>, and
         /// in <paramref name="found"/> if the game has it. Null, with a warning, if it isn't a memory, if it is to be an
         /// opinion thought and isn't social, or if an earlier event sets it; and the name, with a warning, if the game
-        /// doesn't have it, so the page can say so.
+        /// doesn't have it, so the page can say so. Two events can share a thought, one for its mood and the other for its
+        /// opinion (<paramref name="otherOwners"/>), but only on the same tab: the page then says their limits and duration
+        /// go together, which a player couldn't follow from one tab to the other.
         /// </summary>
-        private static string Claim(RomanceEventDef def, string name, bool opinion, Dictionary<ThoughtDef, RomanceEventDef> owners, out ThoughtDef found)
+        private static string Claim(RomanceEventDef def, string name, bool opinion, Dictionary<ThoughtDef, RomanceEventDef> owners,
+            Dictionary<ThoughtDef, RomanceEventDef> otherOwners, out ThoughtDef found)
         {
             found = null;
             if (name.NullOrEmpty())
@@ -360,7 +399,7 @@ namespace MoreOrLessRebuff
                 return null;
             }
             // Only a social thought gives an opinion of someone. The per-person limit applies to any memory about someone,
-            // so set on a mood thought, it would cap or turn off that thought's mood penalties instead.
+            // so set on a mood thought, it would cap or turn off that thought's mood effects instead.
             if (opinion && !thought.IsSocial)
             {
                 Warn(name + ", the opinion thought of the romance event " + def.defName + ", isn't a social thought, the only kind that gives an opinion of someone, so the event leaves it alone.");
@@ -369,6 +408,12 @@ namespace MoreOrLessRebuff
             if (owners.TryGetValue(thought, out RomanceEventDef owner))
             {
                 Warn("The romance events " + owner.defName + " and " + def.defName + " both name " + name + " as their " + kind + " thought: "
+                    + owner.defName + " sets its limit, strength and duration, and " + def.defName + " leaves it alone.");
+                return null;
+            }
+            if (otherOwners.TryGetValue(thought, out owner) && owner.Buff != def.Buff)
+            {
+                Warn("The romance events " + owner.defName + " and " + def.defName + " both name " + name + ", one as a penalty and the other as a buff: "
                     + owner.defName + " sets its limit, strength and duration, and " + def.defName + " leaves it alone.");
                 return null;
             }
