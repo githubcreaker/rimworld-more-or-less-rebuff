@@ -177,7 +177,11 @@ This also copies the mod into the `Mods` folder of that install (as `Mods/MoreOr
 dotnet build Source/MoreOrLessRebuff -c Release -p:DeployToRimWorld=true
 ```
 
-The copy mirrors the `More or Less Rebuff` folder, so a file in the copy that isn't in that folder is deleted. Keep only the mod's files there. The deploy needs `-c Release`, and with any other build it stops with an error. It also stops when the build writes the DLL anywhere but the mod folder's `1.7/Assemblies/MoreOrLessRebuff.dll`, as with `-o` or another `AssemblyName`, which would leave an older DLL there to copy. `-p:RimWorldModsDir="/path/to/Mods"` names another `Mods` folder, and `-p:RimWorldModFolderName=Name` another folder in it. Because of the mirror, the deploy stops before it copies or deletes anything unless that folder is the mod's own. The name must be a single folder name, so the folder is directly in `Mods`, and the folder must be missing, empty or a copy of this mod, whose `About/About.xml` has the same `packageId`. It must also be a real folder, not a link or a file, and hold no links, as the copy and the mirror would write and delete through them, in files outside it. It is compared with the mod folder here with every link in both paths followed, so a `Mods` folder that links to this repository can't pass for another. Each deploy copies every file, so a file in the copy that was changed is always replaced. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
+Direct deployment works offline with the usual build tools. In an IDE,
+select Release and set `DeployToRimWorld` to `true`. Deployment requires a
+Release build. Ordinary builds and design-time checks leave `Mods` alone.
+
+The copy mirrors the `More or Less Rebuff` folder, so a file in the copy that isn't in that folder is deleted. Keep only the mod's files there. The deploy needs `-c Release`, and with any other build it stops with an error. It also stops when the build writes the DLL anywhere but the mod folder's `1.7/Assemblies/MoreOrLessRebuff.dll`, as with `-o` or another `AssemblyName`, which would leave an older DLL there to copy. `-p:RimWorldModsDir="/path/to/Mods"` names another `Mods` folder, and `-p:RimWorldModFolderName=Name` another folder in it. Because of the mirror, the deploy stops before it copies or deletes anything unless that folder is the mod's own. The name must be a single folder name, so the folder is directly in `Mods`, and the folder must be missing, empty or a copy of this mod, whose `About/About.xml` has the same `packageId`. It must also be a real folder, not a link or a file, and hold no links, as the copy and the mirror would write and delete through them, in files outside it. It is compared with the mod folder here with every link in both paths followed, so a `Mods` folder that links to this repository can't pass for another. The destination must also be free of Git checkouts. Each deploy copies every file, so a file in the copy that was changed is always replaced. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
 
 ## Shared development tools
 
@@ -222,7 +226,10 @@ runs can use it offline. To try local framework edits, use
 Release checks still follow the selected mod revision's pin.
 
 To use newer shared tools, [update the pin](https://github.com/githubcreaker/rimworld-common#manage-common-revisions)
-with `pins update`. It also sets the commit in the workflow.
+with `pins update`. It also sets the commit in the workflow and refreshes
+`Tests/Deploy/RimWorld.targets`. Commit those changes together. Edit the
+deployment target in `rimworld-common`, where both the shared command and
+direct builds get their safety checks.
 
 ### Development workflow
 
@@ -246,8 +253,6 @@ to check the version and prepare the download.
 
 `python3 -I Tests/run.py game` builds the mod and runs it in RimWorld 1.7.5031 or later, unattended, with no expansion and then with all five, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, each penalty's strength and duration, the settings page, clicked as a player would, saving and loading the settings, a colony saved and loaded again after a restart, changes of language, to German too, dev mode's hot reload, and another mod's events, loaded before More or Less Rebuff or after it, through turning that mod off and on again, and a change of language with it loaded, and one of the mod's own events that another mod removes with a patch, whose settings are kept for when it's back. Before anything else, each run lists the versions of the game and of any other mods it loads, and warns about those that differ from the versions last tested, which `Tests/InGame/tested-mods.tsv` lists. `--check-mods` only lists them, and `--record-mods` records them after a run that passed. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
-`Tests/Deploy/run.sh` tests the deploy option above in under a minute, with only the .NET SDK. It checks that a deploy copies exactly the mod's files and leaves the rest of `Mods` alone, and that it stops, having changed nothing, when the folder it would mirror into isn't the mod's own, is a link or holds one, or reaches the mod folder through a link in a parent folder, or when the build writes the DLL elsewhere. Each case deploys a copy of the project file and the mod folder into a throwaway `Mods` folder, so it touches neither this repository nor the game.
-
 For a release, run `python3 -I Tests/run.py release check --worktree` before committing. Use `release qualify` to build the download from the commit and test it in the game. Publishing remains a manual step. See [Tests/Release/README.md](Tests/Release/README.md). The XML check also runs alone and on GitHub on every push.
 
 `Tests/Release/check.sh` checks additional fields in `About/About.xml` and `About/Manifest.xml`. Both `release check` and `release qualify` run it. `About/About.xml` must have the mod's name and address, and link to the source in its description. `About/Manifest.xml` must point to itself on the default branch and to the repository. The script checks the dimensions (16:9) and size (below 1 MiB) of `About/Preview.png`. Run `python3 -I Tests/run.py xml` to validate the PNG data. The script and its tests use `xmllint`, which comes with macOS.
@@ -262,7 +267,7 @@ python3 -I Tests/run.py test-deploy
 
 The [profile tests](Tests/Runner/test_profile.py) check the settings each scenario inherits, the order of the add-on and the remover, and the arguments the harness needs. The shared runner uses a stand-in for RimWorld to rehearse all 32 scenarios in 31 launches with the installed game's DLLs. Use `python3 -I Tests/run.py game` to run the actual checks in RimWorld.
 
-The shared deployment test exercises the target used by `python3 -I Tests/run.py deploy`. Keep running `Tests/Deploy/run.sh` as well because it tests this project's own `DeployToRimWorld` option.
+`test-deploy` exercises both `python3 -I Tests/run.py deploy` and the build's `DeployToRimWorld` option on temporary copies. It checks that a deployment mirrors the mod, leaves the rest of `Mods` alone and changes nothing when a safety check fails.
 
 ## Checking the docs
 
