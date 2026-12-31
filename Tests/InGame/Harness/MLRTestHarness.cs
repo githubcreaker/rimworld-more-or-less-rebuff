@@ -91,7 +91,7 @@ namespace MLRTest
         private readonly bool addOnLast;
         private int step, frames;
         private readonly TestChecks testChecks = new(P);
-        private int errorsBefore;
+        private TestLogMark runLog = TestLogMark.FromStart;
         private Dialog_ModSettings dialog;
         private bool drawPending;
         private float drawnHeight = -1f;
@@ -201,7 +201,7 @@ namespace MLRTest
                         }
                         Log.Message(P + "colony ready for scenario=" + scenario + (headless ? " headless" : "") + (AddOnLoaded ? addOnLast ? " add-on last" : " add-on first" : ""));
                         // Errors from here on are the tests'. The runner also counts those the game logged as it started.
-                        errorsBefore = ErrorCount();
+                        runLog = TestLogMark.ForErrors();
                         StartupChecks();
                         if (scenario == "load")
                         {
@@ -4587,8 +4587,6 @@ namespace MLRTest
             return Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + mod.Content.FolderName + "_" + mod.GetType().Name + ".xml"));
         }
 
-        internal static int ErrorCount() => Log.Messages.Count(m => m.type == LogMessageType.Error);
-
         private bool Check(bool ok, string what, string detail = null) =>
             testChecks.Check(ok, what, string.IsNullOrEmpty(detail) ? null : detail);
 
@@ -4597,7 +4595,7 @@ namespace MLRTest
 
         private void Finish(string abortReason)
         {
-            testChecks.Finish(scenario, abortReason, ErrorCount() - errorsBefore, pass => TestBatch.ResultId("mlrtest", pass));
+            testChecks.Finish(scenario, abortReason, runLog.ErrorCount, pass => TestBatch.ResultId("mlrtest", pass));
             step = 10;
             frames = 0;
         }
@@ -4900,7 +4898,7 @@ namespace MLRTest
                 MethodBase site = error.TargetSite;
                 string where = site?.DeclaringType == null ? "" : " in " + site.DeclaringType.FullName + "." + site.Name;
                 Log.Message(TestChecks.Abort("[MLRTEST] ", scenario,
-                    "starting the game after the language change threw " + error.GetType().Name + where, MLRTestComponent.ErrorCount()));
+                    "starting the game after the language change threw " + error.GetType().Name + where, TestLogMark.FromStart.ErrorCount));
                 Root.Shutdown();
             });
             GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap(error);
