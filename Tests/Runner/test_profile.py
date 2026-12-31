@@ -39,6 +39,18 @@ class RebuffProfile(unittest.TestCase):
         release = TESTS / "Release/release.toml"
         self.tests = tomllib.loads(release.read_text(encoding="utf-8"))["tests"]
 
+    def test_harness_references_the_mod_project_without_harmony(self):
+        project = ET.parse(GAME / "Harness/MLRTestHarness.csproj")
+        self.assertEqual(
+            [
+                (item.get("Include"), item.findtext("Private"))
+                for item in project.iter("ProjectReference")
+            ],
+            [("../../../Source/MoreOrLessRebuff/MoreOrLessRebuff.csproj", "false")],
+        )
+        self.assertFalse(project.findall(".//Reference"))
+        self.assertFalse(project.findall(".//PackageReference"))
+
     def test_release_runs_both_configurations_without_workshop_mods(self):
         self.assertEqual(
             self.tests["runner"], ["{python}", "-I", "{common}/run.py", "game"]

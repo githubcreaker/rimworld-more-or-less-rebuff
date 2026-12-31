@@ -298,7 +298,7 @@ dotnet build Source/MoreOrLessRebuff -c Release --no-incremental -p:AnalysisLeve
 dotnet build Tests/InGame/Harness -c Release --no-incremental -p:AnalysisLevel=latest-recommended
 ```
 
-The harness also compiles three files from [`rimworld-common`](https://github.com/githubcreaker/rimworld-common), which it looks for in a checkout beside this repository. If yours is elsewhere, add `-p:RimWorldCommonTests=/path/to/rimworld-common/Tests` to the second command.
+The harness imports its build settings and compiles three shared files from [`rimworld-common`](https://github.com/githubcreaker/rimworld-common), which it looks for in a checkout beside this repository. If yours is elsewhere, add `-p:RimWorldCommonTests=/path/to/rimworld-common/Tests` to the second command.
 
 ## Credits
 
