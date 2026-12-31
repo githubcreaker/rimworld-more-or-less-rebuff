@@ -32,6 +32,12 @@ files = [
 "About/ModIcon.png" = "Assets/Icons/ModIcon-GreenSigns.png"
 "LICENSE.txt" = "LICENSE"
 
+[mod.metadata]
+name = "More or Less Rebuff"
+github = "githubcreaker/rimworld-more-or-less-rebuff"
+manifest_branch = "master"
+preview_ratio = [16, 9]
+
 # What the game reads from About.xml about the game and other mods, for every
 # supported version, as reviewed. A change, also one made only for one version
 # with a <...ByVersion> element, fails the check until it is reviewed and made
@@ -43,12 +49,9 @@ incompatibleWith = ["Dingo.LessRebuff"]
 [release]
 changelog = "CHANGELOG.md"
 tag = "v{version}"
-# The docs' linters, then check.sh, which checks what About.xml and
-# Manifest.xml must say beyond what the release tool checks, and the preview's dimensions and size.
 lint = [
     ["rumdl", "check", "."],
     ["{python}", "-I", "{common}/run.py", "vale", "--only", "required"],
-    ["bash", "Tests/Release/check.sh"],
 ]
 # What a release needs that no tool checks, listed for whoever publishes it.
 manual_checks = [
@@ -76,6 +79,7 @@ test_languages = "Tests/InGame/Languages"
 "MoreOrLessRebuff.RomanceEventDef" = ["label", "description", "moodLimitNote", "opinionLimitNote"]
 
 [tests]
+standard_configs = true
 runner = ["{python}", "-I", "{common}/run.py", "game"]
 # Tests/InGame/README.md says what each scenario checks. All of them load the
 # mod: remove takes out one of its events with another mod's patch, not the mod.

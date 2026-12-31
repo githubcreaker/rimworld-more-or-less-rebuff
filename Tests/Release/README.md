@@ -2,7 +2,7 @@
 
 The [shared release tool](https://github.com/githubcreaker/rimworld-common/blob/main/Tests/Release/RELEASE.md) builds the download and runs the in-game tests on its extracted files. Publishing remains a manual step. Use Git and Python 3.14 or later. The [in-game tests](../InGame/README.md) also need RimWorld and the .NET SDK.
 
-[Tests/run.py](../run.py) checks the shared revision and file hashes in `Tests/Release/common.sha256`. Keep this mod's [release settings](release.toml), [game profile](../InGame/runner.toml) and [metadata checks](check.sh) here. The [shared tools guide](https://github.com/githubcreaker/rimworld-common#readme) covers updating the pin.
+[Tests/run.py](../run.py) checks the shared revision and file hashes in `Tests/Release/common.sha256`. Keep this mod's [release settings](release.toml) and [game profile](../InGame/runner.toml) here. The [shared tools guide](https://github.com/githubcreaker/rimworld-common#readme) covers updating the pin.
 
 ## Workshop images and descriptions
 
@@ -10,7 +10,13 @@ Run `python3 -I Tests/run.py --dev xml` to test the Workshop checks in the
 neighboring `rimworld-common` checkout before updating the pin. CI and
 release commands use the pinned revision.
 
-Keep `About/Preview.png` below 1 MiB (1,048,576 bytes). RimWorld uses it
+The shared XML check compares the display name, repository address and
+source link with the values in [release.toml](release.toml). It also checks
+that the manifest links to itself on `master` and to the repository.
+
+The baseline group runs with no expansions in `core` and all five in `all`.
+
+Keep `About/Preview.png` at 16:9 and below 1 MiB (1,048,576 bytes). RimWorld uses it
 on the Mods page and uploads it to the Workshop.
 
 Run each new or changed PNG file through
@@ -56,7 +62,7 @@ python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.0.0
 
 A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
 
-The preview tests run `check.sh` with `xmllint`, which comes with macOS. To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
+To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
 
 ```bash
 python3 -I Tests/run.py xml
@@ -75,8 +81,6 @@ python3 -I -m unittest discover -s Tests/Runner
 - **The translations.** Every `MoreOrLessRebuff_` key in `Source` or the [list the game tests use](../InGame/Harness/Translations/TranslationKeys.cs) must have English text. Include keys the code builds from parts when updating the list. The check skips comments and saved field names in `Scribe_*.Look`. The XML check compares shipped translations and [test translations](../InGame/Languages) with English separately. It checks each event name and its `label` and `description` fields against the event defs. See [TRANSLATING.md](../../TRANSLATING.md).
 
 - **The docs**, with rumdl and the shared `vale` command, as the [main README](../../README.md#checking-the-docs) says.
-
-- **The rest of the metadata**, with `check.sh`, run as the last of the lint commands: About.xml's name is "More or Less Rebuff" and its `<url>` the repository, and its description has a "Source:" line with that address. Manifest.xml's `<manifestUri>` is its own address on `master` and its `<downloadUri>` the repository. The script checks that `About/Preview.png` has 16:9 dimensions and is smaller than 1 MiB. The shared XML check validates the PNG data.
 
 - **The build**, run again by `qualify` to compare the DLL with the committed one, against the game's DLLs, and never deploying:
 

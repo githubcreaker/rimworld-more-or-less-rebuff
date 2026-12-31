@@ -37,7 +37,26 @@ class RebuffProfile(unittest.TestCase):
     def setUp(self):
         self.profile = tomllib.loads((GAME / "runner.toml").read_text(encoding="utf-8"))
         release = TESTS / "Release/release.toml"
-        self.tests = tomllib.loads(release.read_text(encoding="utf-8"))["tests"]
+        settings = tomllib.loads(release.read_text(encoding="utf-8"))
+        self.mod = settings["mod"]
+        self.tests = settings["tests"]
+
+    def test_publication_metadata(self):
+        self.assertEqual(
+            self.mod["metadata"],
+            {
+                "name": "More or Less Rebuff",
+                "github": "githubcreaker/rimworld-more-or-less-rebuff",
+                "manifest_branch": "master",
+                "preview_ratio": [16, 9],
+            },
+        )
+
+    def test_selected_icon_artwork(self):
+        self.assertEqual(
+            self.mod["copies"]["About/ModIcon.png"],
+            "Assets/Icons/ModIcon-GreenSigns.png",
+        )
 
     def test_harness_references_the_mod_project_without_harmony(self):
         project = ET.parse(GAME / "Harness/MLRTestHarness.csproj")
@@ -52,17 +71,10 @@ class RebuffProfile(unittest.TestCase):
         self.assertFalse(project.findall(".//PackageReference"))
 
     def test_release_runs_both_configurations_without_workshop_mods(self):
-        self.assertEqual(
-            self.tests["runner"], ["{python}", "-I", "{common}/run.py", "game"]
-        )
+        self.assertIs(self.tests["standard_configs"], True)
         self.assertEqual(self.tests["scenarios"], [row[0] for row in LAUNCHES])
         baseline = next(g for g in self.tests["groups"] if g["name"] == "baseline")
         self.assertEqual(baseline["configs"], ["core", "all"])
-        self.assertEqual(self.tests["configs"]["core"], [])
-        self.assertEqual(
-            self.tests["configs"]["all"],
-            ["Royalty", "Ideology", "Biotech", "Anomaly", "Odyssey"],
-        )
         self.assertFalse(baseline.get("mods"))
         self.assertFalse(self.tests.get("base_mods"))
         self.assertFalse(self.tests.get("skips"))
