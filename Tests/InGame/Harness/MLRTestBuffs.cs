@@ -631,7 +631,7 @@ namespace MLRTest
             foreach (string key in TranslationKeys.All.Except(vanilla))
             {
                 bool forBuffs = key.StartsWith(buffPrefix, StringComparison.Ordinal);
-                bool forPenalties = !forBuffs && (TranslationKeys.All.Contains(buffPrefix + key.Substring(prefix.Length)) || key.StartsWith(prefix + "Preset_", StringComparison.Ordinal));
+                bool forPenalties = !forBuffs && (TranslationKeys.All.Contains(string.Concat(buffPrefix, key.AsSpan(prefix.Length))) || key.StartsWith(prefix + "Preset_", StringComparison.Ordinal));
                 string text = key.Translate().RawText;
                 if ((!forPenalties && NamesPenalty(text)) || (!forBuffs && NamesBuff(text) && key != prefix + "TabBuffs"))
                 {

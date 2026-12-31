@@ -62,7 +62,7 @@ python3 -I Tests/run.py release verify --report ~/MoreOrLessRebuff-release/1.0.0
 
 A rehearsal with `qualify --worktree` writes a report and exits with status 1 even when all checks pass because a snapshot cannot be published. Inspect `problems`, `tests` and `not_eligible_because` in `release-report.json`.
 
-To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands.
+To run the [XML and version check](../../.github/workflows/xml.yml) and check the test settings without starting the game, use these commands. The last one also tests the harness's check of startup warnings if the .NET SDK is installed.
 
 ```bash
 python3 -I Tests/run.py xml
