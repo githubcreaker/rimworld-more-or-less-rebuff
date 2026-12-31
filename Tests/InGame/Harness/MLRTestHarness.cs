@@ -166,9 +166,6 @@ namespace MLRTest
 
         private static MoreOrLessRebuffSettings Settings => MoreOrLessRebuffMod.Settings;
 
-        /// <summary>Whether the game runs with the test add-on, which adds events and changes one of the mod's.</summary>
-        private bool AddOnLoaded => scenario == "addon" || scenario == "addon-on" || scenario == "addon-language";
-
         public MLRTestComponent(Game game)
         {
             active = TestBatch.Scenario("mlrtest", out scenario) && Scenarios.Contains(scenario);
@@ -1380,36 +1377,7 @@ namespace MLRTest
             Check(dependencies.Any(d => string.Equals(d.packageId, "githubcreaker.MoreOrLessRebuff", StringComparison.OrdinalIgnoreCase)),
                 "the game keeps the harness's dependency on More or Less Rebuff, from its About.xml",
                 "dependencies: " + (dependencies.Count == 0 ? "none" : string.Join(", ", dependencies.Select(d => d.packageId))));
-            string[] warnings = Log.Messages.Where(m => m.text != null && m.text.Contains("[More or Less Rebuff]")).Select(m => m.text).ToArray();
-            if (AddOnLoaded)
-            {
-                // Each of the add-on's mistakes, by the words its warning must have; the harness also asked for the
-                // events before the mod applied its settings, so a warning logged at each look would show twice. The mod
-                // warns again each time the game loads its defs: in addon-language, twice.
-                int loads = scenario == "addon-language" ? 2 : 1;
-                string[][] expected =
-                {
-                    new[] { "BrokeUpWithMeMood", "BrokeUp sets its limit, strength and duration", "MLRTest_Copycat leaves it alone" },
-                    new[] { "MLRTest_Copycat", "MLRTest_Missing" },
-                    new[] { "MLRTest_Copycat", "defaultOpinionLimit", "-5" },
-                    new[] { "MLRTest_NotMemory", "Naked", "memory" },
-                    new[] { "MLRTest_NotMemory", "left out" },
-                    new[] { "MLRTest_NotSocial", "MLRTest_SnubbedMood", "social" },
-                    new[] { "MLRTest_NotSocial", "left out" },
-                    new[] { "MLRTest_Empty", "left out" },
-                    new[] { "both name MLRTest_Jilted, one as a penalty and the other as a buff", "MLRTest_Jilted sets its limit, strength and duration", "MLRTest_Admired leaves it alone" },
-                    new[] { "MLRTest Bad Name", "settings file can't hold", "left out" }
-                };
-                string[] unmatched = expected.Where(words => warnings.Count(w => words.All(w.Contains)) != loads).Select(words => string.Join(" ", words)).ToArray();
-                Check(warnings.Length == expected.Length * loads && unmatched.Length == 0,
-                    "the mod warned " + (loads == 1 ? "once" : loads + " times, once a load,") + " about each of the add-on's " + expected.Length + " mistakes, and about nothing else",
-                    warnings.Length + " warnings: " + string.Join(" | ", warnings) + "; not matched once: " + string.Join("; ", unmatched));
-            }
-            else
-            {
-                Check(warnings.Length == 0, "the mod logged no warnings at startup, though the harness asked for the thoughts before the game loaded them",
-                    string.Join(" | ", warnings));
-            }
+            CheckStartupWarnings();
 
             // Another mod can't change the mod's state by accident: no public type declares a public field that can be
             // written, a public setter, or a public array, whose items could be replaced. That includes an array, or a list or
