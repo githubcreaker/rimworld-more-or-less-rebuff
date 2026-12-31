@@ -4,6 +4,9 @@ These tests run the mod in RimWorld 1.7 itself. The game starts a quick-test col
 
 World generation can queue an `Ideo` for removal and then give it to a faction. Before the first tick of a new test game, the harness calls `TestWorldIdeos.CheckRemovalQueue` from `rimworld-common`. It removes only entries a faction holds and logs each correction with `[MLRTEST]`. Loading a save leaves its queue untouched.
 
+The harness uses the [shared reporting helpers](https://github.com/githubcreaker/rimworld-common/blob/main/Tests/InGame/README.md#report-checks-from-c)
+for startup, checks and results.
+
 The language checks come from `rimworld-common` too, in `TestLanguage`. Each scenario logs the language the game really runs in, and the runner fails it if that isn't the one [runner.toml](runner.toml) names. With a name it doesn't know, the game would start in English without a warning.
 
 ## Running them

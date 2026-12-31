@@ -90,7 +90,8 @@ namespace MLRTest
         // Whether the runner loaded the test add-on after More or Less Rebuff (-mlrtestaddon=last), not before it.
         private readonly bool addOnLast;
         private int step, frames;
-        private int checks, failures, errorsBefore;
+        private readonly TestChecks testChecks = new(P);
+        private int errorsBefore;
         private Dialog_ModSettings dialog;
         private bool drawPending;
         private float drawnHeight = -1f;
@@ -179,7 +180,7 @@ namespace MLRTest
         {
             if (active)
             {
-                RimWorldTests.TestWorldIdeos.CheckRemovalQueue(P);
+                TestWorldIdeos.CheckRemovalQueue(P);
             }
         }
 
@@ -228,7 +229,7 @@ namespace MLRTest
                             step = 1;
                             if (headless)
                             {
-                                Log.Message(P + "SKIP the settings window checks: a headless game draws no UI");
+                                testChecks.Skip("the settings window checks", "a headless game draws no UI");
                                 PersistenceChecks();
                                 step = 9;
                             }
@@ -258,7 +259,7 @@ namespace MLRTest
                                 PresetSideChecks();
                                 if (headless)
                                 {
-                                    Log.Message(P + "SKIP the settings page checks with the add-on's events: a headless game draws no UI");
+                                    testChecks.Skip("the settings page checks with the add-on's events", "a headless game draws no UI");
                                 }
                                 else
                                 {
@@ -281,7 +282,7 @@ namespace MLRTest
                             {
                                 if (headless)
                                 {
-                                    Log.Message(P + "SKIP the settings page checks in German: a headless game draws no UI");
+                                    testChecks.Skip("the settings page checks in German", "a headless game draws no UI");
                                 }
                                 else
                                 {
@@ -511,7 +512,7 @@ namespace MLRTest
                             hotReloaded = true;
                             if (headless)
                             {
-                                Log.Message(P + "SKIP the hot reload checks: the game's hot reload waits until its loading screen is drawn, which a headless game never does");
+                                testChecks.Skip("the hot reload checks", "the game's hot reload waits until its loading screen is drawn, which a headless game never does");
                             }
                             else
                             {
@@ -4588,31 +4589,15 @@ namespace MLRTest
 
         internal static int ErrorCount() => Log.Messages.Count(m => m.type == LogMessageType.Error);
 
-        private bool Check(bool ok, string what, string detail = null)
-        {
-            checks++;
-            if (ok)
-            {
-                Log.Message(P + "PASS " + what);
-            }
-            else
-            {
-                failures++;
-                Log.Warning(P + "FAIL " + what + (detail.NullOrEmpty() ? "" : " (" + detail + ")"));
-            }
-            return ok;
-        }
+        private bool Check(bool ok, string what, string detail = null) =>
+            testChecks.Check(ok, what, string.IsNullOrEmpty(detail) ? null : detail);
 
         // For the shared checks, which return what is wrong.
         private void CheckNone(List<string> problems, string what) => Check(problems.Count == 0, what, string.Join("; ", problems));
 
         private void Finish(string abortReason)
         {
-            int errors = ErrorCount() - errorsBefore;
-            // A scenario that made no check, as one whose checks were skipped would, tests nothing, so it fails.
-            bool pass = abortReason == null && failures == 0 && errors == 0 && checks > 0;
-            Log.Message(P + "RESULT " + (pass ? "PASS" : "FAIL") + " scenario=" + scenario + TestBatch.ResultId("mlrtest", pass) + " checks=" + checks + " failed=" + failures
-                + " errors=" + errors + (abortReason == null ? checks == 0 ? " no checks ran" : "" : " aborted: " + abortReason));
+            testChecks.Finish(scenario, abortReason, ErrorCount() - errorsBefore, pass => TestBatch.ResultId("mlrtest", pass));
             step = 10;
             frames = 0;
         }
@@ -4702,9 +4687,7 @@ namespace MLRTest
 
         internal static void LogStart(string scenario)
         {
-            // The DLL path comes last, as it may hold spaces.
-            Log.Message("[MLRTEST] start scenario=" + scenario + " run=" + TestBatch.RunId("mlrtest")
-                + " mods=" + ActiveMods() + " moreorlessrebuff=" + ModDll());
+            TestLog.Start("[MLRTEST] ", scenario, TestBatch.RunId("mlrtest"), "moreorlessrebuff", "MoreOrLessRebuff");
         }
 
         public MLRTestMod(ModContentPack content) : base(content)
@@ -4727,19 +4710,6 @@ namespace MLRTest
                 Log.Message("[MLRTEST] applying settings of its own before the game has loaded its defs, as another mod's constructor can");
                 RomanceThoughts.Apply(settings);
             }
-        }
-
-        /// <summary>The package IDs of the mods the game runs, in load order and lower case, separated by commas.</summary>
-        private static string ActiveMods() => string.Join(",", ModsConfig.ActiveModsInLoadOrder.Select(m => m.PackageId.ToLowerInvariant()));
-
-        /// <summary>
-        /// Where the game loaded More or Less Rebuff's DLL from, found by the assembly's name, for the runner to check that it
-        /// is the test copy's: "none" when it isn't loaded, and each path, joined by "|", if more than one copy is.
-        /// </summary>
-        private static string ModDll()
-        {
-            List<string> found = AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name == "MoreOrLessRebuff").Select(a => a.Location).ToList();
-            return found.Count == 0 ? "none" : string.Join("|", found);
         }
     }
 
@@ -4929,8 +4899,8 @@ namespace MLRTest
             {
                 MethodBase site = error.TargetSite;
                 string where = site?.DeclaringType == null ? "" : " in " + site.DeclaringType.FullName + "." + site.Name;
-                Log.Message("[MLRTEST] RESULT FAIL scenario=" + scenario + " checks=0 failed=0 errors=" + MLRTestComponent.ErrorCount()
-                    + " aborted: starting the game after the language change threw " + error.GetType().Name + where);
+                Log.Message(TestChecks.Abort("[MLRTEST] ", scenario,
+                    "starting the game after the language change threw " + error.GetType().Name + where, MLRTestComponent.ErrorCount()));
                 Root.Shutdown();
             });
             GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap(error);
@@ -5012,7 +4982,7 @@ namespace MLRTest
             string path = GenFilePaths.FilePathForSavedGame(MLRTestComponent.SaveName);
             if (!File.Exists(path))
             {
-                Log.Error("[MLRTEST] RESULT FAIL scenario=load checks=0 failed=0 errors=1 aborted: no colony saved at " + path + "; the save scenario saves it");
+                Log.Error(TestChecks.Abort("[MLRTEST] ", "load", "no colony saved at " + path + "; the save scenario saves it", 1));
                 Root.Shutdown();
                 return;
             }
