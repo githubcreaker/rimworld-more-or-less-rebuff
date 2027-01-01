@@ -14,8 +14,6 @@ The shared XML check compares the display name, repository address and
 source link with the values in [release.toml](release.toml). It also checks
 that the manifest links to itself on `master` and to the repository.
 
-The baseline group runs with no expansions in `core` and all five in `all`.
-
 Keep `About/Preview.png` at 16:9 and below 1 MiB (1,048,576 bytes). RimWorld uses it
 on the Mods page and uploads it to the Workshop.
 

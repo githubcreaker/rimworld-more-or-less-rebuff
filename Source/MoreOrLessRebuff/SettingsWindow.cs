@@ -30,7 +30,7 @@ namespace MoreOrLessRebuff
         // The space the page keeps from its frame's sides, top and bottom, and between its parts.
         private const float SideMargin = 10f, TopMargin = 6f, BottomMargin = 2f, PartGap = 8f;
 
-        // The widest the game draws a tab, and how much of it its slanted ends take from the label.
+        // The widest the page has the game draw a tab, and how much of it its slanted ends take from the label.
         private const float TabWidth = 200f, TabEnds = 40f;
 
         /// <summary>The columns of values, in the page's order, which <see cref="LastButtons"/> and <see cref="CellTip"/> follow.</summary>
@@ -263,10 +263,12 @@ namespace MoreOrLessRebuff
         private static void DrawTabs(Rect frame)
         {
             tabs ??= new List<PageTab> { new PageTab(false), new PageTab(true) };
+            // As TabDrawer.DrawTabs makes them: narrower where the frame has no room for the widest.
+            float width = Math.Min(TabWidth, (frame.width + TabDrawer.TabHoriztonalOverlap * (tabs.Count - 1)) / tabs.Count);
             foreach (PageTab tab in tabs)
             {
                 string name = (tab.Buffs ? "MoreOrLessRebuff_TabBuffs" : "MoreOrLessRebuff_TabRebuffs").Translate();
-                tab.label = Fitted(name, TabWidth - TabEnds, out bool fits);
+                tab.label = Fitted(name, width - TabEnds, out bool fits);
                 tab.Tip = fits ? null : name;
             }
             TabDrawer.DrawTabs(frame, tabs, TabWidth);

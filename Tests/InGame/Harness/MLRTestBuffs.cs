@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using MoreOrLessRebuff;
 using RimWorld;
 using UnityEngine;
@@ -121,6 +122,10 @@ namespace MLRTest
             }
             return string.Join("; ", wrong);
         }
+
+        /// <summary>What differs, in the thoughts the game uses now for the mod's own buffs, from the settings in effect. Empty if nothing does.</summary>
+        internal static string GameBuffsWrong() => BuffsWrong(RomanceThoughts.Buffs.Take(BuiltInBuffs.Length).Select(t => new BuffSettings(Settings.MoodLimit(t), Settings.OpinionLimit(t),
+            Settings.MoodStrength(t), Settings.OpinionStrength(t), Settings.MoodDuration(t), Settings.OpinionDuration(t))).ToArray());
 
         private void CheckBuffs(string what, BuffSettings[] expected)
         {
@@ -293,6 +298,8 @@ namespace MLRTest
                 "a divorce takes away the mood buffs of all three marriages, and the opinion buff about that spouse alone, as the notes on the limits say",
                 "mood: " + Describe(Memories(a, married.MoodDef)) + "; opinion: " + Describe(Memories(a, married.OpinionDef)));
             b.needs.mood.thoughts.memories.RemoveMemoriesOfDef(ThoughtDefOf.DivorcedMe);
+            Set(s => s.SetMoodLimit(married, 3));
+            SpouseLossChecks(married);
             SameNameChecks(married, marriedGame);
             HoneymoonMoodChecks(married, marriedGame);
             Set(s =>
@@ -351,6 +358,17 @@ namespace MLRTest
                 "lovin's mood and opinion each have a strength of their own, and share the duration",
                 "mood " + MoodOffsetOf(a, lovin.MoodDef) + ", opinion " + memory.opinionOffset + ", " + lovin.MoodDef.durationDays + " days");
 
+            // A love enhancer makes the mood half as strong again, on top of the strength set, and leaves the opinion alone.
+            ClearAll();
+            GainLovin(b, true);
+            float enhanced = MoodOffsetOf(a, lovin.MoodDef), enhancedOpinion = ((Thought_MemorySocial)Memories(a, lovin.MoodDef).First()).opinionOffset;
+            GainLovin(c, false);
+            float withPlain = MoodOffsetOf(a, lovin.MoodDef);
+            Check(Mathf.Approximately(enhanced, lovinGame.Mood / 2f * EnhancerFactor) && Mathf.Approximately(enhancedOpinion, 2f * lovinGame.Opinion)
+                && Mathf.Approximately(withPlain, lovinGame.Mood / 2f * (EnhancerFactor + 1f)),
+                "the mood strength applies to the stronger mood of lovin' with a love enhancer too, and its opinion is the same as without one",
+                "mood " + enhanced + ", with another person without one " + withPlain + ", opinion " + enhancedOpinion);
+
             // A wedding buff is about no one, so extra ones count for less.
             void AttendWeddings(int times)
             {
@@ -368,6 +386,61 @@ namespace MLRTest
             AttendWeddings(3);
             Check(Memories(a, wedding.MoodDef).Count == 1, "at a limit of 1, one of them is left", Describe(Memories(a, wedding.MoodDef)));
             Set(_ => { });
+        }
+
+        // How much stronger the game makes the mood of lovin' where either of the two took a love enhancer (JobDriver_Lovin).
+        private const float EnhancerFactor = 1.5f;
+
+        // The colonist gains the thought of lovin' with the other pawn as the game gives it, with a love enhancer or without.
+        private void GainLovin(Pawn other, bool enhancer)
+        {
+            Thought_Memory memory = (Thought_Memory)ThoughtMaker.MakeThought(RomanceThoughts.Buffs[GotSomeLovin].MoodDef);
+            memory.moodPowerFactor = enhancer ? EnhancerFactor : 1f;
+            a.needs.mood.thoughts.memories.TryGainMemory(memory, other);
+        }
+
+        // With a mood limit of 3, the colonist is married to b and to someone else, whom they lose: the game's own code for a
+        // sale, a kidnapping and a death each takes away the mood and opinion buffs of both marriages, as the notes on the limits
+        // say. The lost spouse has no faction and was never on the map, so the game shows the player nothing of it. The marriages
+        // end after, and every memory the colonists gained goes.
+        private void SpouseLossChecks(RomanceThought married)
+        {
+            Pawn lost = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowPregnant: false,
+                allowAddictions: false, fixedBiologicalAge: 30f, fixedChronologicalAge: 30f));
+            MemoryThoughtHandler[] colonists = new[] { a, b, c, d }.Select(p => p.needs.mood.thoughts.memories).ToArray();
+            HashSet<Thought_Memory> before = colonists.SelectMany(memories => memories.Memories).ToHashSet();
+            try
+            {
+                a.relations.AddDirectRelation(PawnRelationDefOf.Spouse, b);
+                a.relations.AddDirectRelation(PawnRelationDefOf.Spouse, lost);
+                foreach ((string how, Action lose) in new (string, Action)[]
+                    {
+                        ("sale", () => lost.relations.Notify_PawnSold(c)), ("kidnapping", lost.relations.Notify_PawnKidnapped), ("death", () => lost.Kill(null))
+                    })
+                {
+                    ClearAll();
+                    Gain(married.MoodDef, b, lost);
+                    Gain(married.OpinionDef, b, lost);
+                    int mood = Memories(a, married.MoodDef).Count, opinion = Memories(a, married.OpinionDef).Count;
+                    lose();
+                    List<Thought_Memory> moodLeft = Memories(a, married.MoodDef), opinionLeft = Memories(a, married.OpinionDef);
+                    Check(mood == 2 && opinion == 2 && moodLeft.Count == 0 && opinionLeft.Count == 0 && lost.Dead == (how == "death"),
+                        "a spouse's " + how + " takes away the mood and opinion buffs of every marriage, as the notes on the limits say",
+                        "before, " + mood + " mood and " + opinion + " opinion; after, mood: " + Describe(moodLeft) + "; opinion: " + Describe(opinionLeft) + "; dead " + lost.Dead);
+                }
+            }
+            finally
+            {
+                a.relations.TryRemoveDirectRelation(PawnRelationDefOf.Spouse, b);
+                a.relations.TryRemoveDirectRelation(PawnRelationDefOf.Spouse, lost);
+                foreach (MemoryThoughtHandler memories in colonists)
+                {
+                    foreach (Thought_Memory gained in memories.Memories.Where(memory => !before.Contains(memory)).ToArray())
+                    {
+                        memories.RemoveMemory(gained);
+                    }
+                }
+            }
         }
 
         // Two people who go by the same name: the game counts an ordinary mood memory with the same label as one about the same
@@ -647,13 +720,38 @@ namespace MLRTest
         // "Rebuff", as in the mod's name, isn't one.
         private static bool NamesBuff(string text) => text.Replace("rebuff", "", StringComparison.OrdinalIgnoreCase).Contains("buff", StringComparison.OrdinalIgnoreCase);
 
-        // The page's tabs, from the page's corner, as the game lays them out: TabDrawer.DrawTabs draws each 200 wide and 32 high,
-        // 10 of it under the one before.
-        private static Rect TabRect(bool buffs) => new Rect(buffs ? 190f : 0f, 1f, 200f, 32f);
+        // The page's tabs, from the page's corner, as the game lays them out: TabDrawer.DrawTabs draws each 200 wide, or less
+        // where the page has no room for that, and 32 high, 10 of its width under the one before.
+        private static Rect TabRect(bool buffs) => TabRect(buffs, SettingsRect.width);
+        private static Rect TabRect(bool buffs, float pageWidth)
+        {
+            float width = Math.Min(200f, (pageWidth + 10f) / 2f);
+            return new Rect(buffs ? width - 10f : 0f, 1f, width, 32f);
+        }
 
         // A button's index in SettingsWindow.LastButtons on the Buffs tab, where the one Vanilla button comes first.
         private const int VanillaBuffButton = 0;
         private static int BuffButton(int row, bool opinion, int column, bool plus) => 1 + ButtonsPerEvent * row + (opinion ? ButtonsPerEvent / 2 : 0) + 2 * column + (plus ? 1 : 0);
+
+        // The buttons the Buffs tab leaves out: all of a wedding's opinion, which there is none of, and lovin's opinion duration,
+        // which its mood sets.
+        private static readonly int[] NoBuffButtons = Enumerable.Range(0, 2).Select(i => BuffButton(GotSomeLovin, true, SettingsWindow.Duration, false) + i)
+            .Concat(Enumerable.Range(0, ButtonsPerEvent / 2).Select(i => BuffButton(AttendedWedding, true, SettingsWindow.Limit, false) + i)).ToArray();
+
+        // What is wrong with the buttons drawn on the Buffs tab in the settings window's space: it has a Vanilla button, and [-]
+        // and [+] for each value of each buff but the ones to leave out, all of them in the page. Empty if nothing is.
+        private static string BuffButtonsWrong(List<Rect> buttons, int[] none)
+        {
+            if (buttons == null)
+            {
+                return "not drawn";
+            }
+            int count = 1 + ButtonsPerEvent * RomanceThoughts.Buffs.Count;
+            int[] empty = Enumerable.Range(0, buttons.Count).Where(i => buttons[i] == default).ToArray();
+            Rect[] outside = buttons.Where(r => r != default && !(r.xMin >= 0f && r.yMin >= 32f && r.xMax <= SettingsRect.width && r.yMax <= SettingsRect.height)).ToArray();
+            return buttons.Count == count && empty.SequenceEqual(none) && outside.Length == 0 ? ""
+                : buttons.Count + " buttons, not " + count + "; empty: " + string.Join(", ", empty) + ", not " + string.Join(", ", none) + "; outside the page: " + string.Join(", ", outside);
+        }
 
         /// <summary>How many buttons the page has on the tab it shows.</summary>
         private static int ButtonCount() =>
@@ -715,7 +813,7 @@ namespace MLRTest
         private float buffsHeight = -1f, longBuffsHeight = -2f;
         private bool buffsFitted, buffsScrolled = true, longBuffsShortened;
         private List<Rect> buffsButtons;
-        private string buffsTips = "not drawn", penaltiesTips = "not drawn", tabTips = "not drawn", tabScrolls = "not drawn";
+        private string buffsTips = "not drawn", penaltiesTips = "not drawn", tabTips = "not drawn", narrowTabTips = "not drawn", tabScrolls = "not drawn";
 
         // From GameComponentOnGUI, in main with a window: the page on its Buffs tab. It goes back to the Rebuffs tab after.
         private void BuffPageDraws()
@@ -735,6 +833,7 @@ namespace MLRTest
                 buffsScrolled = SettingsWindow.LastDrawScrolled;
                 buffsButtons = SettingsWindow.LastButtons.ToList();
                 buffsTips = WrongTips(true);
+                narrowTabTips = NarrowTabTips(tabKeys);
 
                 // Each tab's rows scroll on their own.
                 Rect shortPage = new Rect(SettingsRect.x, SettingsRect.y, SettingsRect.width, ShortPageHeight);
@@ -789,6 +888,52 @@ namespace MLRTest
             }
         }
 
+        // In a page too narrow for two tabs 200 wide, the game draws them narrower. There, a name that fits such a tab but not
+        // a narrower one must be cut short, with the full name as the tab's tooltip, and in the settings window's space, not.
+        // Returns the tabs that got it wrong. The language's own names come back after.
+        private static string NarrowTabTips(string[] tabKeys)
+        {
+            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
+            string[] originals = tabKeys.Select(key => keyed[key].value).ToArray();
+            GameFont font = Text.Font;
+            List<string> wrong = new List<string>();
+            try
+            {
+                // A tab's slanted ends take 40 of its width: a tab 200 wide has 160 for its name, and one 155 wide, 115.
+                Text.Font = GameFont.Small;
+                foreach (string key in tabKeys)
+                {
+                    while (Text.CalcSize(keyed[key].value).x < 130f)
+                    {
+                        keyed[key].value += "n";
+                    }
+                }
+                Text.Font = font;
+                IDictionary activeTips = ActiveTips();
+                foreach (float width in new[] { 300f, SettingsRect.width })
+                {
+                    foreach (bool tab in new[] { false, true })
+                    {
+                        string name = tabKeys[tab ? 1 : 0].Translate().Resolve();
+                        int id = new TipSignal(name).uniqueId;
+                        activeTips.Remove(id);
+                        DrawWithMouseAt(new Rect(SettingsRect.x, SettingsRect.y, width, SettingsRect.height), TabRect(tab, width).center);
+                        if (activeTips.Contains(id) != (width < SettingsRect.width))
+                        {
+                            wrong.Add(name + " in a page " + width + " wide, tooltip " + activeTips.Contains(id));
+                        }
+                        activeTips.Remove(id);
+                    }
+                }
+            }
+            finally
+            {
+                Text.Font = font;
+                RestoreTexts(tabKeys, originals);
+            }
+            return string.Join(", ", wrong);
+        }
+
         // What is wrong with the tooltips the page offers on a tab, all of them shown as in TooltipChecks: each event's, each
         // value's and each header's in the tab's own words must be there, and none may name the other tab's kind, but Vanilla's.
         private static string WrongTips(bool buffs)
@@ -826,19 +971,90 @@ namespace MLRTest
             Check(buffsHeight > 0f && buffsHeight <= SettingsRect.height && buffsFitted && !buffsScrolled,
                 "the Buffs tab fits the settings window, with every text in its space, and shows every row without scrolling",
                 "used " + buffsHeight + " of " + SettingsRect.height + ", fitted " + buffsFitted + ", scrolled " + buffsScrolled);
-            int[] none = Enumerable.Range(0, ButtonsPerEvent / 2).Select(i => BuffButton(AttendedWedding, true, SettingsWindow.Limit, false) + i)
-                .Append(BuffButton(GotSomeLovin, true, SettingsWindow.Duration, false)).Append(BuffButton(GotSomeLovin, true, SettingsWindow.Duration, true)).OrderBy(i => i).ToArray();
-            int[] empty = buffsButtons == null ? Array.Empty<int>() : Enumerable.Range(0, buffsButtons.Count).Where(i => buffsButtons[i] == default).ToArray();
-            Check(buffsButtons != null && buffsButtons.Count == 1 + ButtonsPerEvent * BuiltInBuffs.Length && empty.SequenceEqual(none)
-                && buffsButtons.Where(r => r != default).All(r => r.xMin >= 0f && r.yMin >= 32f && r.xMax <= SettingsRect.width && r.yMax <= SettingsRect.height),
-                "it has a Vanilla button, and [-] and [+] for each value of each buff, but for a wedding's opinion, which there is none of, and lovin's opinion duration, which its mood sets",
-                (buffsButtons?.Count ?? 0) + " buttons, empty: " + string.Join(", ", empty) + ", not " + string.Join(", ", none));
+            string buttonsWrong = BuffButtonsWrong(buffsButtons, NoBuffButtons);
+            Check(buttonsWrong.Length == 0,
+                "it has a Vanilla button, and [-] and [+] for each value of each buff, but for a wedding's opinion, which there is none of, and lovin's opinion duration, which its mood sets", buttonsWrong);
             Check(buffsTips.Length == 0, "the Buffs tab offers every tooltip, and none names a penalty but its Vanilla button's", buffsTips);
             Check(penaltiesTips.Length == 0, "the Rebuffs tab offers every tooltip, and none names a buff but its Vanilla button's", penaltiesTips);
             Check(tabScrolls.Length == 0, "each tab keeps a scroll position of its own", tabScrolls);
             Check(longBuffsHeight > 0f && longBuffsShortened, "with texts too long for their space, the Buffs tab keeps its height and shortens them",
                 "height as usual " + longBuffsHeight + ", shortened at that height " + longBuffsShortened);
             Check(tabTips.Length == 0, "a tab's name cut short has a tooltip with the full name, with the mouse over the tab", "missing: " + tabTips);
+            Check(narrowTabTips.Length == 0, "so does one cut short only because the page is narrow, where the game draws narrower tabs", narrowTabTips);
+        }
+
+        // addon: the add-on's buff with the limit, strength and duration that addon saves, in the settings and the game.
+        private const int AdmiredLimit = 3, AdmiredStrength = 150, AdmiredDuration = 50;
+        private static readonly string[] AdmiredLines =
+        {
+            "<opinion_MLRTest_Admired>3</opinion_MLRTest_Admired>", "<opinionStrength_MLRTest_Admired>150</opinionStrength_MLRTest_Admired>",
+            "<opinionDuration_MLRTest_Admired>50</opinionDuration_MLRTest_Admired>"
+        };
+
+        private void CheckAdmired(RomanceThought admired, string what)
+        {
+            ThoughtDef def = DefDatabase<ThoughtDef>.GetNamed("MLRTest_Admired");
+            float offset = def.stages[0].baseOpinionOffset;
+            Check(Settings.OpinionLimit(admired) == AdmiredLimit && Settings.OpinionStrength(admired) == AdmiredStrength && Settings.OpinionDuration(admired) == AdmiredDuration
+                && def.stackLimitForSameOtherPawn == AdmiredLimit && Mathf.Approximately(offset, 18f) && Mathf.Approximately(def.durationDays, 3.5f),
+                what, "settings " + Settings.OpinionLimit(admired) + ", " + Settings.OpinionStrength(admired) + "% and " + Settings.OpinionDuration(admired) + "%, game "
+                    + def.stackLimitForSameOtherPawn + ", " + offset + " and " + def.durationDays + " days");
+        }
+
+        // From AddOnPageDraws, in addon with a window: the Buffs tab with the add-on's buff, after addon changed its settings.
+        // The game's language worker, which sees each text the game fills in, tells whether the line with the current settings
+        // says "Custom". The worker and the Rebuffs tab come back after.
+        private float addOnBuffsHeight = -1f;
+        private bool addOnBuffsFitted, addOnBuffsScrolled = true, addOnBuffsCustom;
+        private List<Rect> addOnBuffsButtons;
+        private void AddOnBuffPageDraw()
+        {
+            LoadedLanguage language = LanguageDatabase.activeLanguage;
+            FieldInfo workerField = typeof(LoadedLanguage).GetField("workerInt", BindingFlags.NonPublic | BindingFlags.Instance);
+            LanguageWorker worker = language.Worker;
+            TextsSeenWorker seen = new TextsSeenWorker();
+            try
+            {
+                workerField.SetValue(language, seen);
+                _ = "MoreOrLessRebuff_Current".Translate("MoreOrLessRebuff_Custom".Translate()).Resolve();
+                string custom = seen.Texts.LastOrDefault();
+                seen.Texts.Clear();
+                SettingsWindow.BuffsTab = true;
+                addOnBuffsHeight = SettingsWindow.Draw(SettingsRect, Settings);
+                addOnBuffsFitted = SettingsWindow.LastDrawFitted;
+                addOnBuffsScrolled = SettingsWindow.LastDrawScrolled;
+                addOnBuffsButtons = SettingsWindow.LastButtons.ToList();
+                addOnBuffsCustom = custom != null && seen.Texts.Contains(custom);
+            }
+            finally
+            {
+                workerField.SetValue(language, worker);
+                SettingsWindow.BuffsTab = false;
+            }
+        }
+
+        // The texts the game fills in, as they come out.
+        private sealed class TextsSeenWorker : LanguageWorker_English
+        {
+            public List<string> Texts { get; } = new List<string>();
+
+            public override string PostProcessed(string str)
+            {
+                string text = base.PostProcessed(str);
+                Texts.Add(text);
+                return text;
+            }
+        }
+
+        private void AddOnBuffPageChecks()
+        {
+            Check(addOnBuffsHeight > 0f && addOnBuffsHeight <= SettingsRect.height && addOnBuffsFitted && !addOnBuffsScrolled && addOnBuffsCustom,
+                "with the add-on's buff, the Buffs tab still fits the settings window, with every text in its space, and shows every row without scrolling and the current settings as Custom",
+                "used " + addOnBuffsHeight + " of " + SettingsRect.height + ", fitted " + addOnBuffsFitted + ", scrolled " + addOnBuffsScrolled + ", custom " + addOnBuffsCustom);
+            int admired = RomanceThoughts.Buffs.ToList().FindIndex(t => t.key == "MLRTest_Admired");
+            int[] none = NoBuffButtons.Concat(Enumerable.Range(0, ButtonsPerEvent / 2).Select(i => BuffButton(admired, false, SettingsWindow.Limit, false) + i)).OrderBy(i => i).ToArray();
+            string wrong = BuffButtonsWrong(addOnBuffsButtons, none);
+            Check(wrong.Length == 0, "it has [-] and [+] for each value of the add-on's buff's opinion, and none for a mood it doesn't have", wrong);
         }
     }
 }

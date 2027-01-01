@@ -35,7 +35,7 @@ With `--standalone`, the game starts sixteen times per configuration. On RimWorl
 python3 -I Tests/run.py game --window
 ```
 
-To start it with no drawing at all, add `--headless`. That skips the screenshots and the 103 checks that need the game to draw. They are those of the settings window and its page in [`main`](#main), [`german`](#german), [`addon`](#addon) and [`addon-last`](#the-addon-last-scenarios), and of dev mode's hot reload in the last two, which runs only once its loading screen is drawn.
+To start it with no drawing at all, add `--headless`. That skips the screenshots and the 108 checks that need the game to draw. They are those of the settings window and its page in [`main`](#main), [`german`](#german), [`addon`](#addon) and [`addon-last`](#the-addon-last-scenarios), and of dev mode's hot reload in the last two, which runs only once its loading screen is drawn.
 
 ```bash
 python3 -I Tests/run.py game --headless
@@ -141,22 +141,22 @@ Each scenario starts the game in one state and checks it from there. Its setting
 
 | Scenario | Starts with | Checks | Headless |
 | --- | --- | --- | --- |
-| [`main`](#main) | No settings file | 278 | 219 |
+| [`main`](#main) | No settings file | 283 | 223 |
 | [`reload`](#reload) | The settings from `main` | 53 | 53 |
 | [`language`](#language) | The settings from `main`, at the main menu | 58 | 58 |
 | [`german`](#german) | The settings from `main`, at the main menu | 65 | 62 |
-| [`addon`](#addon) | The settings from `main`, with the add-on | 110 | 89 |
-| [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 51 | 51 |
-| [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 54 | 54 |
-| [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 61 | 61 |
-| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 109 | 89 |
-| [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 51 | 51 |
-| [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 54 | 54 |
-| [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 61 | 61 |
+| [`addon`](#addon) | The settings from `main`, with the add-on | 113 | 90 |
+| [`addon-off`](#addon-off) | The settings from `addon`, without the add-on | 54 | 54 |
+| [`addon-on`](#addon-on) | The settings from `addon-off`, with the add-on again | 56 | 56 |
+| [`addon-language`](#addon-language) | The settings from `addon-on`, with the add-on, at the main menu | 63 | 63 |
+| [`addon-last`](#the-addon-last-scenarios) | As `addon`, with the add-on loaded last | 112 | 90 |
+| [`addon-last-off`](#the-addon-last-scenarios) | The settings from `addon-last`, without the add-on | 54 | 54 |
+| [`addon-last-on`](#the-addon-last-scenarios) | The settings from `addon-last-off`, with the add-on last again | 56 | 56 |
+| [`addon-last-language`](#the-addon-last-scenarios) | The settings from `addon-last-on`, with the add-on last, at the main menu | 63 | 63 |
 | [`remove`](#remove) | The settings from `main`, with the remover | 12 | 12 |
 | [`restore`](#restore) | The settings from `remove`, without the remover | 50 | 50 |
-| [`save`](#save) | No settings file | 43 | 43 |
-| [`load`](#load) | The settings and the colony from `save`, at the main menu | 48 | 48 |
+| [`save`](#save) | No settings file | 44 | 44 |
+| [`load`](#load) | The settings and the colony from `save`, at the main menu | 51 | 51 |
 
 ### `main`
 
@@ -214,7 +214,8 @@ The buffs:
 
 - No preset of the Rebuffs tab changes a buff, and each is still recognized with buffs changed. The Buffs tab's Vanilla puts every buff back and leaves the penalties as they were. Any one value changed makes the buffs' settings custom.
 - At the game's limit of 1, a second marriage's mood buff replaces the first's. At 3, those of marriages to three people each count in full. The game's own code for a divorce then takes away all three, and the opinion buff about that spouse alone, as the tooltips of the two limits say.
-- Lovin' with two people counts in full for each, and twice with the same person, less the second time. Its opinion limit counts each person on their own and its mood limit everyone, and with either at 0, both buffs are off. Its mood and opinion each have a strength and share the duration.
+- With two spouses, the game's own code for the sale, the kidnapping and the death of one takes away the mood and opinion buffs of both marriages, as those tooltips say too. The spouse lost is a pawn of no faction who was never on the map.
+- Lovin' with two people counts in full for each, and twice with the same person, less the second time. Its opinion limit counts each person on their own and its mood limit everyone, and with either at 0, both buffs are off. Its mood and opinion each have a strength and share the duration. The mood strength applies to the stronger mood after a love enhancer too, which leaves the opinion alone. The harness gives that thought as the game's job does, without running the job.
 - With two people who go by the same name, the second's mood buff or penalty counts for less. At a limit of 1, a marriage to someone with the first spouse's name renews the first's buff.
 - Where the honeymoon phase gives mood too, as Way Better Romance has it, the event's tooltip lists that and each value's says what changes it. The opinion limit turns that mood off, and the mood limit and the strengths don't change it. The harness adds that mood for this, so the check needs no other mod. With a second stage that gives different mood, also with the first one null, the tooltips give each stage's, and a colonist gets that of the memory's own stage. Of three stages, they give all three, also where two give the same.
 - Where a thought's label is missing or empty, the event's tooltip names it by the next text it has: the stage's other label, the def's own label, another stage's label, then the `defName`.
@@ -254,7 +255,7 @@ Its page, drawn in the same space:
 - Its list of presets has every preset once.
 - The Buffs tab fits too, without scrolling and with every text in full, and has every button but those of a wedding's opinion and lovin's opinion duration. With texts far too long, it keeps its height and cuts them short.
 - Each tab offers every one of its tooltips, and none names the other tab's kind but its Vanilla button's.
-- A tab's name cut short has its full name as a tooltip, with the mouse over the tab.
+- A tab's name cut short has its full name as a tooltip, with the mouse over the tab. In a page so narrow that the game draws narrower tabs, that goes for a name that would fit in the settings window too.
 - Each tab keeps its own scroll position.
 
 The settings file:
@@ -273,20 +274,20 @@ The settings file:
 
 - The harness changes the language to English again twice, as choosing it in the options would, so the game clears every def and loads new ones without restarting. The first change comes as the game finishes loading, before the mod has applied its settings for the first time. The second comes at the main menu once it has, with no game running, as a player can.
 - A few seconds later the harness starts a quick-test colony. Starting it the moment the reload ended once stopped the engine with a fatal error ("stalled cross-thread pipe"), which a player can't do.
-- The game loaded new thoughts each time. The mod's events, which its settings page shows, hold the last ones, and the mod recorded the game's own values from them again.
+- The game loaded new thoughts each time, for the penalties and the buffs. The mod's events, which its settings page shows, hold the last ones, and the mod recorded the game's own values from them again.
 - No field of the mod, its settings or its own objects still holds a def from before.
 - The `reload` checks pass on them.
 
 ### `german`
 
 - Once startup is done, the harness changes the language to German, one of the game's own translations, with no game running, as a player can. A few seconds later it starts a quick-test colony.
-- The mod holds the game's six romance mood thoughts as the game loaded them then, each label translated and still naming the person.
-- Each event's tooltip keeps the German labels in their original case, including lower case after the person's name. The test translation uses German quotation marks around the mood label and leaves the opinion label unquoted.
+- The mod holds the thoughts of its penalties and buffs as the game loaded them then, each label translated and naming the person where the English one does.
+- The tooltip of each penalty and buff keeps the German labels in their original case, including lower case after the person's name. The test translation uses German quotation marks around the mood label and leaves the opinion label unquoted.
 - With a game limit of "no limit", the tooltip still finds the person in a German label.
 - The harness's partial German translation of the mod gives its first event a German name and description, which the page takes from its def, and the page shows the translated settings title and two translated values. Each name and description in the test translation reached its def, and the mod holds no def from before the change. For a text with no translation, the game falls back to English, which in dev mode it marks with accents.
 - The harness loads after the mod, so its German texts replace the mod's own, and the checks of the fallback and of every text's fit set the mod's other German texts aside. A German translation of the mod, whole or in part, can't fail these checks.
 - The startup checks and the `reload` checks pass.
-- When the game draws, the settings window opens in German and is saved as a screenshot, and both tabs of the page draw in its space with every button and, with the harness's translation, every text.
+- When the game draws, the settings window opens in German and is saved as a screenshot. Both tabs of the page draw in its space with every button they should have, with all the German texts there are and then with the harness's translation alone, which must fit whole.
 
 ### `addon`
 
@@ -330,6 +331,7 @@ Defaults and settings:
 - An event with no defaults in its def, and no limits saved, follows the game's limits. One whose def gives a mood default of 1 has it, and one whose def gives an opinion default of 2 has that, where the game's own is 3.
 - A mood limit and an opinion limit set to 0 for missing thoughts are each stored as 0.
 - Given limits of 2 and 0, the add-on's event holds three mood penalties from three people to 2 and has no opinion penalty, and with a mood strength of 50% and an opinion duration of 150%, the game has those. Its settings are saved under its `defName`, with no line for events at their defaults.
+- The add-on's buff gets an opinion limit of 3, a strength of 150% and a duration of 50%, which the game then has, and which are saved under its `defName` too.
 - Each preset sets only what the page shows. It leaves alone the values saved for a thought an event doesn't set or the game doesn't have, and for a duration another value sets, and the page still recognizes it.
 
 The page, only when the game draws:
@@ -338,6 +340,7 @@ The page, only when the game draws:
 - The page keeps to its space, its rows scrolling, with every button clear of the scrollbar. It has [-] and [+] only for the thoughts an event sets, and none for a duration another value sets, whose tooltip says so.
 - An event name cut short, with no description and no thought the game has, has the full name alone as its tooltip.
 - In a space too short for every event, the page keeps to that space, and its rows scroll in one column.
+- The Buffs tab fits with the add-on's buff, without scrolling. It has [-] and [+] for that buff's opinion and none for a mood, which it doesn't have, and it gives the current settings as Custom.
 
 Dev mode's hot reload, only when the game draws, as it waits for its loading screen:
 
@@ -348,12 +351,12 @@ Dev mode's hot reload, only when the game draws, as it waits for its loading scr
 
 - Before the game loaded any def, the harness applied settings of its own, as another mod's constructor can. The game has them once it has loaded its defs, the mod recorded the game's own values, not theirs, and the player's settings then apply again.
 - The add-on's events are gone, and `ProposalRejected` has the game's thought again. The startup checks pass, with no warnings.
-- The settings file still has the add-on event's limits, strength and duration. It keeps them when the Vanilla preset is applied and saved, which sets More or Less Rebuff's own penalties and leaves the buffs' values in the file, and when another limit is changed and saved.
+- The settings file still has the limits, strength and duration of the add-on's event, and its buff's. It keeps them when the Vanilla preset is applied and saved, which sets More or Less Rebuff's own penalties and leaves the buffs' values in the file. It also keeps them when the Buffs tab's Vanilla is, which puts More or Less Rebuff's own buffs back, and when another limit is changed and saved.
 
 ### `addon-on`
 
-- The add-on's event has the limits, strength and duration saved before the add-on was turned off, and the game uses them. Three mood penalties from three people leave 2, the opinion penalty is off, the mood penalty is halved, and the opinion one lasts half as long again.
-- More or Less Rebuff's own events keep the change made while the add-on was off, and their strengths and durations from `main`.
+- The add-on's event has the limits, strength and duration saved before the add-on was turned off, and the game uses them. Three mood penalties from three people leave 2, the opinion penalty is off, the mood penalty is halved, and the opinion one lasts half as long again. Its buff has the limit, strength and duration saved for it too.
+- More or Less Rebuff's own events keep the change made while the add-on was off, and their strengths and durations from `main`, as do its buffs.
 - Rejected proposals give the add-on's mood thought again, not the game's.
 
 ### `addon-language`
@@ -384,7 +387,8 @@ Dev mode's hot reload, only when the game draws, as it waits for its loading scr
 ### `save`
 
 - A colonist gains the Rebuffed event's opinion penalty from one person twice, which as in the game also gives its mood penalty, then its mood penalty from two others, at a strength of 50%, with limits of 3 and 2. That leaves three mood penalties, one about each person, and two opinion penalties.
-- The strengths then change to 200% for mood and 150% for opinion, the settings are written, and the colony is saved, with each penalty at an age of its own.
+- The colonist also gains the buff of lovin' with two people, at a strength of 50%, one of them with a love enhancer.
+- The strengths then change to 200% for mood and 150% for opinion, the settings are written, and the colony is saved, with each penalty and buff at an age of its own.
 - The startup checks pass.
 
 ### `load`
@@ -392,6 +396,7 @@ Dev mode's hot reload, only when the game draws, as it waits for its loading scr
 - The harness loads the colony from the main menu once the mod has applied the settings, with no game running, as after a restart. The startup checks pass, and the settings that `save` wrote apply.
 - The colonist has the same penalties, about the same people and as old as when saved. The mood penalties follow the mood strength set after they were gained, but the opinion penalties keep the strength they were gained with, which the save holds.
 - Another rebuff gives an opinion penalty at the current strength, and with the limits, the oldest opinion and mood penalties go.
+- The buffs of lovin' behave the same way, and the one with the love enhancer keeps its stronger mood. Lovin' with that person again gives a buff at the current strengths in its place, as its limit is 1 for each person.
 
 ## What it changes, and puts back
 
