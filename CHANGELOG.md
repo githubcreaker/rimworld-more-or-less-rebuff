@@ -10,7 +10,7 @@ The first release, for RimWorld 1.7. Needs no other mod.
 - In Options > Mod options > More or Less Rebuff, set how many of each event's mood penalty a colonist can have at once, and how many of its opinion penalty about the same person, where 0 turns a penalty off. Set each penalty's strength and duration too, from 10% to 200% of the game's own.
 - A Buffs tab has the same settings for three romance buffs: got married, got some lovin' and attended a wedding. They stay as in the game until you change them, and the tab's Vanilla button puts them back.
 - On the Rebuffs tab, presets set the penalties' limits: Vanilla, which also puts every strength and duration back to the game's own, Less Rebuff, the default, and Less Rebuff + opinion, where opinion penalties don't stack either.
-- Changes apply at once, in a game in progress too, except that opinion penalties and buffs colonists already have keep the strength they started with.
+- Changes apply at once, in a game in progress too, with two exceptions. Opinion penalties and buffs colonists already have keep the strength they started with, and lowering a limit doesn't take away penalties or buffs they already have.
 - Other mods can add their own romance events to the settings, penalties and buffs, in XML alone.
 - Translations can change the settings title, use the game's grammar in percentages and tooltips, and supply event names and descriptions. Tooltips keep the capitalization of thought labels and event names, and handle placeholders inside other placeholders in thought labels.
 

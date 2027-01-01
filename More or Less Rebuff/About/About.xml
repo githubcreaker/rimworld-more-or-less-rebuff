@@ -29,7 +29,7 @@ The settings are in Options > Mod options > More or Less Rebuff. The Rebuffs tab
 
 The Buffs tab has the same settings for getting married, getting some lovin' and attending a wedding. Its Vanilla button puts all three back to the game's own. Neither tab's presets change the other tab.
 
-Changes apply at once, in a game in progress too, except that opinion penalties and buffs colonists already have keep the strength they started with.
+Changes apply at once, in a game in progress too, with two exceptions. Opinion penalties and buffs colonists already have keep the strength they started with, and lowering a limit doesn't take away penalties or buffs they already have.
 
 Other mods can add their own romance events to the settings, penalties and buffs, in XML alone. See the source's README.
 
