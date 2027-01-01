@@ -3062,11 +3062,13 @@ namespace MLRTest
                         wrongLabels.Add(label + ", in: " + string.Join(" / ", lines));
                     }
                 }
-                // A wedding attended gives no opinion, so its tooltip ends with the mood.
-                CheckLabel(moodStage.label, lines.ElementAtOrDefault(opinionStage == null ? ^1 : ^2));
+                // The thoughts' lines follow the description and a blank line: the mood's, then the opinion's, if the event gives
+                // one. Where another mod has the opinion thought give mood too, a line for that comes last.
+                string[] thoughts = lines.Skip(Array.LastIndexOf(lines, "") + 1).ToArray();
+                CheckLabel(moodStage.label, thoughts.ElementAtOrDefault(0));
                 if (opinionStage != null)
                 {
-                    CheckLabel(opinionStage.labelSocial ?? opinionStage.label, lines.ElementAtOrDefault(^1));
+                    CheckLabel(opinionStage.labelSocial ?? opinionStage.label, thoughts.ElementAtOrDefault(1));
                 }
             }
             Check(wrongLabels.Count == 0 && goOn > 0, "the tooltip of each penalty and buff gives its German labels as they are, also those that go on in lower case after the person's name",
