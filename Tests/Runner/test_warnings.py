@@ -88,9 +88,9 @@ class StartupWarnings(unittest.TestCase):
             timeout=180,
         )
 
-    def check_log(self, scenario, entries, expected):
+    def check_log(self, scenario, entries, expected, *, level="Warning"):
         result = subprocess.run(
-            ["dotnet", "out/Probe.dll", scenario],
+            ["dotnet", "out/Probe.dll", scenario, level],
             input="".join(f"{count} {text}\n" for count, text in entries),
             text=True,
             cwd=self.root,
@@ -127,3 +127,26 @@ class StartupWarnings(unittest.TestCase):
     def test_only_mod_messages_count_without_the_addon(self):
         self.check_log("addon-off", [(8, "[Another mod] warning")], "PASS")
         self.check_log("main", [(2, WARNINGS[0])], "FAIL")
+
+    def test_only_warnings_with_the_mod_prefix_count(self):
+        entries = [(1, w) for w in WARNINGS]
+        for level in ("Message", "Error"):
+            with self.subTest(level=level):
+                self.check_log("addon", entries, "FAIL 0 warnings", level=level)
+                self.check_log("main", entries, "PASS", level=level)
+        self.check_log("main", [(2, "[Other] quoting " + WARNINGS[0])], "PASS")
+        self.check_log(
+            "addon", [(1, "[Other] " + w) for w in WARNINGS], "FAIL 0 warnings"
+        )
+
+    def test_each_entry_must_match_exactly_one_mistake(self):
+        warnings = WARNINGS.copy()
+        warnings[3] += ", left out"
+        warnings[4] = "[More or Less Rebuff] unrelated warning"
+        for scenario, loads in (("addon", 1), ("addon-language", 2)):
+            with self.subTest(scenario=scenario):
+                self.check_log(
+                    scenario,
+                    [(loads, w) for w in warnings],
+                    f"FAIL {10 * loads} warnings",
+                )

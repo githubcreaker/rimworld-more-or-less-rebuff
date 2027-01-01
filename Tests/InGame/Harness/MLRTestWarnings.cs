@@ -14,7 +14,8 @@ namespace MLRTest
         {
             // RimWorld can fold consecutive warnings into one entry. Count every occurrence, including those
             // from startup before the game component ran. Keep one copy of each entry for the failure report.
-            static bool Ours(LogMessage message) => message.text?.Contains("[More or Less Rebuff]") == true;
+            static bool Ours(LogMessage message) => message.type == LogMessageType.Warning
+                && message.text?.StartsWith("[More or Less Rebuff] ", System.StringComparison.Ordinal) == true;
             TestLogMark log = TestLogMark.FromStart;
             int count = log.Count(Ours);
             string Details() => count + " warnings: " + string.Join(" | ", log.Since().Where(Ours).Select(m => m.text));
@@ -39,6 +40,13 @@ namespace MLRTest
                     new[] { "MLRTest Bad Name", "settings file can't hold", "left out" }
                 };
                 var unmatched = new List<string>();
+                // A combined warning must not cover two mistakes while an unrelated one fills out the total.
+                foreach (LogMessage warning in log.Since().Where(Ours))
+                {
+                    int matches = expected.Count(words => words.All(warning.text.Contains));
+                    if (matches != 1)
+                        unmatched.Add(warning.text + " (matches " + matches + " mistakes)");
+                }
                 foreach (string[] words in expected)
                 {
                     int found = log.Count(m => Ours(m) && words.All(m.text.Contains));

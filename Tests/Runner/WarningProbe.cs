@@ -4,7 +4,7 @@ using System.Collections.Generic;
 // The real harness check and shared counter run against these game log entries.
 namespace Verse
 {
-    internal enum LogMessageType { Warning, Error }
+    internal enum LogMessageType { Message, Warning, Error }
     internal sealed record LogMessage(string text, int repeats, LogMessageType type = LogMessageType.Warning);
 
     internal static class Log
@@ -25,10 +25,11 @@ namespace MLRTest
         private static void Main(string[] args)
         {
             // Each line represents one retained entry, with the number of times the game logged it.
+            var level = Enum.Parse<Verse.LogMessageType>(args[1]);
             while (Console.ReadLine() is string line)
             {
                 int space = line.IndexOf(' ');
-                Verse.Log.Messages.Add(new Verse.LogMessage(line[(space + 1)..], int.Parse(line[..space])));
+                Verse.Log.Messages.Add(new Verse.LogMessage(line[(space + 1)..], int.Parse(line[..space]), level));
             }
             new MLRTestComponent { scenario = args[0] }.CheckStartupWarnings();
         }
