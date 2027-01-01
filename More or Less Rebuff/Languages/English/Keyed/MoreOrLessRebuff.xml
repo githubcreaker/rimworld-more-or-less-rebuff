@@ -96,7 +96,7 @@
   <MoreOrLessRebuff_MoodByStageTip>In the game, "{0}" also gives mood for {2}, which depends on its stage: {1}.</MoreOrLessRebuff_MoodByStageTip>
   <MoreOrLessRebuff_OpinionTip>In the game, "{0}" gives {1} opinion of them for {2}.</MoreOrLessRebuff_OpinionTip>
 
-  <MoreOrLessRebuff_Footnote>Changes apply at once, in a game in progress too, though opinion strength applies only to new penalties. Lowering a limit doesn't take away penalties colonists already have. The extra ones go the next time the colonist gets the same penalty (for opinion, about the same person), or when they wear off.</MoreOrLessRebuff_Footnote>
+  <MoreOrLessRebuff_Footnote>Mood strength and both durations apply immediately, including to existing penalties. Opinion strength applies only to new penalties. Lowering a limit, even to 0, leaves existing penalties in place. Extras wear off or are removed the next time the colonist gets the same penalty (for opinion, about the same person).</MoreOrLessRebuff_Footnote>
 
   <!-- The Buffs tab's own versions of the texts above with the same name but for Buff_, in the same places and with the same values. -->
 
@@ -116,6 +116,6 @@
   <MoreOrLessRebuff_Buff_OpinionStrengthTip>{0} opinion, where the game has {1}. Only new buffs get this strength, and the ones colonists already have keep theirs.</MoreOrLessRebuff_Buff_OpinionStrengthTip>
   <!-- Added to an opinion strength's tooltip when the buff isn't a whole number. -->
   <MoreOrLessRebuff_Buff_OpinionRounded_Desc>The game counts opinion in whole numbers. It adds up the buffs a colonist has from this thought about the same person, those of each stage on their own where the thought's stages don't stack, and rounds each total before adding it to the opinion, but never to less than 1 point.</MoreOrLessRebuff_Buff_OpinionRounded_Desc>
-  <MoreOrLessRebuff_Buff_Footnote>Changes apply at once, in a game in progress too, though opinion strength applies only to new buffs. Lowering a limit doesn't take away buffs colonists already have. The extra ones go the next time the colonist gets the same buff (for opinion, about the same person), or when they wear off.</MoreOrLessRebuff_Buff_Footnote>
+  <MoreOrLessRebuff_Buff_Footnote>Mood strength and both durations apply immediately, including to existing buffs. Opinion strength applies only to new buffs. Lowering a limit, even to 0, leaves existing buffs in place. Extras wear off or are removed the next time the colonist gets the same buff (for opinion, about the same person).</MoreOrLessRebuff_Buff_Footnote>
 
 </LanguageData>
