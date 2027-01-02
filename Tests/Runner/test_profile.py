@@ -71,6 +71,7 @@ class RebuffProfile(unittest.TestCase):
 
     def test_harness_references_the_mod_project_without_harmony(self):
         project = ET.parse(GAME / "Harness/MLRTestHarness.csproj")
+        self.assertIsNone(project.find(".//RimWorldUseHarmony"))
         self.assertEqual(
             [
                 (item.get("Include"), item.findtext("Private"))
