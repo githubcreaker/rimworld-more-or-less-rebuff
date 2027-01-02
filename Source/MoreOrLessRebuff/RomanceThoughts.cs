@@ -27,10 +27,10 @@ namespace MoreOrLessRebuff
         /// that isn't a memory or that an earlier event sets already. A thought the game doesn't have stays named, with
         /// a null <see cref="MoodDef"/>.
         /// </summary>
-        public readonly string moodDefName;
+        public readonly string? moodDefName;
 
         /// <summary>The <c>defName</c> of the opinion thought the event sets, or null, as <see cref="moodDefName"/>.</summary>
-        public readonly string opinionDefName;
+        public readonly string? opinionDefName;
 
         /// <summary>The event's def.</summary>
         public RomanceEventDef Def { get; }
@@ -39,7 +39,7 @@ namespace MoreOrLessRebuff
         public string Label => Def.label.NullOrEmpty() ? key : Def.LabelCap.Resolve();
 
         /// <summary>What the event is, from its def, which starts its tooltip on the page; null if it has none.</summary>
-        public string Description => Def.description;
+        public string? Description => Def.description;
 
         /// <summary>
         /// Whether the event is a buff, on the page's Buffs tab, or a penalty, on its Rebuffs tab, as its def says
@@ -60,10 +60,10 @@ namespace MoreOrLessRebuff
         // tests set them through InternalsVisibleTo.
 
         /// <summary>The mood thought, found once the game has loaded its defs; null if the event sets none or the game has none.</summary>
-        public ThoughtDef MoodDef { get; internal set; }
+        public ThoughtDef? MoodDef { get; internal set; }
 
         /// <summary>The opinion thought, found once the game has loaded its defs; null if the event sets none or the game has none.</summary>
-        public ThoughtDef OpinionDef { get; internal set; }
+        public ThoughtDef? OpinionDef { get; internal set; }
 
         /// <summary>
         /// The mood thought's <see cref="ThoughtDef.stackLimit"/> before this mod changed it, as the last load left it:
@@ -102,8 +102,8 @@ namespace MoreOrLessRebuff
         // The other event, if any, whose limit applies to this event's mood thought: the one whose opinion thought it is,
         // which is this one where it names one thought for both. The game keeps a memory only while both its limits allow
         // it. Likewise for the opinion thought, which may be another event's mood thought. Set by RomanceThoughts.FindDefs.
-        internal RomanceThought MoodThoughtAlsoOpinionOf { get; set; }
-        internal RomanceThought OpinionThoughtAlsoMoodOf { get; set; }
+        internal RomanceThought? MoodThoughtAlsoOpinionOf { get; set; }
+        internal RomanceThought? OpinionThoughtAlsoMoodOf { get; set; }
 
         /// <summary>
         /// The game's own mood effect, or opinion offset, of a stage of the event's thought: as recorded, or as it is now
@@ -133,7 +133,7 @@ namespace MoreOrLessRebuff
         // Records the game's own value of every stage of both thoughts.
         internal void RecordVanillaValues()
         {
-            foreach ((ThoughtDef def, bool opinion) in new[] { (MoodDef, false), (OpinionDef, true) })
+            foreach ((ThoughtDef? def, bool opinion) in new[] { (MoodDef, false), (OpinionDef, true) })
             {
                 foreach (ThoughtStage stage in def?.stages ?? Enumerable.Empty<ThoughtStage>())
                 {
@@ -145,7 +145,7 @@ namespace MoreOrLessRebuff
             }
         }
 
-        private float[] VanillaValues(ThoughtDef def, bool opinion) => def?.stages == null
+        private float[] VanillaValues(ThoughtDef? def, bool opinion) => def?.stages == null
             ? Array.Empty<float>()
             : def.stages.Select(stage => stage == null ? float.NaN : VanillaValue(stage, opinion)).ToArray();
 
@@ -168,7 +168,7 @@ namespace MoreOrLessRebuff
         internal (RomanceThought Event, bool Opinion) MoodDurationSetBy { get; set; }
         internal (RomanceThought Event, bool Opinion) OpinionDurationSetBy { get; set; }
 
-        internal RomanceThought(RomanceEventDef def, string moodDefName, string opinionDefName, int defaultMoodLimit, int defaultOpinionLimit)
+        internal RomanceThought(RomanceEventDef def, string? moodDefName, string? opinionDefName, int defaultMoodLimit, int defaultOpinionLimit)
         {
             Def = def;
             key = def.defName;
@@ -249,7 +249,7 @@ namespace MoreOrLessRebuff
         }
 
         /// <summary>The event with this key (its def's <c>defName</c>), or null if the game has none.</summary>
-        public static RomanceThought Named(string key)
+        public static RomanceThought? Named(string key)
         {
             ArgumentNullException.ThrowIfNull(key);
             FindDefs();
@@ -264,7 +264,7 @@ namespace MoreOrLessRebuff
 
         // The settings Apply was given before or while the game loaded its defs, before OnDefsLoaded recorded the game's
         // values, which applies them then.
-        private static MoreOrLessRebuffSettings deferred;
+        private static MoreOrLessRebuffSettings? deferred;
 
         /// <summary>
         /// Makes the events from the game's <see cref="RomanceEventDef"/>s, finds their thoughts and records their limits,
@@ -293,8 +293,8 @@ namespace MoreOrLessRebuff
             // that it gives: as mood or opinion, of this event or an earlier one.
             Dictionary<ThoughtDef, (RomanceThought, bool)> durations = new Dictionary<ThoughtDef, (RomanceThought, bool)>();
             List<RomanceEventDef> defs = DefDatabase<RomanceEventDef>.AllDefsListForReading;
-            string own = MoreOrLessRebuffMod.PackageId;
-            static bool Own(RomanceEventDef d, string own) => d.modContentPack != null && d.modContentPack.PackageId == own;
+            string? own = MoreOrLessRebuffMod.PackageId;
+            static bool Own(RomanceEventDef d, string? own) => d.modContentPack != null && d.modContentPack.PackageId == own;
             foreach (RomanceEventDef def in defs.Where(d => Own(d, own)).Concat(defs.Where(d => !Own(d, own))))
             {
                 // The game keeps one def per `defName`, so this is only a guard.
@@ -310,8 +310,8 @@ namespace MoreOrLessRebuff
                         + " A defName should have only letters, numbers, underscores and dashes.");
                     continue;
                 }
-                string mood = Claim(def, def.MoodThought, false, moodOwners, opinionOwners, out ThoughtDef moodDef);
-                string opinion = Claim(def, def.OpinionThought, true, opinionOwners, moodOwners, out ThoughtDef opinionDef);
+                string? mood = Claim(def, def.MoodThought, false, moodOwners, opinionOwners, out ThoughtDef? moodDef);
+                string? opinion = Claim(def, def.OpinionThought, true, opinionOwners, moodOwners, out ThoughtDef? opinionDef);
                 if (mood == null && opinion == null)
                 {
                     Warn(def.MoodThought.NullOrEmpty() && def.OpinionThought.NullOrEmpty()
@@ -359,7 +359,7 @@ namespace MoreOrLessRebuff
 
         // The effect that sets a thought's duration: the first on the page that the thought gives, which is this one if no
         // earlier one does; this one where the game has no such thought.
-        private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef def, (RomanceThought, bool) effect)
+        private static (RomanceThought, bool) DurationSetter(Dictionary<ThoughtDef, (RomanceThought, bool)> setters, ThoughtDef? def, (RomanceThought, bool) effect)
         {
             if (def == null)
             {
@@ -377,8 +377,8 @@ namespace MoreOrLessRebuff
         /// opinion (<paramref name="otherOwners"/>), but only on the same tab: the page then says their limits and duration
         /// go together, which a player couldn't follow from one tab to the other.
         /// </summary>
-        private static string Claim(RomanceEventDef def, string name, bool opinion, Dictionary<ThoughtDef, RomanceEventDef> owners,
-            Dictionary<ThoughtDef, RomanceEventDef> otherOwners, out ThoughtDef found)
+        private static string? Claim(RomanceEventDef def, string? name, bool opinion, Dictionary<ThoughtDef, RomanceEventDef> owners,
+            Dictionary<ThoughtDef, RomanceEventDef> otherOwners, out ThoughtDef? found)
         {
             found = null;
             if (name.NullOrEmpty())
@@ -386,7 +386,7 @@ namespace MoreOrLessRebuff
                 return null;
             }
             string kind = opinion ? "opinion" : "mood";
-            ThoughtDef thought = DefDatabase<ThoughtDef>.GetNamedSilentFail(name);
+            ThoughtDef? thought = DefDatabase<ThoughtDef>.GetNamedSilentFail(name);
             if (thought == null)
             {
                 Warn("The game has no thought " + name + ", the " + kind + " thought of the romance event " + def.defName + ", so its " + kind + " setting does nothing.");
@@ -405,7 +405,7 @@ namespace MoreOrLessRebuff
                 Warn(name + ", the opinion thought of the romance event " + def.defName + ", isn't a social thought, the only kind that gives an opinion of someone, so the event leaves it alone.");
                 return null;
             }
-            if (owners.TryGetValue(thought, out RomanceEventDef owner))
+            if (owners.TryGetValue(thought, out RomanceEventDef? owner))
             {
                 Warn("The romance events " + owner.defName + " and " + def.defName + " both name " + name + " as their " + kind + " thought: "
                     + owner.defName + " sets its limit, strength and duration, and " + def.defName + " leaves it alone.");
@@ -532,7 +532,7 @@ namespace MoreOrLessRebuff
             }
             applyPending = false;
             defsFound = false;
-            MoreOrLessRebuffSettings settings = deferred ?? MoreOrLessRebuffMod.Settings;
+            MoreOrLessRebuffSettings? settings = deferred ?? MoreOrLessRebuffMod.Settings;
             deferred = null;
             if (settings == null)
             {

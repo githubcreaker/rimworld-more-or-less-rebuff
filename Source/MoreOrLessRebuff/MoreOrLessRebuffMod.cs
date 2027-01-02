@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Verse;
 
@@ -5,15 +6,15 @@ namespace MoreOrLessRebuff
 {
     public class MoreOrLessRebuffMod : Mod
     {
-        /// <summary>The settings, loaded when the game creates the mod, before it loads its defs.</summary>
-        public static MoreOrLessRebuffSettings Settings { get; private set; }
+        /// <summary>Null until the game creates the mod and loads its settings, before it loads its defs.</summary>
+        public static MoreOrLessRebuffSettings? Settings { get; private set; }
 
         /// <summary>
         /// This mod's package ID, whose own romance events come first on the settings page. Kept rather than the content
         /// pack: each time the game loads its defs, as after a change of language, it makes new packs for the mods, whose
         /// defs then name the new one, while it keeps this object, made with the first.
         /// </summary>
-        internal static string PackageId { get; private set; }
+        internal static string? PackageId { get; private set; }
 
         public MoreOrLessRebuffMod(ModContentPack content) : base(content)
         {
@@ -24,13 +25,24 @@ namespace MoreOrLessRebuff
         /// <summary>The mod's name in Options > Mod options, and the title of its settings window.</summary>
         public override string SettingsCategory() => "MoreOrLessRebuff_SettingsCategory".Translate();
 
-        public override void DoSettingsWindowContents(Rect inRect) => SettingsWindow.Draw(inRect, Settings);
+        // The game draws and saves the settings only after the constructor has loaded them.
+        private static MoreOrLessRebuffSettings LoadedSettings
+        {
+            get
+            {
+                MoreOrLessRebuffSettings? settings = Settings;
+                ArgumentNullException.ThrowIfNull(settings);
+                return settings;
+            }
+        }
+
+        public override void DoSettingsWindowContents(Rect inRect) => SettingsWindow.Draw(inRect, LoadedSettings);
 
         /// <summary>Called when the settings window closes.</summary>
         public override void WriteSettings()
         {
             base.WriteSettings();
-            RomanceThoughts.Apply(Settings);
+            RomanceThoughts.Apply(LoadedSettings);
         }
     }
 

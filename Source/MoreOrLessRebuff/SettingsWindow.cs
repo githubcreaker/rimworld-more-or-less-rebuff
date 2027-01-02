@@ -70,7 +70,7 @@ namespace MoreOrLessRebuff
         internal static bool BuffsTab { get; set; }
 
         // The page's tabs, Rebuffs, then Buffs: made when it is first drawn, by when the game has loaded the tabs' texture.
-        private static List<PageTab> tabs;
+        private static List<PageTab>? tabs;
 
         // How far the rows of each tab, Rebuffs, then Buffs, are scrolled.
         private static readonly Vector2[] scrollPositions = new Vector2[2];
@@ -86,8 +86,8 @@ namespace MoreOrLessRebuff
         // The percentages as the page shows them, as it draws two dozen several times a frame. They are kept with what they
         // were made from: the language's format, and its worker, which has the last word on every text the game formats.
         private static readonly Dictionary<int, string> percentTexts = new Dictionary<int, string>();
-        private static string percentFormat;
-        private static LanguageWorker percentWorker;
+        private static string? percentFormat;
+        private static LanguageWorker? percentWorker;
 
         /// <summary>A limit as the page shows it: the number, "off" for 0, or "no limit" for a negative limit.</summary>
         public static string LimitText(int limit) => limit switch
@@ -108,7 +108,7 @@ namespace MoreOrLessRebuff
                 percentFormat = format.RawText;
                 percentWorker = worker;
             }
-            if (!percentTexts.TryGetValue(percent, out string text))
+            if (!percentTexts.TryGetValue(percent, out string? text))
             {
                 text = format.Formatted(percent).Resolve();
                 percentTexts[percent] = text;
@@ -174,7 +174,7 @@ namespace MoreOrLessRebuff
             const float gap = 10f;
             float buttonWidth = (presetRow.width - gap * (presets.Count - 1)) / presets.Count;
             bool changed = false;
-            string current;
+            string? current;
             if (buffs)
             {
                 if (PresetButton(new Rect(presetRow.x, presetRow.y, buttonWidth, presetRow.height), vanilla, "MoreOrLessRebuff_Buff_Preset_Vanilla_Desc", toCaller))
@@ -284,9 +284,9 @@ namespace MoreOrLessRebuff
 
             public bool Buffs { get; }
 
-            public string Tip { get; set; }
+            public string? Tip { get; set; }
 
-            public override string GetTip() => Tip;
+            public override string? GetTip() => Tip;
         }
 
         /// <summary>
@@ -504,7 +504,7 @@ namespace MoreOrLessRebuff
             {
                 return true;
             }
-            RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
+            RomanceThought? other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
             if (other != null)
             {
                 return (opinion ? settings.MoodLimit(other) : settings.OpinionLimit(other)) == 0;
@@ -515,7 +515,7 @@ namespace MoreOrLessRebuff
         // The thought's other limit, which no effect on the page sets: for an opinion thought, how many of it a colonist
         // can have from anyone (`stackLimit`); for a mood thought, about the same person (`stackLimitForSameOtherPawn`).
         // Null where the game has no such thought.
-        private static int? OwnOtherLimit(ThoughtDef def, bool opinion) => def == null ? null : opinion ? def.stackLimit : def.stackLimitForSameOtherPawn;
+        private static int? OwnOtherLimit(ThoughtDef? def, bool opinion) => def == null ? null : opinion ? def.stackLimit : def.stackLimitForSameOtherPawn;
 
         /// <summary>
         /// Whether the game merges a new memory of the thought into one the colonist has, as it does for an ordinary
@@ -539,7 +539,7 @@ namespace MoreOrLessRebuff
         /// </summary>
         private static string NoLimitKey(ThoughtDef def)
         {
-            string first = null;
+            string? first = null;
             bool allName = true, noneName = true, oneLabel = true;
             foreach (ThoughtStage stage in def.stages ?? Enumerable.Empty<ThoughtStage>())
             {
@@ -627,7 +627,7 @@ namespace MoreOrLessRebuff
             Text.Anchor = TextAnchor.UpperLeft;
             if (ShowsTip(cell))
             {
-                string tip = CellTip(t, settings, opinion, column);
+                string? tip = CellTip(t, settings, opinion, column);
                 if (tip != null || !fits)
                 {
                     TooltipHandler.TipRegion(cell, tip == null ? text : WithFullText(text, fits, tip));
@@ -660,10 +660,10 @@ namespace MoreOrLessRebuff
         /// where that first stage is null and the effect isn't off. Where the event's opinion thought gives mood that the page
         /// has no row for (<see cref="UnlistedMood"/>), each value's ends with what changes that.
         /// </summary>
-        internal static string CellTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
+        internal static string? CellTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
-            string tip = ValueTip(t, settings, opinion, column);
-            string mood = UnlistedMood(t, out bool byStage);
+            string? tip = ValueTip(t, settings, opinion, column);
+            string? mood = UnlistedMood(t, out bool byStage);
             if (mood == null || (opinion ? t.OpinionDef : t.MoodDef) == null)
             {
                 return tip;
@@ -679,7 +679,7 @@ namespace MoreOrLessRebuff
         /// (<paramref name="byStage"/>), the effect of each in their order, such as "0 / 0 / +15", as a colonist gets that of the
         /// memory's own stage; a null stage gives none. Null if no stage has one.
         /// </summary>
-        private static string UnlistedMood(RomanceThought t, out bool byStage)
+        private static string? UnlistedMood(RomanceThought t, out bool byStage)
         {
             byStage = false;
             if (t.OpinionThoughtAlsoMoodOf != null || t.OpinionDef == null || t.OpinionDef.stages.NullOrEmpty())
@@ -697,24 +697,24 @@ namespace MoreOrLessRebuff
         }
 
         // A value's tooltip but for the mood that the event's opinion thought gives: see CellTip.
-        private static string ValueTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
+        private static string? ValueTip(RomanceThought t, MoreOrLessRebuffSettings settings, bool opinion, int column)
         {
-            ThoughtDef def = opinion ? t.OpinionDef : t.MoodDef;
+            ThoughtDef? def = opinion ? t.OpinionDef : t.MoodDef;
             if (def == null)
             {
                 return null;
             }
-            string tip;
+            string? tip;
             switch (column)
             {
                 case Limit:
                     tip = AsWritten("MoreOrLessRebuff_LimitTip", LimitText(opinion ? t.VanillaOpinionLimit : t.VanillaMoodLimit));
-                    string note = opinion ? t.Def.OpinionLimitNote : t.Def.MoodLimitNote;
+                    string? note = opinion ? t.Def.OpinionLimitNote : t.Def.MoodLimitNote;
                     if (!note.NullOrEmpty())
                     {
                         tip += "\n\n" + note;
                     }
-                    RomanceThought other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
+                    RomanceThought? other = opinion ? t.OpinionThoughtAlsoMoodOf : t.MoodThoughtAlsoOpinionOf;
                     if (other != null)
                     {
                         tip += "\n\n" + AsWritten(opinion
@@ -739,7 +739,7 @@ namespace MoreOrLessRebuff
                     }
                     return tip;
                 case Strength:
-                    ThoughtStage first = FirstStage(def);
+                    ThoughtStage? first = FirstStage(def);
                     if (first == null)
                     {
                         // No effect to give, but while the effect is off, the tooltip still says what the strength does.
@@ -866,7 +866,7 @@ namespace MoreOrLessRebuff
             }
             LastDrawFitted = false;
             (string, float, GameFont, float, string) key = (text, width, Text.Font, Prefs.UIScale, LanguageDatabase.activeLanguage.folderName);
-            if (!shortened.TryGetValue(key, out string result))
+            if (!shortened.TryGetValue(key, out string? result))
             {
                 // Only a few texts are ever cut short, but a new language brings new ones.
                 if (shortened.Count >= 100)
@@ -921,7 +921,7 @@ namespace MoreOrLessRebuff
             Event.current.type == EventType.Repaint && (Mouse.IsOver(rect) || DebugViewSettings.drawTooltipEdges);
 
         /// <summary>A tooltip: the description, after the full text of its label and a blank line if that was cut short.</summary>
-        private static string WithFullText(string label, bool fits, string description) =>
+        private static string? WithFullText(string label, bool fits, string? description) =>
             fits ? description : description.NullOrEmpty() ? label : label + "\n\n" + description;
 
         /// <summary>
@@ -935,25 +935,24 @@ namespace MoreOrLessRebuff
             ArgumentNullException.ThrowIfNull(t);
             StringBuilder tip = new StringBuilder(t.Description ?? "");
             string separator = tip.Length > 0 ? "\n\n" : "";
-            ThoughtStage mood = FirstStage(t.MoodDef);
-            if (mood != null)
+            if (t.MoodDef is ThoughtDef moodDef && FirstStage(moodDef) is ThoughtStage mood)
             {
-                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", ThoughtLabel(t.MoodDef, mood, false),
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_MoodTip", ThoughtLabel(moodDef, mood, false),
                     Effect(t.VanillaValue(mood, false)), Days(t.VanillaMoodDays)));
                 separator = "\n";
             }
-            ThoughtStage opinion = FirstStage(t.OpinionDef);
-            if (opinion != null)
+            ThoughtDef? opinionDef = t.OpinionDef;
+            if (opinionDef != null && FirstStage(opinionDef) is ThoughtStage opinion)
             {
-                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", ThoughtLabel(t.OpinionDef, opinion, true),
+                tip.Append(separator).Append(AsWritten("MoreOrLessRebuff_OpinionTip", ThoughtLabel(opinionDef, opinion, true),
                     Effect(t.VanillaValue(opinion, true)), Days(t.VanillaOpinionDays)));
                 separator = "\n";
             }
-            string alsoMood = UnlistedMood(t, out bool byStage);
-            if (alsoMood != null)
+            string? alsoMood = UnlistedMood(t, out bool byStage);
+            if (alsoMood != null && opinionDef != null)
             {
                 tip.Append(separator).Append(AsWritten(byStage ? "MoreOrLessRebuff_MoodByStageTip" : "MoreOrLessRebuff_MoodTip",
-                    ThoughtLabel(t.OpinionDef, t.OpinionDef.stages.First(stage => stage != null), false), alsoMood, Days(t.VanillaOpinionDays)));
+                    ThoughtLabel(opinionDef, opinionDef.stages.First(stage => stage != null), false), alsoMood, Days(t.VanillaOpinionDays)));
             }
             return tip.ToString();
         }
@@ -967,10 +966,10 @@ namespace MoreOrLessRebuff
         private static string AsWritten(string key, params NamedArgument[] args) => ((string)("{{}" + key.Translate().RawText).Formatted(args)).Substring(1);
 
         /// <summary>
-        /// The stage colonists get: a memory thought's first, unless code forces another. Null if the thought is missing or
-        /// its first stage is null, which the game allows (a colonist with such a thought gets no effect from it).
+        /// Colonists get a memory thought's first stage unless code forces another. Returns null if the thought has
+        /// no stages or its first stage is null, which the game allows.
         /// </summary>
-        private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
+        private static ThoughtStage? FirstStage(ThoughtDef def) => def.stages.NullOrEmpty() ? null : def.stages[0];
 
         /// <summary>
         /// A thought's name in a tooltip: the stage's label, or for an opinion (<paramref name="social"/>) its
@@ -1010,7 +1009,7 @@ namespace MoreOrLessRebuff
         /// A label, such as "rebuffed by ...", with "..." for each person, and every form of a word that depends on a
         /// person's gender.
         /// </summary>
-        private static string StageLabel(string label)
+        private static string StageLabel(string? label)
         {
             // From the inside out, as the game does. Each round takes out at least one pair of braces and adds none.
             string text = label ?? "";

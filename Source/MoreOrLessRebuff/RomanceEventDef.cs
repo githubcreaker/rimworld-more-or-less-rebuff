@@ -21,13 +21,13 @@ namespace MoreOrLessRebuff
         // nor the properties auto-properties, whose fields have other names.
         // ReSharper disable ConvertToConstant.Local, FieldCanBeMadeReadOnly.Local, ConvertToAutoProperty
 #pragma warning disable CS0649
-        private string moodThought;
-        private string opinionThought;
+        private string? moodThought;
+        private string? opinionThought;
         private bool buff;
         [MustTranslate]
-        private string moodLimitNote;
+        private string? moodLimitNote;
         [MustTranslate]
-        private string opinionLimitNote;
+        private string? opinionLimitNote;
 #pragma warning restore CS0649
         private int defaultMoodLimit = MoreOrLessRebuffSettings.Vanilla;
         private int defaultOpinionLimit = MoreOrLessRebuffSettings.Vanilla;
@@ -36,14 +36,14 @@ namespace MoreOrLessRebuff
         /// The <c>defName</c> of the mood thought the event gives, whose <see cref="RimWorld.ThoughtDef.stackLimit"/> the page
         /// sets: how many a colonist can have at once, from anyone. Null if it gives none.
         /// </summary>
-        public string MoodThought => moodThought;
+        public string? MoodThought => moodThought;
 
         /// <summary>
         /// The <c>defName</c> of the opinion thought the event gives, whose
         /// <see cref="RimWorld.ThoughtDef.stackLimitForSameOtherPawn"/> the page sets: how many a colonist can have about
         /// the same person. Null if it gives none.
         /// </summary>
-        public string OpinionThought => opinionThought;
+        public string? OpinionThought => opinionThought;
 
         /// <summary>
         /// The mood limit for a player who hasn't changed it: <see cref="MoreOrLessRebuffSettings.Vanilla"/> (-1, the default)
@@ -64,10 +64,10 @@ namespace MoreOrLessRebuff
         /// What a player should know about the event's mood limit in particular, which its tooltip adds after the game's
         /// own; null if there is nothing.
         /// </summary>
-        public string MoodLimitNote => moodLimitNote;
+        public string? MoodLimitNote => moodLimitNote;
 
         /// <summary>The same for the event's opinion limit, as <see cref="MoodLimitNote"/>.</summary>
-        public string OpinionLimitNote => opinionLimitNote;
+        public string? OpinionLimitNote => opinionLimitNote;
         // ReSharper restore ConvertToConstant.Local, FieldCanBeMadeReadOnly.Local, ConvertToAutoProperty
     }
 }
