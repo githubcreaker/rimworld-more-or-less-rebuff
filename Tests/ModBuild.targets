@@ -1,4 +1,4 @@
-<Project>
+<Project TreatAsLocalProperty="HarmonyAssembly">
   <!-- The mod imports its local copy. Keep it in sync with pins update. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -41,14 +41,19 @@
            Text="RimWorld 1.7's Assembly-CSharp.dll and UnityStubs.dll are required in '$(_RimWorldDir)'. Pass -p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot; or -p:RimWorldManagedDir=&quot;/path/to/folder&quot;." />
   </Target>
 
-  <!-- Passing a path in CI doesn't opt a project into Harmony. -->
-  <PropertyGroup Condition="'$(RimWorldUseHarmony)' == 'true' And '$(HarmonyAssembly)' == '' And '$(_RimWorldInstall)' != ''">
-    <HarmonyAssembly>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_RimWorldInstall)../../workshop/content/294100/2009463077/1.7/Assemblies/0Harmony.dll'))</HarmonyAssembly>
+  <!-- Resolve both command-line spellings in every opted-in project. Solution
+       builds must agree on a relative path even when projects live apart. -->
+  <PropertyGroup Condition="'$(RimWorldUseHarmony)' == 'true'">
+    <HarmonyAssembly Condition="'$(HarmonyDll)' != '' And ('$(HarmonyAssembly)' == '' Or '$(RimWorldPreferHarmonyDll)' == 'true')">$(HarmonyDll)</HarmonyAssembly>
+    <_HarmonySolutionDir Condition="'$(SolutionDir)' != '*Undefined*'">$(SolutionDir)</_HarmonySolutionDir>
+    <HarmonyAssembly Condition="'$(HarmonyAssembly)' != '' And '$(_HarmonySolutionDir)' != ''">$([MSBuild]::NormalizePath('$(_HarmonySolutionDir)', '$(HarmonyAssembly)'))</HarmonyAssembly>
+    <_HarmonyOverride>$(HarmonyAssembly)</_HarmonyOverride>
+    <HarmonyAssembly Condition="'$(HarmonyAssembly)' == '' And '$(_RimWorldInstall)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(_RimWorldInstall)../../workshop/content/294100/2009463077/1.7/Assemblies/0Harmony.dll'))</HarmonyAssembly>
   </PropertyGroup>
   <ItemGroup Condition="'$(RimWorldUseHarmony)' == 'true'">
     <Reference Include="0Harmony" HintPath="$(HarmonyAssembly)" Private="false" />
   </ItemGroup>
   <Target Name="CheckHarmonyAssembly" BeforeTargets="ResolveAssemblyReferences" Condition="'$(RimWorldUseHarmony)' == 'true'">
-    <Error Condition="!Exists('$(HarmonyAssembly)')" Text="Harmony's 0Harmony.dll was not found at '$(HarmonyAssembly)'. Subscribe to Harmony on the Steam Workshop or pass -p:HarmonyAssembly=&quot;/path/to/0Harmony.dll&quot;." />
+    <Error Condition="!Exists('$(HarmonyAssembly)')" Text="Harmony's 0Harmony.dll was not found at '$(HarmonyAssembly)'. Subscribe to Harmony on the Steam Workshop or pass -p:HarmonyAssembly=&quot;/path/to/0Harmony.dll&quot; or -p:HarmonyDll=&quot;/path/to/0Harmony.dll&quot;." />
   </Target>
 </Project>

@@ -269,6 +269,13 @@ python3 -I Tests/run.py test-runner --all
 python3 -I Tests/run.py test-deploy
 ```
 
+Before the first group, `test-runner --all` runs the [property tests](Tests/Properties)
+once with the installed game's DLLs. They check percentage steps, missing thoughts and limit settings
+with 256 generated cases per rule. To run them alone without starting
+RimWorld, use `python3 -I Tests/run.py test-properties`. If a case fails,
+the output includes the command to repeat it. GitHub compiles these tests
+with reference assemblies and leaves execution to the local rehearsal.
+
 The [profile tests](Tests/Runner/test_profile.py) check the settings each scenario inherits, the order of the add-on and the remover, and the arguments the harness needs. The [warning tests](Tests/Runner/test_warnings.py) run the harness's check of the mod's startup warnings on made-up log entries. They need the .NET SDK and are skipped on a computer without it. The shared runner uses a stand-in for RimWorld to rehearse all 32 scenarios in 31 launches with the installed game's DLLs. Use `python3 -I Tests/run.py game` to run the actual checks in RimWorld.
 
 `test-deploy` exercises both `python3 -I Tests/run.py deploy` and the build's `DeployToRimWorld` option on temporary copies. It checks that a deployment mirrors the mod, leaves the rest of `Mods` alone and changes nothing when a safety check fails.
