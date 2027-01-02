@@ -38,6 +38,7 @@ class RebuffProfile(unittest.TestCase):
         self.profile = tomllib.loads((GAME / "runner.toml").read_text(encoding="utf-8"))
         release = TESTS / "Release/release.toml"
         settings = tomllib.loads(release.read_text(encoding="utf-8"))
+        self.build = settings["build"]
         self.mod = settings["mod"]
         self.tests = settings["tests"]
 
@@ -56,6 +57,16 @@ class RebuffProfile(unittest.TestCase):
         self.assertEqual(
             self.mod["copies"]["About/ModIcon.png"],
             "Assets/Icons/ModIcon-GreenSigns.png",
+        )
+
+    def test_mod_build_needs_no_harmony_and_grants_the_harness_access(self):
+        project = ET.parse(TESTS.parent / self.build["project"])
+        self.assertIsNone(project.find(".//RimWorldUseHarmony"))
+        self.assertFalse(project.findall(".//Reference"))
+        self.assertFalse(project.findall(".//PackageReference"))
+        self.assertEqual(
+            [item.get("Include") for item in project.iter("InternalsVisibleTo")],
+            ["MLRTestHarness"],
         )
 
     def test_harness_references_the_mod_project_without_harmony(self):

@@ -208,11 +208,13 @@ It also rehearses a deploy on temporary copies and checks that the targets of
 any Harmony patches exist, though this mod has none.
 Release builds still use the installed game.
 
-CodeQL scans the code on GitHub too. [Directory.Build.targets](Directory.Build.targets)
-gives it the types of RimWorld and Harmony from NuGet packages. When either
-one updates, change the version there to match the shared workflow's, as in
-[the update steps](https://github.com/githubcreaker/rimworld-common#when-rimworld-or-harmony-updates).
-Builds that find the installed game don't use these packages.
+Direct builds of the mod use [ModBuild.targets](Tests/ModBuild.targets) from this
+checkout. They work without a separate copy of `rimworld-common`.
+[Directory.Build.targets](Directory.Build.targets) gives CodeQL the RimWorld
+and Harmony types from NuGet when the game is absent. Builds with the game
+installed use the local DLLs. The mod itself needs no Harmony reference.
+[Update the package versions in the shared
+project](https://github.com/githubcreaker/rimworld-common#when-rimworld-or-harmony-updates).
 
 The separate `Repository checks` job runs once on Python 3.14. It checks
 Python with `ruff check`, `ruff format --check` and `ty check`, Markdown with
@@ -228,10 +230,10 @@ runs can use it offline. To try local framework edits, use
 Release checks still follow the selected mod revision's pin.
 
 To use newer shared tools, [update the pin](https://github.com/githubcreaker/rimworld-common#manage-common-revisions)
-with `pins update`. It also sets the commit in the workflow and refreshes
-`Tests/Deploy/RimWorld.targets`. Commit those changes together. Edit the
-deployment target in `rimworld-common`, where both the shared command and
-direct builds get their safety checks.
+with `pins update`. It also sets the workflow commit and refreshes
+`Tests/ModBuild.targets`, `Directory.Build.targets`, `Tests/Directory.Build.props`
+and `Tests/Deploy/RimWorld.targets`. Edit these files in `rimworld-common`.
+Commit the refreshed copies with the pin and workflow.
 
 ### Development workflow
 
